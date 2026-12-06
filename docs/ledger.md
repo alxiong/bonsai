@@ -1,4 +1,4 @@
-# Ledger Nano S Plus research signer
+# Ledger Nano S Plus test signer
 
 The regular-mode fixture app, `ZPQ 7812 Test`, signs numbered test messages with seeds that anyone can compute. It never derives a wallet key and asks the device for no curve or derivation path. All examples use test key number zero.
 
@@ -115,7 +115,7 @@ Each lower tree has 128 live leaves. Its 160-byte path contains seven ordinary s
 
 The reference signer compresses the padded key immediately and wipes the temporary block. The firmware uses RustCrypto’s native MAC types, which buffer the padded key until the first nonempty update. Only the randomizer clones a prepared state. It first supplies the entire 20-byte public seed, which consumes the key block and overwrites all 20 key bytes in the buffer before cloning. Keep this ordering when changing the search. The compressed state remains secret. The other keyed calls finish without cloning.
 
-## Limits of the research signer
+## Limits of the test signer
 
 - **The host must keep the top leaves.** They are public, about 10 KB per key, and the device cannot sign without a path built from them. A host that loses them has to run key setup again.
 - **The cache rarely helps.** A regular signature selects one of 2^16 bottom trees and one of 512 trees in the layer above. Tags expire at the next setup.

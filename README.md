@@ -6,11 +6,11 @@ Bonsai (`ZPQ-B2SB-160`) is a hash-based post-quantum signature scheme proposed f
 
 A public key is **40 bytes** and a signature is **7,812 bytes**. A hardware wallet prepares 512 one-time keys. A custody signer prepares 65,536 to support a longer signing lifetime. Both produce signatures for the same verifier.
 
-**Security status.** Internal audit passed. External audit in progress. The repository contains only public test keys. Do not use this implementation to protect anything of value.
+**Security status.** Internal audit passed. External audit in progress.
 
 ## Use
 
-Verify a signature from the repository root with Rust 1.87 or later:
+The repository contains only public test keys. Verify a signature from the repository root with Rust 1.87 or later:
 
 ```sh
 cargo run --quiet --locked --bin verify -- vectors/pk.bin vectors/130.msg vectors/130.sig
@@ -31,7 +31,7 @@ assert!(zpq_blake2_160::verify(&key.public_key(), b"message", &signature));
 
 `from_seeds` uses both `first_secret` and `second_secret` to derive each of `SK.seed` and `SK.prf` for the selected mode. It uses `pk_seed` directly as the public seed.
 
-The reference signer and verifier use RustCrypto BLAKE2. The [Ledger research signer](docs/ledger.md) uses Thumb-2 BLAKE2s rounds for the short hash F. Disable default features to build just the verifier. Seed derivation, randomizers and pruned siblings use native keyed BLAKE2b-512 truncated to 20 bytes. The labels remain at v1. Switching from HMAC to native keyed mode changes restored keys and deterministic signatures. The verification algorithm is unchanged from the HMAC draft, so its signatures still verify under their original public keys. Earlier SHA-2 keys and signatures are incompatible even though the byte lengths are unchanged.
+The reference signer and verifier use RustCrypto BLAKE2. The [Ledger test signer](docs/ledger.md) uses Thumb-2 BLAKE2s rounds for the short hash F. Disable default features to build just the verifier. Seed derivation, randomizers and pruned siblings use native keyed BLAKE2b-512 truncated to 20 bytes. The labels remain at v1. Switching from HMAC to native keyed mode changes restored keys and deterministic signatures. The verification algorithm is unchanged from the HMAC draft, so its signatures still verify under their original public keys. Earlier SHA-2 keys and signatures are incompatible even though the byte lengths are unchanged.
 
 ## Parameters
 
@@ -62,8 +62,8 @@ The Rust tests check that the files under `vectors/` are exactly what the refere
 ## Documents
 
 - [Specification](docs/spec.md): parameters, key generation, signing, verification, signature layout, and every difference from FIPS 205.
-- [Security notes](docs/security.md): what is claimed, the signature budget, what is not proven, and what a signing device must still defend against.
-- [Ledger research signer](docs/ledger.md): build the firmware and reproduce a vector in the emulator.
+- [Security notes](docs/security.md): security goals, signing budgets, proof assumptions, and attacks on signing devices.
+- [Ledger test signer](docs/ledger.md): build the firmware and reproduce a vector in the emulator.
 - [Measurements](docs/measurements.md): what was timed on a device, and on which version of the scheme.
 - [Sources and licences](docs/credits.md).
 - [Parameter study](https://bonsai.valargroup.dev/): why these parameters.
