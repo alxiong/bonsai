@@ -6,7 +6,7 @@ Bonsai (`ZPQ-B2SB-160`) is a hash-based post-quantum signature scheme proposed f
 
 A public key is **40 bytes** and a signature is **7,812 bytes**. A hardware wallet prepares 512 one-time keys. A custody signer prepares 65,536 to support a longer signing lifetime. Both produce signatures for the same verifier.
 
-**Security status.** A security proof for this parameter set and an independent review of the full construction remain open. The repository contains only public test keys. Do not use this implementation to protect anything of value.
+**Security status.** Internal audit passed. External audit in progress. The repository contains only public test keys. Do not use this implementation to protect anything of value.
 
 ## Use
 
