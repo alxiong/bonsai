@@ -28,7 +28,7 @@ pub struct Counts {
     /// Each is two BLAKE2s-256 compressions, but the signer compresses the first block once per
     /// signed node, so each of its tries is one.
     pub digits: u32,
-    /// Message digests, two BLAKE2b-512 compressions each for a 32-byte message. The signer runs
+    /// Message digests, one BLAKE2b compression each for a 32-byte message. The signer runs
     /// one per randomizer it tries.
     pub message_digests: u32,
 }

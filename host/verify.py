@@ -5,7 +5,6 @@ import struct
 NODE_BYTES = 20
 HEIGHTS = (16, 8, 8)  # Top first.
 MESSAGE_LABEL = b"ZPQ-B2SB-160/FORS/v1"
-DIGEST_LABEL = b"ZPQ-B2SB-160/DGST/v1"
 WOTS_LABEL = b"ZPQ-B2SB-160/WOTS/v1"
 WOTS_CHAINS = 53        # Base-8 digits of a 160-bit hash, after the required leading zero bit.
 WOTS_DIGIT_SUM = 232    # Required sum of those digits, which replaces a checksum.
@@ -14,6 +13,7 @@ WOTS_BYTES = WOTS_COUNTER_BYTES + WOTS_CHAINS * NODE_BYTES
 SIGNATURE_BYTES = 7812
 FORS_HEIGHT = 10
 FORS_TREES = 18
+DIGEST_BYTES = 27        # The FORS indices and the position, 212 bits, in whole bytes.
 
 def address(layer, tree, kind, first=0, second=0, third=0):
     return struct.pack(">BQBIII", layer, tree, kind, first, second, third)
@@ -37,16 +37,16 @@ def tree_hashes(seed_bytes):
 
 
 def message_hash(randomizer, public_key, message):
-    """D, after the first stage I. Each stage starts with its own label; only I takes the message."""
-    first_stage = hashlib.blake2b(MESSAGE_LABEL + randomizer + public_key + message).digest()
-    return hashlib.blake2b(DIGEST_LABEL + randomizer + public_key[:NODE_BYTES] + first_stage
-                          + bytes(4)).digest()
+    """D: one BLAKE2b call with a 27-byte digest length over the message label, the randomizer, the
+    public key and the message. This is not the start of the BLAKE2b-512 digest."""
+    return hashlib.blake2b(MESSAGE_LABEL + randomizer + public_key + message,
+                           digest_size=DIGEST_BYTES).digest()
 
 
 def message_digest(randomizer, public_key, message):
     """The FORS indices and the position, as the leading bits of D."""
     digest = message_hash(randomizer, public_key, message)
-    return int.from_bytes(digest, "big") >> (512 - (FORS_HEIGHT * FORS_TREES + sum(HEIGHTS)))
+    return int.from_bytes(digest, "big") >> (8 * DIGEST_BYTES - (FORS_HEIGHT * FORS_TREES + sum(HEIGHTS)))
 
 
 def chain(hash256, layer, tree, leaf, chain_index, value, start, end):

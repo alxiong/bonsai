@@ -3,11 +3,11 @@ use crate::address::{Address, ForsTree, WotsHash};
 use blake2::{digest::Mac, Blake2bMac512};
 use blake2::{
     digest::{consts::U64, core_api::UpdateCore},
-    Blake2b512, Blake2bCore, Blake2s256, Digest,
+    Blake2b, Blake2b512, Blake2bCore, Blake2s256, Digest,
 };
 use core::ops::Range;
 use hybrid_array::Array;
-use typenum::{U18, U20};
+use typenum::{U18, U20, U27};
 #[cfg(feature = "bench")]
 pub mod bench;
 mod cache_tag;
@@ -41,8 +41,9 @@ const WOTS_BYTES: usize = WOTS_COUNTER_BYTES + WOTS_CHAINS * N;
 /// Bytes of every message the fixture signs.
 const MESSAGE_BYTES: usize = 36;
 pub const MAX_PIECE_BYTES: usize = WOTS_BYTES;
+/// Bytes of the message digest: BLAKE2b with this digest length, `U27` below.
+const DIGEST_BYTES: usize = 27;
 const MESSAGE_LABEL: &[u8] = b"ZPQ-B2SB-160/FORS/v1";
-const DIGEST_LABEL: &[u8] = b"ZPQ-B2SB-160/DGST/v1";
 const WOTS_LABEL: &[u8] = b"ZPQ-B2SB-160/WOTS/v1";
 const PRUNED_NODE_LABEL: &[u8] = b"ZPQ-B2SB-160/pruned-node/v1";
 /// Label of the secret seed derivation. After release, change its version for changes to the
@@ -78,13 +79,7 @@ const _: () = {
 };
 
 /// The scheme labels and parent hash name in [`PARAMETER_BLOCK`], in order.
-const PARAMETER_LABELS: [&[u8]; 5] = [
-    MESSAGE_LABEL,
-    DIGEST_LABEL,
-    WOTS_LABEL,
-    PRUNED_NODE_LABEL,
-    b"BLAKE2s-256",
-];
+const PARAMETER_LABELS: [&[u8]; 4] = [MESSAGE_LABEL, WOTS_LABEL, PRUNED_NODE_LABEL, b"BLAKE2s-256"];
 const PARAMETER_BLOCK_BYTES: usize = {
     let mut bytes = 4 * (5 + 2 * HEIGHTS.len() + 5);
     let mut label = 0;
@@ -153,7 +148,6 @@ const PUBLISHED_PARAMETER_BLOCK: &[u8; PARAMETER_BLOCK_BYTES] = b"\
     \x00\x00\x00\x01\
     \x00\x00\x00\x04\
     \x00\x00\x00\x14ZPQ-B2SB-160/FORS/v1\
-    \x00\x00\x00\x14ZPQ-B2SB-160/DGST/v1\
     \x00\x00\x00\x14ZPQ-B2SB-160/WOTS/v1\
     \x00\x00\x00\x1bZPQ-B2SB-160/pruned-node/v1\
     \x00\x00\x00\x0bBLAKE2s-256";
@@ -270,7 +264,7 @@ fn find_randomizer(
     pk_seed: &[u8; N],
     root: &[u8; N],
     message: &[u8],
-) -> Option<([u8; N], [u8; 31], u32)> {
+) -> Option<([u8; N], [u8; DIGEST_BYTES], u32)> {
     let mut mac = Blake2bMac512::new_from_slice(sk_prf).unwrap();
     mac.update(pk_seed);
     mac.update(MESSAGE_LABEL);
@@ -279,28 +273,17 @@ fn find_randomizer(
     (0..=u32::MAX).find_map(|counter| {
         let tag = mac.clone().chain_update(counter.to_be_bytes()).finalize();
         let randomizer: [u8; N] = tag.into_bytes()[..N].try_into().unwrap();
-        let inner = Blake2b512::new()
+        let digest: [u8; DIGEST_BYTES] = Blake2b::<U27>::new()
             .chain_update(MESSAGE_LABEL)
             .chain_update(randomizer)
             .chain_update(pk_seed)
             .chain_update(root)
             .chain_update(message)
-            .finalize();
-        let digest = Blake2b512::new()
-            .chain_update(DIGEST_LABEL)
-            .chain_update(randomizer)
-            .chain_update(pk_seed)
-            .chain_update(inner)
-            .chain_update([0; 4])
-            .finalize();
+            .finalize()
+            .into();
         let position = bits(&digest, fors_bits, TOTAL_HEIGHT as usize);
-        (position & PRUNED_POSITION_BITS == 0).then(|| {
-            (
-                randomizer,
-                digest[..31].try_into().unwrap(),
-                counter.saturating_add(1),
-            )
-        })
+        (position & PRUNED_POSITION_BITS == 0)
+            .then(|| (randomizer, digest, counter.saturating_add(1)))
     })
 }
 
@@ -317,7 +300,7 @@ pub struct Key {
 /// A signature in progress that must receive the selected top authentication path.
 pub struct Stream {
     randomizer: Node,
-    digest: [u8; 31],
+    digest: [u8; DIGEST_BYTES],
     address: u32,
     roots: Array<Node, U18>,
     message: Node,

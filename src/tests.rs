@@ -2,9 +2,9 @@
 //!
 //! `ZPQ_BLESS=1 cargo test` rewrites those files from the reference signer. Without it the
 //! test fails if they differ.
-use crate::hash::{fold_path, inner_hash, message_digest, message_hash, Hashes, Position, Reader};
+use crate::hash::{fold_path, message_digest, message_hash, Hashes, Position, Reader};
 use crate::params::{
-    DIGEST_LABEL, FORS_PROOF_BYTES, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N,
+    FORS_PROOF_BYTES, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N,
     PARAMETER_BLOCK, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES, WOTS_BYTES,
     WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_SUM,
 };
@@ -769,7 +769,7 @@ fn digits_skip_exactly_the_leading_bit() {
 fn key_derivation_binds_the_published_parameter_block() {
     assert_eq!(
         hex(&Blake2b512::digest(PARAMETER_BLOCK)),
-        "c8ce70183b045a856d5bcbf135f346e0e3621f78eed239204c5fe17072a119e482ffece19df968d9443ac84164b2f608fa32b04a429de78b5cd286ef93dd63cf"
+        "76eb0a05ce9fcb7e47ef0ee8e7ca2c9172047065fbf0d33521edfa7f5491fe279aa6ee0c9f4fd6ba59a7e2e6fa27f150e42b955d863566b5d7a1ebde8ae55b47"
     );
     let key = counting_inputs().secret;
     let mut secrets = Vec::new();
@@ -867,39 +867,34 @@ fn honest_signers_take_the_first_qualifying_randomizer() {
     }
 }
 
-/// The two stages of the message digest, built byte for byte as the specification lays them out.
-/// Each starts with its own 20-byte label, and the digest's input is always 128 bytes.
+/// The message digest, built byte for byte as the specification lays it out: one BLAKE2b call
+/// with a 27-byte digest length, whose input starts with the 20-byte message label. It is not
+/// the start of the BLAKE2b-512 digest of the same input.
 #[test]
-fn message_hashes_follow_the_specified_layout() {
+fn message_hash_follows_the_specified_layout() {
+    use blake2::digest::{Update, VariableOutput};
     let public_key: [u8; PUBLIC_KEY_BYTES] = core::array::from_fn(|i| i as u8);
     let randomizer = [0xa5; N];
     for message in [&b""[..], b"short", &[0x77; 48], &[0x77; 300]] {
-        let inner_input = [
+        let digest_input = [
             b"ZPQ-B2SB-160/FORS/v1",
             &randomizer[..],
             &public_key[..],
             message,
         ]
         .concat();
-        let inner: [u8; 64] = Blake2b512::digest(&inner_input).into();
-        assert_eq!(inner, inner_hash(&randomizer, &public_key, message));
-
-        let digest_input = [
-            b"ZPQ-B2SB-160/DGST/v1",
-            &randomizer[..],
-            &public_key[..N],
-            &inner[..],
-            &[0; 4],
-        ]
-        .concat();
-        let digest: [u8; 64] = Blake2b512::digest(&digest_input).into();
+        let mut digest = [0; 27];
+        let mut hasher = blake2::Blake2bVar::new(digest.len()).unwrap();
+        hasher.update(&digest_input);
+        hasher.finalize_variable(&mut digest).unwrap();
         assert_eq!(digest, message_hash(&randomizer, &public_key, message));
+        assert_ne!(
+            digest[..],
+            Blake2b512::digest(&digest_input)[..digest.len()]
+        );
 
-        assert_eq!(inner_input.len(), 80 + message.len());
-        assert_eq!(digest_input.len(), 128);
-        assert_eq!(&inner_input[..20], MESSAGE_LABEL);
-        assert_eq!(&digest_input[..20], DIGEST_LABEL);
-        assert_ne!(MESSAGE_LABEL, DIGEST_LABEL);
+        assert_eq!(digest_input.len(), 80 + message.len());
+        assert_eq!(&digest_input[..20], MESSAGE_LABEL);
     }
 }
 
@@ -960,7 +955,7 @@ fn key_length_and_digest_length_are_bound_by_initialization() {
     assert_ne!(short, long);
     // The second half of the derivation key is present even when it is all zero.
     let (seed, _) = derive_secrets(key, KeyMode::Regular);
-    assert_eq!(hex(&seed), "4ea9596e1d573a00e7004ef2706460adcf70447c");
+    assert_eq!(hex(&seed), "b227967e2cbbc4c951bb236e897d84fe3ae7cb62");
     assert_ne!(short[..], Blake2b512::digest(message)[..]);
     assert_eq!(
         short[..20],

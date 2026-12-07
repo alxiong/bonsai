@@ -54,18 +54,20 @@ pub const WOTS_BYTES: usize = WOTS_COUNTER_BYTES + WOTS_CHAINS * N;
 /// Bytes of one FORS proof: a secret and its sibling path.
 pub const FORS_PROOF_BYTES: usize = (1 + FORS_HEIGHT) * N;
 
+/// Bytes of the message digest: the FORS indices, the hypertree position and the grinding bits,
+/// rounded up to whole bytes. BLAKE2b is configured for exactly this output length.
+pub(crate) const MESSAGE_DIGEST_BYTES: usize =
+    (FORS_TREES * FORS_HEIGHT + TOTAL_HEIGHT + GRIND_BITS).div_ceil(8);
+
 /// Bytes of a public key: the public seed followed by the hypertree root.
 pub const PUBLIC_KEY_BYTES: usize = 2 * N;
 /// Bytes of a signature.
 pub const SIGNATURE_BYTES: usize =
     N + FORS_TREES * FORS_PROOF_BYTES + HEIGHTS.len() * WOTS_BYTES + TOTAL_HEIGHT * N;
 
-/// Label of the message hash. It opens the first stage of the message digest and follows the
-/// public seed in the randomizer derivation.
+/// Label of the message hash. It opens the message digest and follows the public seed in the
+/// randomizer derivation.
 pub(crate) const MESSAGE_LABEL: &[u8] = b"ZPQ-B2SB-160/FORS/v1";
-/// Label of the second stage of the message digest. A label of its own keeps the two stages
-/// apart whatever the message length.
-pub(crate) const DIGEST_LABEL: &[u8] = b"ZPQ-B2SB-160/DGST/v1";
 /// Label hashed when deriving one-time-signature digits.
 pub(crate) const WOTS_LABEL: &[u8] = b"ZPQ-B2SB-160/WOTS/v1";
 /// Label of the derived right siblings that stand in for a regular key's omitted subtrees.
@@ -77,13 +79,7 @@ pub(crate) const PRUNED_NODE_LABEL: &[u8] = b"ZPQ-B2SB-160/pruned-node/v1";
 pub(crate) const KEY_LABEL: &[u8] = b"ZPQ-B2SB-160/key/v1";
 
 /// The scheme labels and parent hash name in [`PARAMETER_BLOCK`], in order.
-const PARAMETER_LABELS: [&[u8]; 5] = [
-    MESSAGE_LABEL,
-    DIGEST_LABEL,
-    WOTS_LABEL,
-    PRUNED_NODE_LABEL,
-    b"BLAKE2s-256",
-];
+const PARAMETER_LABELS: [&[u8]; 4] = [MESSAGE_LABEL, WOTS_LABEL, PRUNED_NODE_LABEL, b"BLAKE2s-256"];
 /// Integers in [`PARAMETER_BLOCK`]: five, then two per layer, then five.
 const PARAMETER_INTEGERS: usize = 5 + 2 * HEIGHTS.len() + 5;
 /// Bytes of [`PARAMETER_BLOCK`].
@@ -164,7 +160,6 @@ const PUBLISHED_PARAMETER_BLOCK: &[u8; PARAMETER_BLOCK_BYTES] = b"\
     \x00\x00\x00\x01\
     \x00\x00\x00\x04\
     \x00\x00\x00\x14ZPQ-B2SB-160/FORS/v1\
-    \x00\x00\x00\x14ZPQ-B2SB-160/DGST/v1\
     \x00\x00\x00\x14ZPQ-B2SB-160/WOTS/v1\
     \x00\x00\x00\x1bZPQ-B2SB-160/pruned-node/v1\
     \x00\x00\x00\x0bBLAKE2s-256";
@@ -209,6 +204,6 @@ const _: () = {
     assert!(PRUNED_POSITION_BITS == 0xFE00_8080);
     assert!(WOTS_DIGIT_SUM <= WOTS_CHAINS as u32 * WOTS_MAX_DIGIT);
     assert!(SIGNATURE_BYTES == 7812);
-    // The message digest is one BLAKE2b-512 output.
-    assert!(FORS_TREES * FORS_HEIGHT + GRIND_BITS + TOTAL_HEIGHT <= 512);
+    // The message hash is BLAKE2b with a 27-byte digest length, `U27` in `hash.rs`.
+    assert!(MESSAGE_DIGEST_BYTES == 27);
 };

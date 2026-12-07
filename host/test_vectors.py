@@ -4,7 +4,7 @@ import struct
 import unittest
 from pathlib import Path
 
-from verify import (DIGEST_LABEL, FORS_TREES, FORS_HEIGHT, HEIGHTS, MESSAGE_LABEL, WOTS_BYTES,
+from verify import (FORS_TREES, FORS_HEIGHT, HEIGHTS, MESSAGE_LABEL, WOTS_BYTES,
                     WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_SUM, WOTS_LABEL, NODE_BYTES, address,
                     message_digest, message_hash, verify, wots_digits)
 
@@ -32,7 +32,7 @@ def parameter_block():
             + b"".join(map(integer, (WOTS_DIGIT_BITS, WOTS_CHAINS, WOTS_DIGIT_SUM, WOTS_LEADING_ZERO_BITS,
                                      WOTS_COUNTER_BYTES)))
             + b"".join(integer(len(label)) + label
-                       for label in (MESSAGE_LABEL, DIGEST_LABEL, WOTS_LABEL, PRUNED_NODE_LABEL, b"BLAKE2s-256")))
+                       for label in (MESSAGE_LABEL, WOTS_LABEL, PRUNED_NODE_LABEL, b"BLAKE2s-256")))
 
 
 def derive_secret(secret, mode, role):
@@ -93,7 +93,7 @@ class Vectors(unittest.TestCase):
         kat = json.loads((VECTORS / "kat.json").read_text())
         self.assertEqual(kat["scheme"], "ZPQ-B2SB-160")
         block = parameter_block()
-        self.assertEqual(len(block), 182)
+        self.assertEqual(len(block), 158)
         self.assertEqual(block.hex(), kat["parameter_block"])
         self.assertEqual(hashlib.blake2b(block).hexdigest(), kat["parameter_block_blake2b"])
         self.assertEqual(KEY_LABEL.decode(), kat["key_label"])
@@ -164,7 +164,8 @@ class Vectors(unittest.TestCase):
     def test_empty_message_digest_layout(self):
         pk = bytes(range(40))
         randomizer = bytes(range(20))
-        first = b"ZPQ-B2SB-160/FORS/v1" + randomizer + pk
-        second = b"ZPQ-B2SB-160/DGST/v1" + randomizer + pk[:20] + hashlib.blake2b(first).digest() + bytes(4)
-        self.assertEqual((len(first), len(second)), (80, 128))
-        self.assertEqual(message_hash(randomizer, pk, b""), hashlib.blake2b(second).digest())
+        transcript = b"ZPQ-B2SB-160/FORS/v1" + randomizer + pk
+        self.assertEqual(len(transcript), 80)
+        digest = hashlib.blake2b(transcript, digest_size=27).digest()
+        self.assertEqual(message_hash(randomizer, pk, b""), digest)
+        self.assertNotEqual(digest, hashlib.blake2b(transcript).digest()[:27])

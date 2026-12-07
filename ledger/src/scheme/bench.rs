@@ -2,9 +2,9 @@
 //! then regular key setup and signing, one phase per command so the host can time each. See
 //! "Bench" in `docs/ledger.md`.
 use super::{
-    bits, find_randomizer, regular_seeds, tree_address, Key, Node, TreeHash, FORS_HEIGHT,
-    FORS_TREES, HEIGHTS, LIVE_HEIGHT, LOWER_LIVE_HEIGHT, N, TOP_HEIGHT, TOTAL_HEIGHT, WOTS_BYTES,
-    WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_SUM, WOTS_STEPS,
+    bits, find_randomizer, regular_seeds, tree_address, Key, Node, TreeHash, DIGEST_BYTES,
+    FORS_HEIGHT, FORS_TREES, HEIGHTS, LIVE_HEIGHT, LOWER_LIVE_HEIGHT, N, TOP_HEIGHT, TOTAL_HEIGHT,
+    WOTS_BYTES, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_SUM, WOTS_STEPS,
 };
 use crate::address::{ForsTree, HashTree, WotsHash};
 use crate::{fixture, AppSW};
@@ -245,7 +245,7 @@ struct Signer {
     phase: Phase,
     /// Randomizers tried, then counters tried in each layer.
     tries: [u32; 4],
-    digest: [u8; 31],
+    digest: [u8; DIGEST_BYTES],
     /// Position of the one-time key that signs next, and the node it signs.
     index: u32,
     signed: Node,
@@ -273,7 +273,7 @@ impl Signer {
             iteration,
             phase: Phase::Secrets,
             tries: [0; 4],
-            digest: [0; 31],
+            digest: [0; DIGEST_BYTES],
             index: 0,
             signed: Node::default(),
             counter: 0,
@@ -444,7 +444,7 @@ impl Signer {
     /// Tries randomizers from counter zero until the position lies in the live subtrees.
     /// Returns the randomizer, the start of its digest and how many were tried.
     #[inline(never)]
-    fn randomizer(&self) -> ([u8; N], [u8; 31], u32) {
+    fn randomizer(&self) -> ([u8; N], [u8; DIGEST_BYTES], u32) {
         let (sk_prf, pk_seed, root) = (&self.key.sk_prf.0, &self.key.pk_seed.0, &self.key.root.0);
         let mut message = MESSAGE;
         message[28..].copy_from_slice(&self.iteration.to_be_bytes());

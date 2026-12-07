@@ -1,14 +1,14 @@
 //! Hash functions, hash addresses and the Merkle path fold shared by signing and verification.
 use crate::params::{
-    DIGEST_LABEL, FORS_HEIGHT, FORS_TREES, GRIND_BITS, HEIGHTS, MESSAGE_LABEL, N, PUBLIC_KEY_BYTES,
-    TOTAL_HEIGHT,
+    FORS_HEIGHT, FORS_TREES, GRIND_BITS, HEIGHTS, MESSAGE_DIGEST_BYTES, MESSAGE_LABEL, N,
+    PUBLIC_KEY_BYTES, TOTAL_HEIGHT,
 };
 use blake2::{
     digest::{
-        consts::{U32, U64},
+        consts::{U27, U32, U64},
         core_api::UpdateCore,
     },
-    Blake2b512, Blake2bCore, Blake2s256, Blake2sCore, Digest,
+    Blake2b, Blake2b512, Blake2bCore, Blake2s256, Blake2sCore, Digest,
 };
 
 pub(crate) type Node = [u8; N];
@@ -156,36 +156,19 @@ pub(crate) struct MessageDigest {
     pub index: u32,
 }
 
-/// The first stage of the message digest: BLAKE2b-512 over the message label, the randomizer, the
-/// public key and the message.
-pub(crate) fn inner_hash(
-    randomizer: &Node,
-    public_key: &[u8; PUBLIC_KEY_BYTES],
-    message: &[u8],
-) -> [u8; 64] {
-    Blake2b512::new()
-        .chain_update(MESSAGE_LABEL)
-        .chain_update(randomizer)
-        .chain_update(public_key)
-        .chain_update(message)
-        .finalize()
-        .into()
-}
-
-/// The message digest D: BLAKE2b-512 over the digest label, the randomizer, the public seed, the
-/// first stage and four zero bytes. Its input is always 128 bytes, and its label differs from the
-/// first stage's, so the two stages never share an input.
+/// The message digest D: one BLAKE2b call over the message label, the randomizer, the public key
+/// and the message. BLAKE2b is configured for a 27-byte digest, which is a different function
+/// from BLAKE2b-512 and not a truncation of it.
 pub(crate) fn message_hash(
     randomizer: &Node,
     public_key: &[u8; PUBLIC_KEY_BYTES],
     message: &[u8],
-) -> [u8; 64] {
-    Blake2b512::new()
-        .chain_update(DIGEST_LABEL)
+) -> [u8; MESSAGE_DIGEST_BYTES] {
+    Blake2b::<U27>::new()
+        .chain_update(MESSAGE_LABEL)
         .chain_update(randomizer)
-        .chain_update(&public_key[..N])
-        .chain_update(inner_hash(randomizer, public_key, message))
-        .chain_update([0; 4])
+        .chain_update(public_key)
+        .chain_update(message)
         .finalize()
         .into()
 }
