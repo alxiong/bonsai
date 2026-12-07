@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- The message digest is one BLAKE2b call with a 27-byte digest length over
+  the message label, the randomizer, the public key and the message. It is
+  not a prefix of the BLAKE2b-512 digest. The second call and its
+  `ZPQ-B2SB-160/DGST/v1` label are removed, so the parameter block shrinks
+  from 182 to 158 bytes. The same secret produces a different public key,
+  and signatures of 0.4.0-rc.1 and earlier do not verify. Never reuse cached
+  paths across the two digests.
+- A verification of a 32-byte message now uses 32 BLAKE2b compressions, one
+  fewer than in 0.4.0-rc.1.
+
 ## 0.4.0-rc.1 (2026-12-07)
 
 The BLAKE2s parent hash and revised parameter block still require security review.

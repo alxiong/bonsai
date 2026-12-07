@@ -2,6 +2,8 @@
 
 ## Nano S Plus streaming firmware
 
+The runs in this section used the earlier two-call message digest. Their keys, signatures and checksums match the fixtures of the linked commits, not the current [vectors](../vectors/). The one-call digest saves one BLAKE2b compression per randomizer candidate and changes the key, and with it the randomizer and counter searches. It has not been timed on a device.
+
 ### BLAKE2s parents in FORS and XMSS
 
 On December 6, 2026, one physical Ledger Nano S Plus ran the streaming signer with BLAKE2b parents and then with BLAKE2s parents over USB HID. For each revision the host set up public regular fixture key zero, requested messages 130–139 in order, then repeated setup twice. The host checked every public key and signature against the corresponding Rust vectors and independently verified the signatures in Python.
@@ -18,7 +20,7 @@ The timer includes USB transfer and host cache work through the final device res
 The signer hashes 18 × 1,023 FORS parents per signature. Its Thumb-2 BLAKE2s path now handles those parents and the XMSS parents. Both builds use v1 labels. The new parent hash name in the parameter block changes the derived secrets, randomizers and digit searches, so this comparison measures the complete revision. Individual messages can require different numbers of attempts.
 
 - [BLAKE2b setup](ledger-parents-blake2b-setups.csv) and [signing](ledger-parents-blake2b-stream.csv) with [the prior vectors](https://github.com/valargroup/bonsai/tree/a0d7ec57a30cb14848a924ff50327aeedf23703f/vectors)
-- [BLAKE2s setup](ledger-parents-blake2s-setups.csv) and [signing](ledger-parents-blake2s-stream.csv) with [the revised vectors](../vectors/)
+- [BLAKE2s setup](ledger-parents-blake2s-setups.csv) and [signing](ledger-parents-blake2s-stream.csv) with [the revised vectors](https://github.com/valargroup/bonsai/tree/6e6450db7b3cc849c1a98a344de711c021e69924/vectors)
 
 ### Thumb-2 BLAKE2s with native keyed BLAKE2 and v1 labels
 

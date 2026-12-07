@@ -35,7 +35,7 @@ The reference signer and verifier use RustCrypto BLAKE2. The [Ledger test signer
 
 ## Upgrading from 0.3.0
 
-Use `zpq-blake2-160 = "0.4"` for keys with BLAKE2s parents. All five scheme labels remain at v1. The new parameter block changes the signing secrets and public roots. The wire format carries no revision, so select the implementation before verification and restore older keys with their original inputs and implementation.
+Use `zpq-blake2-160 = "0.4"` for keys with BLAKE2s parents. All four scheme labels remain at v1. The new parameter block changes the signing secrets and public roots. After 0.4.0-rc.1 the message digest became one BLAKE2b call with a 27-byte digest instead of two BLAKE2b-512 calls. That removes the digest label from the parameter block and changes verification, so signatures made with the two-call digest, including those of 0.4.0-rc.1, do not verify. The wire format carries no revision, so select the implementation before verification and restore older keys with their original inputs and implementation.
 
 For a new key, generate a fresh random `pk_seed` or derive it on a path unique to the revision, mode and key index. Reusing the same secret and public seed would reuse the public seed even though the signing secrets change.
 
@@ -47,7 +47,7 @@ For a new key, generate a fresh random `pk_seed` or derive it on a path unique t
 | FORS | 18 trees of height 10, zero grinding bits |
 | Hypertree | 3 layers of heights 16, 8, 8 from the top |
 | One-time signatures | 53 chains of 7 steps, leading digest bit zero, digit sum 232, no checksum chains |
-| Message hash | Two-stage BLAKE2b-512 over a keyed randomizer, the public key and the message itself |
+| Message hash | One BLAKE2b call with a 27-byte digest over a keyed randomizer, the public key and the message itself |
 | Modeled FORS lifetime at 160 classical bits | About 2^21.48 signatures for a regular key and 2^28.78 for a custody key |
 
 ## Ledger Nano S Plus
