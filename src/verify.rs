@@ -1,5 +1,5 @@
 //! Signature verification.
-use crate::hash::{fold_path, message_digest, Hashes, Node, Position, Reader};
+use crate::hash::{fold_path, message_digest, truncate, Hashes, Node, Position, Reader};
 use crate::params::{HEIGHTS, N, PUBLIC_KEY_BYTES, SIGNATURE_BYTES};
 use crate::{fors, wots};
 
@@ -22,8 +22,9 @@ fn verify_sized(
     message: &[u8],
     signature: &[u8; SIGNATURE_BYTES],
 ) -> bool {
-    let (pk_seed, root) = public_key.split_at(N);
-    let hashes = Hashes::new(pk_seed.try_into().expect("public key holds two nodes"));
+    let pk_seed = truncate(&public_key[..N]);
+    let root = truncate(&public_key[N..]);
+    let hashes = Hashes::new(&pk_seed);
     let mut signature = Reader(signature);
 
     let digest = message_digest(&signature.node(), public_key, message);
@@ -35,7 +36,9 @@ fn verify_sized(
     // layer above, and the top root is the public key.
     let mut signed: Node = fors::public_key_from_signature(&hashes, &digest, &mut signature);
     let mut index = digest.index;
-    for (layer, height) in HEIGHTS.into_iter().enumerate() {
+    #[allow(clippy::needless_range_loop)]
+    for layer in 0..HEIGHTS.len() {
+        let height = HEIGHTS[layer];
         let key = Position::new(layer, index);
         let Some(leaf) = wots::public_key_from_signature(&hashes, key, &signed, &mut signature)
         else {

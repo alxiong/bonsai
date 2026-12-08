@@ -16,6 +16,7 @@ mod backend;
 mod fors;
 mod hash;
 pub mod params;
+mod primitive;
 #[cfg(feature = "sign")]
 mod sign;
 #[cfg(all(test, feature = "sign"))]

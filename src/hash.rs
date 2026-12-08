@@ -3,13 +3,7 @@ use crate::params::{
     DIGEST_LABEL, FORS_HEIGHT, FORS_TREES, GRIND_BITS, HEIGHTS, MESSAGE_LABEL, N, PUBLIC_KEY_BYTES,
     TOTAL_HEIGHT,
 };
-use blake2::{
-    digest::{
-        consts::{U32, U64},
-        core_api::UpdateCore,
-    },
-    Blake2b512, Blake2bCore, Blake2s256, Blake2sCore, Digest,
-};
+use crate::primitive::{blake2b_512, Seeded};
 
 pub(crate) type Node = [u8; N];
 pub(crate) type Address = [u8; 22];
@@ -55,9 +49,9 @@ impl Position {
         out[0] = self.layer as u8;
         out[1..9].copy_from_slice(&u64::from(self.tree).to_be_bytes());
         out[9] = kind as u8;
-        for (slot, word) in out[10..].chunks_exact_mut(4).zip(words) {
-            slot.copy_from_slice(&word.to_be_bytes());
-        }
+        out[10..14].copy_from_slice(&words[0].to_be_bytes());
+        out[14..18].copy_from_slice(&words[1].to_be_bytes());
+        out[18..22].copy_from_slice(&words[2].to_be_bytes());
         out
     }
 
@@ -75,24 +69,14 @@ impl Position {
 /// The two tree hashes, each started from the public seed padded to one hash block.
 pub(crate) struct Hashes {
     pub pk_seed: Node,
-    short: Blake2sCore<U32>,
-    long: Blake2bCore<U64>,
+    seeded: Seeded,
 }
 
 impl Hashes {
     pub(crate) fn new(pk_seed: &Node) -> Self {
-        // Every tree input continues with a 22-byte address. Only that guarantee
-        // lets us compress the full seed block now with BLAKE2's final flag clear.
-        let mut padded = [0; 128];
-        padded[..N].copy_from_slice(pk_seed);
-        let mut short = Blake2sCore::<U32>::default();
-        let mut long = Blake2bCore::<U64>::default();
-        short.update_blocks(core::slice::from_ref((&padded[..64]).into()));
-        long.update_blocks(&[padded.into()]);
         Self {
             pk_seed: *pk_seed,
-            short,
-            long,
+            seeded: Seeded::new(pk_seed),
         }
     }
 
@@ -100,41 +84,25 @@ impl Hashes {
     pub(crate) fn f(&self, address: Address, value: &Node) -> Node {
         #[cfg(feature = "trace")]
         crate::trace::count_f();
-        truncate(
-            &Blake2s256::from_core(self.short.clone())
-                .chain_update(address)
-                .chain_update(value)
-                .finalize(),
-        )
+        truncate(&self.seeded.short(&address, &[*value]))
     }
 
     /// H hashes the address and both children in one final BLAKE2s block.
     pub(crate) fn h(&self, address: Address, left: &Node, right: &Node) -> Node {
         #[cfg(feature = "trace")]
         crate::trace::count_h();
-        truncate(
-            &Blake2s256::from_core(self.short.clone())
-                .chain_update(address)
-                .chain_update(left)
-                .chain_update(right)
-                .finalize(),
-        )
+        truncate(&self.seeded.short(&address, &[*left, *right]))
     }
 
     /// T compresses the FORS roots or WOTS chain ends with BLAKE2b-512.
     pub(crate) fn t(&self, address: Address, nodes: &[Node]) -> Node {
         #[cfg(feature = "trace")]
         crate::trace::count_t(address.len() + nodes.len() * N);
-        truncate(
-            &Blake2b512::from_core(self.long.clone())
-                .chain_update(address)
-                .chain_update(nodes.as_flattened())
-                .finalize(),
-        )
+        truncate(&self.seeded.long(&address, nodes))
     }
 }
 
-fn truncate(digest: &[u8]) -> Node {
+pub(crate) fn truncate(digest: &[u8]) -> Node {
     let mut node = [0; N];
     node.copy_from_slice(&digest[..N]);
     node
@@ -142,9 +110,13 @@ fn truncate(digest: &[u8]) -> Node {
 
 /// Reads `count` bits starting at bit `start`, most significant bit of each byte first.
 pub(crate) fn bits(data: &[u8], start: usize, count: usize) -> u32 {
-    (start..start + count).fold(0, |value, bit| {
-        (value << 1) | u32::from(data[bit / 8] >> (7 - bit % 8) & 1)
-    })
+    let mut value = 0;
+    let mut bit = start;
+    while bit < start + count {
+        value = (value << 1) | u32::from(data[bit / 8] >> (7 - bit % 8) & 1);
+        bit += 1;
+    }
+    value
 }
 
 /// What the message hash selects: a leaf in each FORS tree and a FORS key in the hypertree.
@@ -163,13 +135,7 @@ pub(crate) fn inner_hash(
     public_key: &[u8; PUBLIC_KEY_BYTES],
     message: &[u8],
 ) -> [u8; 64] {
-    Blake2b512::new()
-        .chain_update(MESSAGE_LABEL)
-        .chain_update(randomizer)
-        .chain_update(public_key)
-        .chain_update(message)
-        .finalize()
-        .into()
+    blake2b_512(&[MESSAGE_LABEL, randomizer, public_key, message])
 }
 
 /// The message digest D: BLAKE2b-512 over the digest label, the randomizer, the public seed, the
@@ -180,14 +146,8 @@ pub(crate) fn message_hash(
     public_key: &[u8; PUBLIC_KEY_BYTES],
     message: &[u8],
 ) -> [u8; 64] {
-    Blake2b512::new()
-        .chain_update(DIGEST_LABEL)
-        .chain_update(randomizer)
-        .chain_update(&public_key[..N])
-        .chain_update(inner_hash(randomizer, public_key, message))
-        .chain_update([0; 4])
-        .finalize()
-        .into()
+    let inner = inner_hash(randomizer, public_key, message);
+    blake2b_512(&[DIGEST_LABEL, randomizer, &public_key[..N], &inner, &[0; 4]])
 }
 
 /// Reads the FORS leaves and the hypertree position from the message digest.
@@ -216,8 +176,10 @@ pub(crate) fn fold_path(
     path: &[u8],
     address_at: impl Fn(u32, u32) -> Address,
 ) -> Node {
-    for (height, sibling) in (1..).zip(path.chunks_exact(N)) {
-        let sibling = truncate(sibling);
+    let mut height = 1;
+    let mut offset = 0;
+    while offset + N <= path.len() {
+        let sibling = truncate(&path[offset..offset + N]);
         let pair = if index & 1 == 0 {
             [node, sibling]
         } else {
@@ -225,6 +187,8 @@ pub(crate) fn fold_path(
         };
         index >>= 1;
         node = hashes.h(address_at(height, index), &pair[0], &pair[1]);
+        height += 1;
+        offset += N;
     }
     node
 }

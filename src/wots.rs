@@ -9,6 +9,8 @@ use crate::params::{
     N, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_BITS, WOTS_DIGIT_SUM, WOTS_LABEL,
     WOTS_LEADING_ZERO_BITS, WOTS_MAX_DIGIT,
 };
+use crate::primitive::blake2s_256;
+#[cfg(feature = "sign")]
 use blake2::{Blake2s256, Digest};
 
 pub(crate) type Digits = [u32; WOTS_CHAINS];
@@ -23,9 +25,7 @@ pub(crate) fn digits(
 ) -> (bool, Digits) {
     #[cfg(feature = "trace")]
     crate::trace::count_digits();
-    let digest = digit_prefix(&hashes.pk_seed, key, message)
-        .chain_update(counter)
-        .finalize();
+    let digest = digit_hash(&hashes.pk_seed, key, message, counter);
     let digits = core::array::from_fn(|chain| {
         bits(
             &digest,
@@ -36,10 +36,24 @@ pub(crate) fn digits(
     (bits(&digest, 0, WOTS_LEADING_ZERO_BITS) == 0, digits)
 }
 
-pub(crate) fn digit_sum(digits: &Digits) -> u32 {
-    digits.iter().sum()
+/// The digit hash: BLAKE2s-256 over the label, the public seed, the key's address, the signed
+/// node and the counter.
+fn digit_hash(seed: &Node, key: Position, message: &Node, counter: &[u8]) -> [u8; 32] {
+    let address = key.address(Kind::WotsChain, [key.leaf, 0, 0]);
+    blake2s_256(&[WOTS_LABEL, seed, &address, message, counter])
 }
 
+pub(crate) fn digit_sum(digits: &Digits) -> u32 {
+    let mut sum = 0;
+    let mut chain = 0;
+    while chain < WOTS_CHAINS {
+        sum += digits[chain];
+        chain += 1;
+    }
+    sum
+}
+
+#[cfg(feature = "sign")]
 fn digit_prefix(seed: &Node, key: Position, message: &Node) -> Blake2s256 {
     Blake2s256::new()
         .chain_update(WOTS_LABEL)
@@ -154,8 +168,8 @@ pub(crate) fn public_key_from_digits(
     signature: &mut Reader,
 ) -> Node {
     let mut endpoints = [[0; N]; WOTS_CHAINS];
-    for (index, endpoint) in endpoints.iter_mut().enumerate() {
-        *endpoint = chain(
+    for index in 0..WOTS_CHAINS {
+        endpoints[index] = chain(
             hashes,
             key,
             index,
@@ -176,6 +190,9 @@ pub(crate) fn public_key_from_signature(
     signature: &mut Reader,
 ) -> Option<Node> {
     let (clear, digits) = digits(hashes, key, message, signature.take(WOTS_COUNTER_BYTES));
-    (clear && digit_sum(&digits) == WOTS_DIGIT_SUM)
-        .then(|| public_key_from_digits(hashes, key, &digits, signature))
+    if clear && digit_sum(&digits) == WOTS_DIGIT_SUM {
+        Some(public_key_from_digits(hashes, key, &digits, signature))
+    } else {
+        None
+    }
 }
