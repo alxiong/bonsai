@@ -11,12 +11,12 @@ Part of the [formal verification plan](../PLAN.md). Read with: [layout.md](layou
 7. **Certified numerics (NUM2, NUM3).**
    - **ITSR:** factorial-moment bounds and their Poisson counterparts as exact rationals, finished by `norm_num`. Powers like $(1 - 2^{-23})^{2^{21}}$ are bounded analytically, not expanded.
    - **Slice cardinality:** $\lvert S_{53,8,232} \rvert$ is an exact dynamic program over GMP-backed `Nat`, checked by kernel reduction.
-8. **Trusted base of decision procedures.** `native_decide` and `bv_decide` add `Lean.ofReduceBool` to a theorem's axioms. The release check of [CI](review-guide.md#ci) rejects them in a release theorem's dependencies. The BLAKE2 RFC vectors run by `#eval` and are not proofs.
+8. **Trusted base of decision procedures.** In Lean v4.36, each use of `native_decide` or of `bv_decide` (when it calls the SAT solver) adds an auxiliary axiom of its own to the theorem, `<decl>._native.native_decide.ax_…` or `<decl>._native.bv_decide.ax_…`, in place of the `Lean.ofReduceBool` of earlier versions. The release check of [CI](review-guide.md#ci) accepts only `propext`, `Classical.choice` and `Quot.sound`, so it rejects them in a release theorem's dependencies. Kernel evaluation (`decide +kernel`) adds no axiom. The BLAKE2 RFC vectors are `#guard` checks, not proofs.
 9. **Compositional finish only.**
    - two-stage adversaries whose first stage commits to tweaks;
    - hybrid arguments indexed by chain position;
    - reductions as adversary transformers, with lemmas on their query counts.
-10. **Roadmap report.** An attribute `@[roadmap "ID"]` and a command that walks the constants used by each tagged proof until it reaches other tagged constants, and prints the edges (advisory, [CI](review-guide.md#ci)).
+10. **Roadmap report.** `Roadmap/Attr.lean` defines the attribute `@[roadmap "ID"]`, which tags a constant with one identifier, and the command `#roadmap_report`. The command walks the constants in the type and value of each tagged constant, through untagged constants of the project's modules, until it reaches other tagged constants, and logs one line `U -> V` per pair of identifiers in the format of `fv/roadmap.edges`; `#roadmap_report nodes` lists the tagged constants. It sees the tags of the modules the current file imports, and it never fails (advisory, [CI](review-guide.md#ci)).
 
 ## VCVio map
 
