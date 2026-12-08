@@ -198,3 +198,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Audit.completeness : Surface.Statements.Completeness` is the first theorem registered with `#release`.
 - **Reason:** completeness is a headline statement of `Surface/Statements.lean`, so it gets the same check.
 - **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
+
+## The pilot is a potential argument on one experiment
+
+- **Date:** 2026-12-09.
+- **Plan:** [milestones.md](milestones.md) described the pilot as one game hop formalized with VCVio's game-hop lemmas, and [lean-components.md](lean-components.md) item 4 named an up-to-bad lemma as the tool.
+- **Implementation:** the pilot bounds an event of the final cache of one experiment. `ROM.prEvent_honestCollision_le` charges each collision to the entry sampled later, through VCVio's potential lemma `OracleComp.expected_credit_of_increments`. There is no second game and no identical-until-bad step.
+- **Reason:** a collision at an honest point can be completed by either entry, and the number of earlier entries of a tweak depends on the history. A union bound over queries does not cover the honest samples, whose number is not bounded.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#organization-in-lean), [lean-components.md](lean-components.md) and [milestones.md](milestones.md).
+
+## Collision bound: $q/2^{160}$, for entries sampled by honest queries
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#direct-finish) gave $(q+1)/2^{160}$ per collision class and spoke of honest targets without saying when a cache entry is honest.
+- **Implementation:** the bound is $q/2^{160}$, where $q$ is the cost of `Adversary.QueryBound` and already counts the verification of the output. An entry is honest when an honest query sampled it. The bound is false when an entry counts as honest because an honest query read it: the non-honest part can query $q$ points of one tweak and the honest part can then read one of two that collide.
+- **Reason:** the proof charges fresh samples. A read of an entry that another owner sampled is not a sample.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#ownership-is-by-sampling).
+
+## The honest structure is computed before the adversary runs
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md) item 3 described one logging handler. No plan file said when the experiment of the proof computes the honest structure at a position that no signing query reached.
+- **Implementation:** `ROM.instrumented mode A pre post` has an honest phase `pre` before the adversary and an honest phase `post` after the verification. Both leave the distribution of the transcript unchanged (`ROM.instrumented_transcript_evalDistEq`, with `ROM.run'_bind_const_evalDistEq` for `pre`). The direct finish computes the honest structure of all positions in `pre` (`ROM.structureOn`), so that every honest call of F, G, H and T is sampled by an honest owner (`ROM.exists_cache_of_natural_pre`).
+- **Reason:** with a completion phase alone, the adversary or the verification can sample the point of an honest call first, and the entry then has a non-honest owner.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#organization-in-lean) and [layout.md](layout.md).
