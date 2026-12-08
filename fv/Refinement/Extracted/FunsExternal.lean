@@ -1,0 +1,62 @@
+-- Hand-written: the external functions of the BLAKE2 boundary `src/primitive.rs`, which
+-- extract.sh leaves opaque. FunsExternal_Template.lean has the declarations they replace. See
+-- ../README.md.
+import Aeneas
+import Extracted.Types
+import Surface.Blake2
+import Refinement.Bytes
+
+/-!
+# The BLAKE2 boundary: functions
+
+Each function of `src/primitive.rs` is defined as the RFC 7693 function of `Surface.Blake2` on
+the bytes that the Rust function hashes. These definitions are the trusted statement that
+`src/primitive.rs` computes them.
+
+A `Seeded` value stands for the BLAKE2s-256 and BLAKE2b-512 states after one compression of the
+public seed padded with zero bytes to one block (64 bytes for BLAKE2s, 128 for BLAKE2b). `short`
+and `long` continue those states with one more input and finalize. Their definitions are the
+one-shot hash of the padded seed block followed by that input. The two agree because the input
+is nonempty, so the seed block is not the last block (RFC 7693 section 3.3).
+-/
+
+namespace zpq_blake2_160
+
+open Aeneas.Std (U8 Usize Slice Result)
+open Refinement.Bytes
+open Surface.Blake2 (blake2s blake2b)
+
+/-- The public seed followed by zero bytes, `len` bytes in all. -/
+def primitive.Seeded.block (seed : primitive.Seeded) (len : Nat) : Array UInt8 :=
+  ofArray (n := 20#usize) seed ++ Array.replicate (len - 20) 0
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::new]: the states after the
+padded seed block. -/
+def primitive.Seeded.new (pk_seed : Aeneas.Std.Array U8 20#usize) : Result primitive.Seeded :=
+  .ok pk_seed
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::short]: BLAKE2s-256 of the
+64-byte padded seed block, `address` and the nodes. -/
+def primitive.Seeded.short {K : Usize} (self : primitive.Seeded)
+    (address : Aeneas.Std.Array U8 22#usize)
+    (nodes : Aeneas.Std.Array (Aeneas.Std.Array U8 20#usize) K) :
+    Result (Aeneas.Std.Array U8 32#usize) :=
+  .ok (toArray (blake2s 32 #[] (self.block 64 ++ ofArray address ++ ofArrays nodes.val))
+    (by simp))
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::long]: BLAKE2b-512 of the
+128-byte padded seed block, `address` and the nodes. -/
+def primitive.Seeded.long (self : primitive.Seeded) (address : Aeneas.Std.Array U8 22#usize)
+    (nodes : Slice (Aeneas.Std.Array U8 20#usize)) : Result (Aeneas.Std.Array U8 64#usize) :=
+  .ok (toArray (blake2b 64 #[] (self.block 128 ++ ofArray address ++ ofArrays nodes.val))
+    (by simp))
+
+/-- [zpq_blake2_160::primitive::blake2b_512]: BLAKE2b-512 of the concatenation of `parts`. -/
+def primitive.blake2b_512 (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array U8 64#usize) :=
+  .ok (toArray (blake2b 64 #[] (ofSlices parts.val)) (by simp))
+
+/-- [zpq_blake2_160::primitive::blake2s_256]: BLAKE2s-256 of the concatenation of `parts`. -/
+def primitive.blake2s_256 (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array U8 32#usize) :=
+  .ok (toArray (blake2s 32 #[] (ofSlices parts.val)) (by simp))
+
+end zpq_blake2_160
