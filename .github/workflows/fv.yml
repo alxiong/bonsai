@@ -184,10 +184,12 @@ jobs:
           ./elan-init -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      # The package keeps its dependencies in fv/.lake/packages (packagesDir), at the revisions of
-      # fv/lake-manifest.json, so it starts from the build job's latest dependency cache and saves
-      # none. Lake adds the aeneas checkout beside them and downloads its prebuilt library from the
-      # Aeneas release.
+      # Two caches.
+      # - Dependencies: the package keeps them in fv/.lake/packages (packagesDir), at the revisions
+      #   of fv/lake-manifest.json, so it starts from the build job's latest dependency cache and
+      #   saves none.
+      # - Aeneas: the aeneas checkout that Lake adds beside them, with its build. Lake downloads the
+      #   release's prebuilt library, but a local dry run rebuilt the library (about 230 modules).
       - name: Restore dependency cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -198,7 +200,16 @@ jobs:
           restore-keys: |
             fv-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('fv/lean-toolchain', 'fv/lake-manifest.json') }}-
 
-      # Clones what the restored cache lacks; a no-op for Mathlib when the cache held its build.
+      - name: Restore Aeneas cache
+        id: aeneas-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            fv/.lake/packages/aeneas
+            !fv/.lake/packages/aeneas/**/*.setup.json
+          key: fv-aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('fv/Refinement/lean-toolchain', 'fv/Refinement/lake-manifest.json') }}
+
+      # Clones what the restored caches lack; a no-op for Mathlib when the cache held its build.
       - name: Fetch dependencies and the Mathlib cache
         working-directory: fv/Refinement
         run: lake exe cache get
@@ -206,3 +217,12 @@ jobs:
       - name: Build
         working-directory: fv/Refinement
         run: lake build --wfail
+
+      - name: Save Aeneas cache
+        if: github.ref == 'refs/heads/main' && steps.aeneas-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            fv/.lake/packages/aeneas
+            !fv/.lake/packages/aeneas/**/*.setup.json
+          key: fv-aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('fv/Refinement/lean-toolchain', 'fv/Refinement/lake-manifest.json') }}
