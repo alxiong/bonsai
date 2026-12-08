@@ -107,7 +107,12 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 3. **No `sorry` outside `Pending.lean`.** A release theorem cannot depend on the register (check 2).
 4. **ROM line.** The standard-model modules (`Roadmap/`, `Bonsai/`) import neither `Surface/Oracle.lean` nor `ROM/`.
 
-**Where the checks run.** `.github/workflows/fv.yml` has two jobs. The first runs `fv/scripts/ci_checks.py`, which implements checks 1, 3 and 4 on the source text. `python3 -I fv/scripts/ci_checks.py --update-reviewed` rewrites `REVIEWED` after a review. The second job builds everything with `lake build --wfail`. Check 2 belongs in `Audit.lean`, so it runs in the build job once the first release theorem exists.
+**Where the checks run.** `.github/workflows/fv.yml` runs when `fv/`, `vectors/kat.json` or the workflow changes. It has two jobs:
+
+- **Plan gates (source text)** runs `fv/scripts/ci_checks.py`, which implements checks 1, 3 and 4 on the source text. `python3 -I fv/scripts/ci_checks.py --update-reviewed` rewrites `REVIEWED` after a review. Only a reviewer runs it, so this job fails from the moment a `Surface/` file changes until the review.
+- **Lean build** builds `fv/` with `lake build --wfail`, then runs `lake exe vectors --check ../vectors/kat.json`, which regenerates the test vectors from the specification and fails unless they equal `vectors/kat.json` byte for byte. Check 2 belongs in `Audit.lean`, so it runs in this job once the first release theorem exists.
+
+The workflow does not build `fv/Refinement/`.
 
 **Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
 
