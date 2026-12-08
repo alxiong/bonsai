@@ -1,7 +1,158 @@
+import Surface.Spec.Bytes
+
 /-!
 # Parameters
 
-Constants, labels, the parameter block P, and size and offset theorems.
+Constants, labels, the parameter block P, and the sizes and offsets of the signature layout.
 
-Plan: `fv/plans/layout.md`; spec sections 2 and 7.
+Plan: `fv/plans/layout.md`; spec sections 2, 4 and 7.
+
+The theorems about these values (the size sum and the offset table of spec section 7) are stated
+outside `Surface/Spec`.
 -/
+
+namespace Surface.Spec
+
+/-! ## Parameters (spec section 2) -/
+
+/-- Node, secret and seed size in bytes. -/
+abbrev nodeBytes : Nat := 20
+
+/-- Number of FORS trees, `k`. -/
+abbrev forsTrees : Nat := 18
+
+/-- Height of each FORS tree, `a`. -/
+abbrev forsHeight : Nat := 10
+
+/-- Grinding bits. -/
+abbrev grindBits : Nat := 0
+
+/-- Number of hypertree layers, `d`. -/
+abbrev numLayers : Nat := 3
+
+/-- Height of the XMSS trees at each layer. Layer 0 is the bottom layer and layer 2 the top. -/
+abbrev height : Fin 3 → Nat
+  | 0 => 8
+  | 1 => 8
+  | 2 => 16
+
+/-- Height of the subtree that a regular key builds in each tree of a layer: 128, 128 and 512
+leaves. -/
+abbrev liveHeight : Fin 3 → Nat
+  | 0 => 7
+  | 1 => 7
+  | 2 => 9
+
+/-- Bits per one-time-signature digit: the base is `w = 8`. -/
+abbrev digitBits : Nat := 3
+
+/-- Chains, and digits, per one-time signature. -/
+abbrev chains : Nat := 53
+
+/-- Steps in a chain, and the largest digit. -/
+abbrev chainSteps : Nat := 7
+
+/-- Required sum of the 53 digits. -/
+abbrev digitSum : Nat := 232
+
+/-- Leading bits of the digit hash that must be zero. -/
+abbrev leadingZeroBits : Nat := 1
+
+/-- Bytes of the counter of a one-time signature. -/
+abbrev counterBytes : Nat := 4
+
+/-- Message label: starts the first digest stage and follows `S` in the randomizer. -/
+def messageLabel : Bytes := ascii "ZPQ-B2SB-160/FORS/v1"
+
+/-- Digest label: starts the second digest stage. -/
+def digestLabel : Bytes := ascii "ZPQ-B2SB-160/DGST/v1"
+
+/-- Digit label: starts the digit hash. -/
+def digitLabel : Bytes := ascii "ZPQ-B2SB-160/WOTS/v1"
+
+/-- Derived sibling label. -/
+def siblingLabel : Bytes := ascii "ZPQ-B2SB-160/pruned-node/v1"
+
+/-- Key label: starts the derivation of SK.seed and SK.prf. -/
+def keyLabel : Bytes := ascii "ZPQ-B2SB-160/key/v1"
+
+/-- Name of the binary parent hash, as recorded in the parameter block. -/
+def parentHashName : Bytes := ascii "BLAKE2s-256"
+
+/-! ## Key modes (spec sections 1.4 and 4) -/
+
+/-- The mode of a key. A regular key builds a slice of each tree and a custody key builds the
+full trees. -/
+inductive Mode where
+  | regular
+  | custody
+  deriving DecidableEq, Repr
+
+/-- The mode byte: regular is 0 and custody is 1 (spec section 4). -/
+def Mode.byte : Mode → UInt8
+  | .regular => 0
+  | .custody => 1
+
+/-! ## The parameter block P (spec section 4) -/
+
+/-- An integer field of P: `be32` of the value. -/
+def paramInt (value : Nat) : Bytes := be32 value.toUInt32
+
+/-- A label field of P: the `be32` length of the label, then its bytes. -/
+def paramLabel (label : Bytes) : Bytes := paramInt label.size ++ label
+
+/-- The parameter block P, 182 bytes: the fields of the table in spec section 4, in order.
+Heights are listed bottom layer first. -/
+def parameterBlock : Bytes :=
+  paramInt nodeBytes
+    ++ paramInt forsTrees
+    ++ paramInt forsHeight
+    ++ paramInt grindBits
+    ++ paramInt numLayers
+    ++ paramInt (height 0) ++ paramInt (liveHeight 0)
+    ++ paramInt (height 1) ++ paramInt (liveHeight 1)
+    ++ paramInt (height 2) ++ paramInt (liveHeight 2)
+    ++ paramInt digitBits
+    ++ paramInt chains
+    ++ paramInt digitSum
+    ++ paramInt leadingZeroBits
+    ++ paramInt counterBytes
+    ++ paramLabel messageLabel
+    ++ paramLabel digestLabel
+    ++ paramLabel digitLabel
+    ++ paramLabel siblingLabel
+    ++ paramLabel parentHashName
+
+/-! ## Sizes (spec section 2) and signature layout (spec section 7) -/
+
+/-- Bytes of a public key: `S || PK.root`. -/
+def publicKeyBytes : Nat := 40
+
+/-- Bytes of one FORS proof: a secret and ten siblings. -/
+def forsProofBytes : Nat := 220
+
+/-- Bytes of one one-time signature: the counter and 53 chain values. -/
+def otsBytes : Nat := 1064
+
+/-- Bytes of a signature: `20 + 18 × 220 + 3 × 1,064 + 32 × 20`. -/
+def signatureBytes : Nat := 7812
+
+/-- Offset of the randomizer R in a signature. -/
+def offsetR : Nat := 0
+
+/-- Offset of the eighteen FORS proofs in a signature. -/
+def offsetFors : Nat := 20
+
+/-- Offset of the counter of each layer in a signature. The 53 chain values follow it. -/
+def offsetOts : Fin 3 → Nat
+  | 0 => 3980
+  | 1 => 5204
+  | 2 => 6428
+
+/-- Offset of the authentication path of each layer in a signature. -/
+def offsetPath : Fin 3 → Nat
+  | 0 => 5044
+  | 1 => 6268
+  | 2 => 7492
+
+end Surface.Spec
