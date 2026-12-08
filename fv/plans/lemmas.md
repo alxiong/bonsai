@@ -7,7 +7,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: the proof file th
 | ID | Statement | Feeds |
 | --- | --- | --- |
 | ENC1 | The 22-byte address encoding is injective on valid (layer, tree, type, a, b, c). | O1, D4 |
-| ENC2 | In the single-key game, the oracle points ([the random-oracle declaration](assumptions.md#the-random-oracle-declaration)) of distinct honest calls are distinct, except for one case: the digit hash evaluates many counters under one address. Each counter is a different point. Across roles, the input lengths or the leading bytes differ. The digest stage I and the hash T share the unkeyed BLAKE2b oracle and could coincide only if S equals the message label: probability $2^{-160}$ for uniform S, counted in $\eta$. The overlap across keys described in spec section 3 is outside the single-key game. | R1, R5 |
+| ENC2 | In the single-key game, the oracle points ([the random-oracle declaration](assumptions.md#the-random-oracle-declaration)) of distinct honest calls are distinct, except for one case: the digit hash evaluates many counters under one address. Each counter is a different point. Across roles, the input lengths or the leading bytes differ. Proven form (`Bonsai.Enc`): the decoder `decode S` reads back every call of the key with public seed S (`decode_point`); `Call.point` is injective on the calls of one key, with no condition on S (`point_injOn_ofSeed`); across keys it is injective except on T calls whose public seed equals the message label, whose point is that of an I call (`T_point_eq_I`), the overlap described in spec section 3. In the single-key game that overlap needs S equal to the message label: probability $2^{-160}$ for uniform S, counted in $\eta$. | R1, R5 |
 | ENC3 | Block facts: the padded seed is one nonfinal block; address plus two nodes is 62 ≤ 64 bytes; the D input is exactly 128 bytes; the cached seed-block state equals the one-shot hash. | refinement, B6-C |
 | ENC4 | F, H, $T_{\mathit{len}}$, $T_k$ and G form a collection when the tweak is (role, address), and every honest call within one key uses a distinct tweak. | D4, RB-T8 |
 | OTS1 | The node that the one-time key at (layer, tree, leaf) signs depends only on the key and the position: the FORS public key, or the root of the tree below. | D2, RB-SIGN |
@@ -65,7 +65,7 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 
 These cover the specification's functions and need no cryptographic assumptions.
 
-- Completeness in both modes: `sign sk m = some σ → verify pk m σ = true`.
+- Completeness in both modes: `sign sk m = some σ → verify pk m σ = true`. `Bonsai.Functional` proves it for every `H : Hashes Id`, with `.run`, as decoded fields (`sign_complete`) and as bytes (`verify_sign`). The release form `Surface.Statements.Completeness` is proven in `Audit.lean`: `Surface/Statements.lean` imports the oracle declaration, which `Bonsai/` may not import ([CI](review-guide.md#ci), check 4).
 - Signing is deterministic.
 - The verifier does not depend on the key mode.
 - Sizes and layout:
