@@ -41,6 +41,7 @@ fv/
     SignerHyp.lean           -- assumptions.md
     Statements.lean          -- release statements and the other headline statements, as `def … : Prop`
   Roadmap/                   -- standard-model proofs, parametric; must not import Oracle or ROM/
+    Attr.lean                -- the attribute @[roadmap "ID"] and #roadmap_report; imports only Lean
     Counts.lean              -- Table 2 (review-guide.md)
     L1.lean L2.lean Chain.lean L3.lean L4.lean L5.lean Hops.lean
     T1.lean T2.lean T8.lean L6.lean L7.lean T6.lean   -- compositional finish
@@ -63,7 +64,7 @@ fv/
   Numerics/                  -- certified evaluation
     Num1.lean  Num2.lean  Num3.lean
   Pending.lean               -- the pending register (roadblocks.md); the only file with sorry
-  Audit.lean                 -- release theorems, axiom audit, the advisory roadmap report
+  Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
