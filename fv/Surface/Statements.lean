@@ -1,7 +1,81 @@
+import Surface.Games
+import Surface.SignerHyp
+
 /-!
 # Statements
 
-The release statements (V, the custody and regular bounds) and the other headline statements, as `def … : Prop`.
+The release statements (the custody and regular bounds) and the other headline statements, as
+`def … : Prop`.
 
-Plan: `fv/plans/layout.md` (statements first).
+Plan: `fv/plans/layout.md` (statements first); `fv/plans/goals.md` (security level).
+
+- `Bound mode c c₀ η` is the EU-CMA bound of `fv/plans/goals.md` for a key mode, with the
+  constants `c`, `c₀` and the lower-order term `η` as parameters.
+- `LowerOrder mode η` is the condition on `η`: at most `2^-160` up to `2^160` hash queries.
+- `SecurityLevel mode c c₀ η` is both: the mode has security level `160 − log₂ c`.
+  `CustodyBound` and `RegularBound` are its two instances.
+- `Complete mode` is completeness of the specification, for arbitrary hash functions.
+
+The constants are parameters, not definitions of this file. A release theorem states
+`CustodyBound c c₀ η` at the values that the proof establishes, so the definitions here do not
+change when the values do.
+
+The refinement statement for the Rust verifier (`verify_refines`) mentions extracted Rust code and
+lives in the separate package `fv/Refinement/`.
+
+This file imports the oracle declaration through `Surface/Games.lean`. The standard-model modules
+(`Roadmap/`, `Bonsai/`) therefore do not import it (ROM line, `fv/plans/review-guide.md`): the
+theorem `Complete mode` is stated in a module below the ROM line or in `Audit.lean`, from the
+completeness proof of `Bonsai/Functional.lean`.
 -/
+
+open ENNReal
+
+namespace Surface.Statements
+
+open Spec Games
+
+/-! ## Security -/
+
+/-- The EU-CMA bound for a key of mode `mode`. For every adversary of cost at most `q`
+(`Adversary.QueryBound`: hash queries, including the verification of its output) that makes at
+most `qs` signing queries, with `qs` within the signing budget (`SignerHyp`),
+
+  advantage ≤ c · (q + c₀) / 2^160 + η q qs.
+
+The premises are the adversary's resources and `SignerHyp`, and nothing else. -/
+def Bound (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+    advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
+
+/-- The lower-order term `η` is at most `2^-160` for up to `2^160` hash queries and every number
+of signing queries within the budget. -/
+def LowerOrder (mode : Mode) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+  ∀ q qs : ℕ, q ≤ 2 ^ 160 → SignerHyp mode qs → η q qs ≤ 1 / 2 ^ 160
+
+/-- A key of mode `mode` has security level `160 − log₂ c` (`fv/plans/goals.md`): the bound holds
+with constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/
+def SecurityLevel (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+  Bound mode c c₀ η ∧ LowerOrder mode η
+
+/-- The custody release statement, at constants `c`, `c₀` and lower-order term `η`. -/
+def CustodyBound (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .custody c c₀ η
+
+/-- The regular release statement, at constants `c`, `c₀` and lower-order term `η`. -/
+def RegularBound (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .regular c c₀ η
+
+/-! ## Functional correctness -/
+
+/-- Completeness for a key of mode `mode`, for arbitrary hash functions `H`: every signature that
+`sign` produces under a key from `keyGen` is accepted by `verify`, at the byte level, under the
+public key of that key. Signing may end without a signature (`none`); the statement is about the
+signatures it produces. -/
+def Complete (mode : Mode) : Prop :=
+  ∀ (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (M : Bytes) (sig : Signature),
+    let sk := (keyGen H K S mode).run
+    (sign H sk M).run = some sig → (verify H sk.publicKey.encode M sig.encode).run = true
+
+/-- Completeness in both key modes. -/
+def Completeness : Prop := ∀ mode : Mode, Complete mode
+
+end Surface.Statements
