@@ -21,8 +21,10 @@ globs = ["Surface.Spec.+", "Surface.Blake2"]
 
 # Everything else: games, notions, oracle declaration, statements and proofs.
 # Imports Mathlib and VCVio.
+# The files are plain Lean files, not `module` files, so that they can import the specification.
 [[lean_lib]]
 name = "BonsaiProofs"
+allowNonModules = true
 globs = [
   "Surface.Games", "Surface.Notions", "Surface.Oracle", "Surface.SignerHyp", "Surface.Statements",
   "Roadmap.+", "Bonsai.+", "ROM.+", "Numerics.+", "Pending", "Audit",
