@@ -57,8 +57,8 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 
 | ID | Statement | Origin |
 | --- | --- | --- |
-| NUM1 | Exact WOTS+C acceptance probability, and the expected trials per layer (spec: about 4,141). | new |
-| NUM2 | In the ideal signing experiment, the expected fraction of digests covered by revealed secrets is at most $2^{-160}$ at $2^{21}$ signatures (regular, with live positions) and at $2^{28}$ (custody). Method: $X^{18}/2^{180}$ per position, factorial moments, Poisson comparison ([FORS coverage](proof-coverage.md)). | [PR7] `Statement.lean`, ported |
+| NUM1 | Exact WOTS+C acceptance probability, $\lvert S_{53,8,232} \rvert / 2^{160}$, and the expected trials per layer: $4140.62 < 1/p < 4140.63$. | new |
+| NUM2 | In the ideal signing experiment, the expected fraction of digests covered by revealed secrets is at most $2^{-160}$ at $2^{21}$ signatures (regular, with live positions) and at $2^{28}$ (custody). Method: $X^{18}/2^{180}$ per position, factorial moments, Poisson comparison ([FORS coverage](proof-coverage.md)). Certified values: $2^{-163.48}$ (custody) and $2^{-162.70}$ (regular). | [PR7] `Statement.lean`, ported |
 | NUM3 | The constants $c$, $c_0$ and $\eta$ of each finish, for both modes. | new |
 
 ## Functional theorems

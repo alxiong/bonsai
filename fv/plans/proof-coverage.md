@@ -4,10 +4,10 @@ Part of the [formal verification plan](../PLAN.md). Read with: [proof-direct.md]
 
 The coverage bound has two parts with different proofs.
 
-**NUM2 (arithmetic).** In the ideal signing experiment, signatures land at independent uniform positions and indices. Consider a candidate position that $X$ signatures have reached. At most $X^{18}$ of the $2^{180}$ FORS index tuples are covered, so the covered fraction is at most $X^{18}/2^{180}$. Bounding $\mathbb{E}[X^{18}]$ through factorial moments and the corresponding Poisson moments gives about:
+**NUM2 (arithmetic).** In the ideal signing experiment, signatures land at independent uniform positions and indices. Consider a candidate position that $X$ signatures have reached. At most $X^{18}$ of the $2^{180}$ FORS index tuples are covered, so the covered fraction is at most $X^{18}/2^{180}$. Bounding $\mathbb{E}[X^{18}]$ through factorial moments and the corresponding Poisson moments gives:
 
-- $2^{-162.7}$ for regular keys at $2^{21}$ signatures, including the live-position factor $2^{-9}$;
-- $2^{-163.5}$ for custody keys at $2^{28}$.
+- $2^{-162.70}$ for regular keys at $2^{21}$ signatures, including the live-position factor $2^{-9}$ ($\log_2$ of the bound in $[-162.70, -162.69]$, `Numerics.Num2.coverageBound_regular_bracket`);
+- $2^{-163.48}$ for custody keys at $2^{28}$ ($\log_2$ in $[-163.49, -163.48]$, `coverageBound_custody_bracket`).
 
 Both are below $2^{-160}$ and consistent with `docs/security.md`. NUM2 certifies this average: the expected fraction of covered digests in the ideal experiment is at most $2^{-160}$ at each budget.
 

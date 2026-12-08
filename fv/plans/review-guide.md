@@ -112,6 +112,6 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 **Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
 
 - `Roadmap.Counts` bounds each count by its formula in Table 2 for every parameter set ([target counts](#target-counts));
-- at [R3.1]'s example parameters ($a = 14$, $k = 22$, $h = 64$, $q_s = 2^{64}$), the ITSR bound evaluates to about $2^{-256.01}$, as in [Notes].
+- at [R3.1]'s example parameters ($a = 14$, $k = 22$, $h = 64$, $q_s = 2^{64}$), the bound of NUM2, $\sum_j S(k,j)\, q_s^j / 2^{hj} \cdot 2^{-ak}$, equals $\mathrm{Bell}(22)/2^{308} \approx 2^{-255.999}$: `Numerics.Num2.coverageBound_r31_eq`, with $\log_2$ in $[-256.00, -255.99]$ (`coverageBound_r31_bracket`). The exact per-tree formula of [Notes], about $2^{-256.01}$, is smaller, since $1 - (1 - 2^{-a})^\gamma \le \gamma \cdot 2^{-a}$.
 
 **Advisory report.** Every node of [node map](#node-map) carries the attribute `@[roadmap "ID"]`. A command prints the dependency edges between tagged theorems, and CI shows them next to the edges of Figure 1 for the reviewer. Differences are expected, for example where the direct finish bypasses the red nodes, so this report does not fail the build.
