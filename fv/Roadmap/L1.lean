@@ -1,5 +1,6 @@
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Order.Antichain
+import Roadmap.Attr
 
 /-!
 # L1: encoding antichain
@@ -34,6 +35,7 @@ def L1Property (enc : M → ι → α) : Prop :=
 
 /-- L1 (parametric): an injective encoding whose image is an antichain for the componentwise
 order has the property of L1. -/
+@[roadmap "L1"]
 theorem l1_of_antichain (enc : M → ι → α) (hinj : Function.Injective enc)
     (hanti : IsAntichain (· ≤ ·) (Set.range enc)) : L1Property enc := by
   intro m m' hne
@@ -99,6 +101,7 @@ theorem l1_of_sum_eq {M : Type*} (enc : M → ι → ℕ) (hinj : Function.Injec
   exists_lt_of_sum_eq (fun h => hne (hinj h)) ((hsum m).trans (hsum m').symm)
 
 /-- L1 for a fixed-sum encoding into `ι → Fin w`, with the digit sum taken in `ℕ`. -/
+@[roadmap "L1"]
 theorem l1_of_sum_eq_fin {M : Type*} {w : ℕ} (enc : M → ι → Fin w)
     (hinj : Function.Injective enc) (s : ℕ) (hsum : ∀ m, ∑ i, (enc m i : ℕ) = s) :
     L1Property enc := fun m m' hne =>
@@ -135,6 +138,7 @@ theorem List.exists_lt_of_sum_eq {l l' : List ℕ} (hlen : l.length = l'.length)
 
 /-- Distinct digit vectors (`Vector ℕ n`) with one digit sum: the second has a strictly smaller
 digit than the first somewhere. -/
+@[roadmap "L1"]
 theorem Vector.exists_lt_of_sum_eq {n : ℕ} {v v' : Vector ℕ n}
     (hsum : v.toList.sum = v'.toList.sum) (hne : v ≠ v') : ∃ i : Fin n, v'[i] < v[i] := by
   have hne' : v.toList ≠ v'.toList := fun h => hne (Vector.toList_inj.mp h)

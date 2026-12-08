@@ -3,6 +3,7 @@ import Roadmap.L1
 import Roadmap.Chain
 import Roadmap.L4
 import Roadmap.L5
+import Roadmap.Attr
 
 /-!
 # Extraction
@@ -651,6 +652,7 @@ theorem keyGen_run_root (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode :
 /-- **Extraction for a generated key.** Every signature that verifies under the public key of
 `keyGen` shows one of the events of `Event` against the honest structure of the seeds of that
 key. -/
+@[roadmap "RB-CLASS"]
 theorem extraction_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode : Mode)
     (M : Bytes) (σ : Signature)
     (hverify : (verifySignature H (keyGen H K S mode).run.publicKey M σ).run = true) :

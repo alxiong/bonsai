@@ -1,6 +1,20 @@
 import Surface.Statements
 import Bonsai.Functional
 import Roadmap.Attr
+import Roadmap.L1
+import Roadmap.L2
+import Roadmap.Chain
+import Roadmap.L3
+import Roadmap.L4
+import Roadmap.L5
+import Roadmap.Counts
+import Bonsai.Enc
+import Bonsai.Ots
+import Bonsai.L1_wotsC
+import Bonsai.L3P
+import Bonsai.Extraction
+import Numerics.Num1
+import Numerics.Num2
 
 /-!
 # Audit
@@ -108,6 +122,7 @@ def elabRelease : CommandElab := fun stx => do
 /-- Completeness of the specification in both key modes, for arbitrary hash functions: the bytes
 of every signature that `sign` produces under a key of `keyGen` are accepted by `verify` under the
 public key. From `Bonsai.Functional.verify_sign`. -/
+@[roadmap "FUNC"]
 theorem completeness : Surface.Statements.Completeness :=
   fun mode H K S M sig h => Bonsai.Functional.verify_sign H K S mode M sig h
 

@@ -1,5 +1,6 @@
 import Surface.Spec.Hash
 import Mathlib.Data.Set.Operations
+import Roadmap.Attr
 
 /-!
 # Encodings and one-time use
@@ -606,6 +607,7 @@ theorem decodable_of_ne_messageLabel {S : Node} {c : Call} (hS : S.toArray ≠ m
   cases c <;> simp_all [Decodable]
 
 /-- **Round trip** (ENC2, R1): `decode S` reads every decodable call back from its point. -/
+@[roadmap "R1"]
 theorem decode_point (S : Node) (c : Call) (h : Decodable S c) : decode S c.point = some c := by
   cases c with
   | F S' A X => exact decode_F S S' A X
@@ -623,6 +625,7 @@ theorem decode_point (S : Node) (c : Call) (h : Decodable S c) : decode S c.poin
   | sibling prf S' A => exact decode_sibling S prf S' A
 
 /-- **ENC2, R1**: `Call.point` is injective on the calls that `decode S` reads back. -/
+@[roadmap "ENC2"]
 theorem point_injOn (S : Node) : Set.InjOn Call.point {c | Decodable S c} := by
   intro c hc c' hc' h
   have h1 := decode_point S c hc
@@ -754,6 +757,7 @@ theorem point_ne_of_role_ne {S : Node} {c c' : Call} (hc : Decodable S c)
   fun hp => h (eq_of_point_eq hc hc' hp).1
 
 /-- ENC4: decodable calls with one point have one tweak. -/
+@[roadmap "ENC4"]
 theorem tweak_eq_of_point_eq {S : Node} {c c' : Call} (hc : Decodable S c)
     (hc' : Decodable S c') (h : c.point = c'.point) : tweak c = tweak c' := by
   obtain rfl := point_injOn S hc hc' h
@@ -783,6 +787,7 @@ theorem addrType_byte_injective : Function.Injective AddrType.byte := by
   exact (Option.some.inj h1).symm
 
 /-- **ENC1**: the 22-byte address encoding is injective. -/
+@[roadmap "ENC1"]
 theorem address_encode_injective : Function.Injective Address.encode := by
   intro A B h
   have h1 := Reader.address_apply A []

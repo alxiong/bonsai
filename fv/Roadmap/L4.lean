@@ -1,4 +1,5 @@
 import Mathlib.Data.Nat.Init
+import Roadmap.Attr
 
 /-!
 # L4: hypertree extraction
@@ -72,6 +73,7 @@ verification from the node `V` gives the honest top root. Then either `V` is the
 node of the bottom layer and every layer is clean, or some layer `j` shows an event for the node
 `V'` that verification passes to it; that layer recomputes its honest root from `V'`, and every
 layer above it is clean. -/
+@[roadmap "L4"]
 theorem hypertree_extraction (layers : List (Layer α)) (top V : α)
     (hsound : ∀ L ∈ layers, L.Sound) (hlinked : Linked layers top)
     (hclimb : climb layers V = some top) :

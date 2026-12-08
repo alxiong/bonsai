@@ -3,6 +3,7 @@ import Mathlib.Algebra.Order.Field.Basic
 import Mathlib.Data.Fintype.Pi
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
+import Roadmap.Attr
 
 /-!
 # NUM1
@@ -165,6 +166,7 @@ theorem acceptProb_eq (len w s : ℕ) :
 
 /-- NUM1: the WOTS+C acceptance probability of Bonsai as an exact rational,
 `p = |S_{53,8,232}| / 2^160`. -/
+@[roadmap "PROB4"]
 theorem acceptProb_bonsai :
     acceptProb 53 8 232 = 352966617337546878494264511422461867248257216 / 2 ^ 160 := by
   rw [acceptProb_eq, ← row_getD, row_bonsai]
@@ -172,6 +174,7 @@ theorem acceptProb_bonsai :
 
 /-- NUM1: the expected number of trials per layer, `1/p`, lies strictly between 4140 and 4141
 (its value is about 4140.62). -/
+@[roadmap "NUM1"]
 theorem trials_bonsai : 4140 < 1 / acceptProb 53 8 232 ∧ 1 / acceptProb 53 8 232 < 4141 := by
   rw [acceptProb_bonsai]
   constructor <;> norm_num

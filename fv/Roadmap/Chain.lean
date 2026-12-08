@@ -1,4 +1,5 @@
 import Roadmap.L2
+import Roadmap.Attr
 
 /-!
 # CHAIN: chain extraction
@@ -42,6 +43,7 @@ theorem chain_eq_cases (x y : α) {a b : ℕ} (hab : a ≤ b)
 `x'` at step `a ≤ b` whose chain reaches the honest value at step `b` either equals the honest
 value at step `a`, or there is a step `s` in `[a, b)` where the forged chain value differs from
 the honest one and the step function maps both to the honest value at step `s + 1`. -/
+@[roadmap "CHAIN"]
 theorem chain_extraction (secret x' : α) {a b : ℕ} (hab : a ≤ b)
     (h : chain step x' a b = chain step secret 0 b) :
     x' = chain step secret 0 a ∨ ∃ s, a ≤ s ∧ s < b ∧

@@ -1,4 +1,5 @@
 import Bonsai.SpecLemmas
+import Roadmap.Attr
 
 /-!
 # One-time use of the one-time keys
@@ -28,6 +29,7 @@ variable (H : Hashes Id)
 
 /-- OTS2. `otsCounter` returns the smallest counter whose digit hash qualifies, with the digits
 of that digit hash. -/
+@[roadmap "OTS2"]
 theorem otsCounter_eq_some (S : Node) (p : Position) (V : Node) (c : UInt32)
     (ds : Vector Nat 53) :
     (otsCounter H S p V).run = some (c, ds) ↔
@@ -130,6 +132,7 @@ theorem xmssSign_root (k : Seeds) (p : Position) (V : Node) (sig : XmssSig (heig
 /-- OTS1. In an honest signature, the node that the one-time key at each position on the path
 signs is `signedNode` of the key and that position: the FORS public key at layer 0, and the root
 of the tree below at layers 1 and 2. It depends only on the key and the position. -/
+@[roadmap "OTS1"]
 theorem signDetail_signedAt (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
     signedAt d layer = (signedNode H sk.toSeeds (pathPosition d.J layer)).run := by
@@ -199,6 +202,7 @@ theorem signDetail_release (sk : SecretKey) (M : Bytes) (d : SignDetail)
 /-- OTS2. Each one-time key releases one counter and one set of chain values: two honest
 signatures, of any two messages, whose paths pass through the same position at layer `layer`
 sign the same node there, with the same counter and the same chain values. -/
+@[roadmap "OTS2"]
 theorem signDetail_release_unique (sk : SecretKey) (M₁ M₂ : Bytes) (d₁ d₂ : SignDetail)
     (h₁ : (signDetail H sk M₁).run = some d₁) (h₂ : (signDetail H sk M₂).run = some d₂)
     (layer : Fin 3) (hp : pathPosition d₁.J layer = pathPosition d₂.J layer) :

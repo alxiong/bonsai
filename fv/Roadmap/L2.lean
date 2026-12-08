@@ -1,4 +1,5 @@
 import Mathlib.Data.Nat.Init
+import Roadmap.Attr
 
 /-!
 # L2: chain composition
@@ -53,6 +54,7 @@ theorem chain_succ_left {start stop : ℕ} (h : start < stop) :
 
 /-- **L2** (chain composition): the chain from step `b` to step `c` of the value at step `b` of a
 chain from step `a` is the value at step `c` of that chain. -/
+@[roadmap "L2"]
 theorem chain_chain {a b c : ℕ} (hab : a ≤ b) (hbc : b ≤ c) :
     chain step (chain step x a b) b c = chain step x a c := by
   induction c, hbc using Nat.le_induction with

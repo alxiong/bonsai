@@ -10,6 +10,7 @@ import Mathlib.Logic.Equiv.Prod
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
+import Roadmap.Attr
 
 /-!
 # NUM2
@@ -447,6 +448,7 @@ theorem avgCoveredFraction_custody_le_sharp {Pos Live : Type*} [Fintype Pos] [De
 
 /-- NUM2, custody keys: the expected covered fraction is at most `2^-160` for every
 `n ≤ 2^28`. -/
+@[roadmap "NUM2"]
 theorem avgCoveredFraction_custody_le {Pos Live : Type*} [Fintype Pos] [DecidableEq Pos]
     [Fintype Live] [DecidableEq Live] (e : Live ↪ Pos) (hLive : Fintype.card Live = 2 ^ 32)
     (hPos : Fintype.card Pos = 2 ^ 32) {n : ℕ} (hn : n ≤ 2 ^ 28) :
@@ -465,6 +467,7 @@ theorem avgCoveredFraction_regular_le_sharp {Pos Live : Type*} [Fintype Pos] [De
 
 /-- NUM2, regular keys: the expected covered fraction is at most `2^-160` for every
 `n ≤ 2^21`. -/
+@[roadmap "NUM2"]
 theorem avgCoveredFraction_regular_le {Pos Live : Type*} [Fintype Pos] [DecidableEq Pos]
     [Fintype Live] [DecidableEq Live] (e : Live ↪ Pos) (hLive : Fintype.card Live = 2 ^ 23)
     (hPos : Fintype.card Pos = 2 ^ 32) {n : ℕ} (hn : n ≤ 2 ^ 21) :

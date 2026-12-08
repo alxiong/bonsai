@@ -1,6 +1,7 @@
 import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Data.Fintype.Card
 import Mathlib.Tactic.Ring
+import Roadmap.Attr
 
 /-!
 # Target counts
@@ -204,6 +205,7 @@ theorem wots_lt (hP : P.WF) : wots P < 2 ^ (P.h + 1) :=
   wotsInstances_lt _ hP.heights_pos
 
 /-- Table 2, q_1: `q_1 < 2^(h+1) (k 2^a + len)`. -/
+@[roadmap "COUNTS"]
 theorem q1_lt (hP : P.WF) : q1 P < 2 ^ (P.h + 1) * (P.k * 2 ^ P.a + P.len) := by
   have hw := wots_lt hP
   have hl := Nat.mul_lt_mul_of_pos_right hw hP.len_pos
@@ -214,11 +216,13 @@ theorem q1_lt (hP : P.WF) : q1 P < 2 ^ (P.h + 1) * (P.k * 2 ^ P.a + P.len) := by
   omega
 
 /-- Table 2, q_2: `q_2 < 2^(h+1) len`. -/
+@[roadmap "COUNTS"]
 theorem q2_lt (hP : P.WF) : q2 P < 2 ^ (P.h + 1) * P.len :=
   Nat.mul_lt_mul_of_pos_right (wots_lt hP) hP.len_pos
 
 /-- Table 2, q_3: `q_3 < 2^(h+1) len w`. The count uses the `w - 1` steps of a chain; Table 2
 rounds this up to `w`. -/
+@[roadmap "COUNTS"]
 theorem q3_lt (hP : P.WF) : q3 P < 2 ^ (P.h + 1) * P.len * P.w := by
   have h1 := q2_lt hP
   have hw := hP.two_le_w
@@ -227,6 +231,7 @@ theorem q3_lt (hP : P.WF) : q3 P < 2 ^ (P.h + 1) * P.len * P.w := by
     _ ≤ 2 ^ (P.h + 1) * P.len * P.w := Nat.mul_le_mul_left _ (by omega)
 
 /-- Table 2, q_4: `q_4 < k 2^(h+a+2)`. -/
+@[roadmap "COUNTS"]
 theorem q4_lt (hP : P.WF) : q4 P < P.k * 2 ^ (P.h + P.a + 2) := by
   rw [q4_eq]
   have hk := hP.k_pos
@@ -243,12 +248,15 @@ theorem q4_lt (hP : P.WF) : q4 P < P.k * 2 ^ (P.h + P.a + 2) := by
   omega
 
 /-- Table 2, q_5: `q_5 ≤ 2^h`, with equality (`q5_eq`); the strict `<` of Table 2 fails. -/
+@[roadmap "COUNTS"]
 theorem q5_le : q5 P ≤ 2 ^ P.h := le_of_eq (q5_eq P)
 
 /-- Table 2, q_6: `q_6 < 2^(h+1)`. -/
+@[roadmap "COUNTS"]
 theorem q6_lt (hP : P.WF) : q6 P < 2 ^ (P.h + 1) := wots_lt hP
 
 /-- Table 2, q_7, in the form of [HK22] Theorem 3: `q_7 < k 2^(h+a+1)`. -/
+@[roadmap "COUNTS"]
 theorem q7_lt (hP : P.WF) : q7 P < P.k * 2 ^ (P.h + P.a + 1) := by
   rw [q7_eq, pow_succ]
   have : 0 < P.k * 2 ^ (P.h + P.a) := Nat.mul_pos hP.k_pos (Nat.two_pow_pos _)
@@ -256,6 +264,7 @@ theorem q7_lt (hP : P.WF) : q7 P < P.k * 2 ^ (P.h + P.a + 1) := by
   omega
 
 /-- Table 2, q_8: `q_8 ≤ k 2^(h+a)`, with equality (`q8_eq`); the strict `<` of Table 2 fails. -/
+@[roadmap "COUNTS"]
 theorem q8_le : q8 P ≤ P.k * 2 ^ (P.h + P.a) := le_of_eq (q8_eq P)
 
 end Counts
@@ -302,6 +311,7 @@ theorem bonsai_wots : wots bonsai = 2 ^ 32 + 2 ^ 24 + 2 ^ 16 := rfl
 theorem bonsai_wots_lt : wots bonsai < 2 ^ 33 := wots_lt bonsai_wf
 
 /-- The eight counts at Bonsai's parameters. -/
+@[roadmap "COUNTS"]
 theorem bonsai_counts :
     q1 bonsai = 79393363132416 ∧ q2 bonsai = 228525932544 ∧ q3 bonsai = 1599681527808 ∧
     q4 bonsai = 79091822755839 ∧ q5 bonsai = 2 ^ 32 ∧ q6 bonsai = 4311810048 ∧
@@ -309,6 +319,7 @@ theorem bonsai_counts :
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl
 
 /-- The Table 2 formulas at Bonsai's parameters. -/
+@[roadmap "COUNTS"]
 theorem bonsai_formulas :
     2 ^ (bonsai.h + 1) * (bonsai.k * 2 ^ bonsai.a + bonsai.len) = 158784940933120 ∧
     2 ^ (bonsai.h + 1) * bonsai.len = 455266533376 ∧

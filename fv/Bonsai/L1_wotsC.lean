@@ -3,6 +3,7 @@ import Roadmap.L1
 import Numerics.Num1
 import Mathlib.Data.FinEnum
 import Mathlib.SetTheory.Cardinal.Finite
+import Roadmap.Attr
 
 /-!
 # L1 for WOTS+C
@@ -148,6 +149,7 @@ theorem exists_digit_lt {G G' : Node} (hG : qualifies G = true) (hG' : qualifies
   exists_digit_lt_of_digits_ne hG hG' fun hd => h (eq_of_digits_eq hG hG' hd)
 
 /-- **L1 (WOTS+C)**: the digit vector, on qualifying digit hashes, has the property of L1. -/
+@[roadmap "L1"]
 theorem l1Property :
     Roadmap.L1.L1Property (fun (G : {G : Node // qualifies G = true}) (i : Fin 53) =>
       (digits G.1)[i]) := by
@@ -199,6 +201,7 @@ theorem qualifies_iff_mem_accept (G : Node) :
     Fin.ext_iff, Fin.val_zero]
 
 /-- **PROB4**: the number of qualifying nodes is `|S_{53,8,232}|`. -/
+@[roadmap "PROB4"]
 theorem card_qualifies :
     Nat.card {G : Node // qualifies G = true} = (Numerics.Num1.slice 53 8 232).card := by
   rw [Nat.card_congr (nodeEquiv.subtypeEquiv qualifies_iff_mem_accept)]

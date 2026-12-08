@@ -1,4 +1,5 @@
 import Bonsai.Ots
+import Roadmap.Attr
 
 /-!
 # Functional theorems
@@ -162,6 +163,7 @@ theorem sign_complete (K : Vector UInt8 40) (S : Node) (mode : Mode) (M : Bytes)
 /-- **Completeness, both modes, on bytes.** For every secret `K`, public seed `S`, mode and
 message `M`: the 7,812 bytes of a signature that `sign` returns under the key of `keyGen` are
 accepted by `verify` under the 40 bytes of its public key. -/
+@[roadmap "FUNC"]
 theorem verify_sign (K : Vector UInt8 40) (S : Node) (mode : Mode) (M : Bytes)
     (sig : Signature) (h : (sign H (keyGen H K S mode).run M).run = some sig) :
     (verify H (keyGen H K S mode).run.publicKey.encode M sig.encode).run = true := by

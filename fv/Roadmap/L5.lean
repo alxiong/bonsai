@@ -1,4 +1,5 @@
 import Roadmap.L3
+import Roadmap.Attr
 
 /-!
 # L5: FORS extraction
@@ -44,6 +45,7 @@ roots, then one of:
 * (b) some tree shows the collision of L3 at one of its positions;
 * (c) some forged secret differs from the honest secret at its index and both have the same leaf;
 * (d) every forged secret is the honest secret at its index. -/
+@[roadmap "L5"]
 theorem fors_extraction (leafHash : ℕ → σ → α) (parent : ℕ → ℕ → α → α → α)
     (compress : (Fin k → α) → β) (a : ℕ) (secret : ℕ → σ)
     (index : Fin k → ℕ) (secret' : Fin k → σ) (path : Fin k → List α)

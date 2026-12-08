@@ -1,4 +1,5 @@
 import Roadmap.L3
+import Roadmap.Attr
 
 /-!
 # L3P: pruned extraction
@@ -137,6 +138,7 @@ index `idx`, computes the root of the pruned tree. Then one of:
   differ from the honest children and have the same parent (the event of L3);
 * the path leaves the built slice: at some height `h ≥ built` it passes the position of the
   derived sibling, index 1, and the node it computes there is the value of that sibling. -/
+@[roadmap "L3P"]
 theorem pruned_fold_cases (idx : ℕ) (x : α) (path : List α) (hidx : idx < 2 ^ path.length)
     (hfold : fold parent 0 idx x path = prunedNode leaf parent sibling built path.length 0) :
     (idx < 2 ^ built ∧ x = leaf idx) ∨

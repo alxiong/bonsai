@@ -1,4 +1,5 @@
 import Mathlib.Data.Nat.Init
+import Roadmap.Attr
 
 /-!
 # L3: Merkle path extraction
@@ -167,6 +168,7 @@ theorem nodeAt_step (v : ℕ → ℕ → α) (h idx : ℕ) (x : α) (path : List
 value of `v` at its top position, and the positions of the path above level `m` are parents in
 `v`. Then the node computed `m` levels up is the value of `v` at its position, or some level
 `j ≥ m` of the path is a collision. -/
+@[roadmap "L3"]
 theorem fold_cases_above (v : ℕ → ℕ → α) (h idx : ℕ) (x : α) (path : List α) (m : ℕ)
     (hm : m ≤ path.length)
     (hpar : ∀ j, m ≤ j → j < path.length → IsParent parent v (h + j) (idx / 2 ^ (j + 1)))
@@ -208,6 +210,7 @@ with index `idx` computes the node of the tree at height `path.length` above tha
 `x` is the leaf of the tree with index `idx`, or at some level of the path the computed children
 differ from the children in the tree and have the same parent: a collision of `parent` at one
 tree position. -/
+@[roadmap "L3"]
 theorem fold_eq_node_cases (idx : ℕ) (x : α) (path : List α)
     (hfold : fold parent 0 idx x path = node leaf parent path.length (idx / 2 ^ path.length)) :
     x = leaf idx ∨ ∃ j L R, PathCollision parent (node leaf parent) 0 idx x path j L R := by
@@ -219,6 +222,7 @@ theorem fold_eq_node_cases (idx : ℕ) (x : α) (path : List α)
 height and index compute the same node. Then the start nodes and the paths are equal, or at some
 level `j` the two computed pairs of children differ and have the same parent at height
 `h + j + 1` and index `idx / 2^(j+1)`. -/
+@[roadmap "L3"]
 theorem fold_eq_fold_cases (h idx : ℕ) (x y : α) (p q : List α) (hlen : p.length = q.length)
     (hfold : fold parent h idx x p = fold parent h idx y q) :
     (x = y ∧ p = q) ∨ ∃ (j : ℕ) (hp : j < p.length) (hq : j < q.length),
