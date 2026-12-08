@@ -44,10 +44,20 @@ This declaration is B6 in its idealized form. Milestone S and its regular-mode e
 
 ## Hypotheses on signers and game semantics
 
-These enter as fields of a structure `Surface.SignerHyp`, not as cryptographic assumptions:
+`Surface.SignerHyp mode qs` is the premise of the security statements about the signer. It is not a cryptographic assumption, and it has one field: the signing budget, $q_s \le 2^{21}$ for regular keys and $q_s \le 2^{28}$ for custody keys. A deployment must enforce the budget.
 
-- Each signer uses the smallest qualifying counter (gives OTS2, D2's one query per address, and D14's DIST).
-- The signing budget is $2^{21}$ for regular keys and $2^{28}$ for custody keys.
-- Each key has its own public seed S (single-key statement, O1).
+Two further conditions hold in the experiment by construction, so they are not fields:
+
+- **Smallest qualifying counter** (gives OTS2, D2's one query per address, and D14's DIST). The experiment's signing oracle is `Surface.Spec.sign`, which takes the smallest qualifying counter for the randomizer and for each one-time key. A deployed signer has the property when it computes `Surface.Spec.sign`: for the Rust signer this is the refinement of RB-SIGN ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
+- **One public seed per key** (single-key statement, O1). The experiment has one key and samples its public seed S uniformly and independently of K. A deployment must give each key a fresh uniform S.
+
+The experiment `Surface.Games.experiment mode A` (`Surface/Games.lean`) is single-key EU-CMA (D1) at the level of bytes:
+
+- K (40 bytes) and S (20 bytes) are uniform and independent, and the key is `keyGen` of them.
+- The adversary receives the 40 public-key bytes S ‖ PK.root. It may sample uniformly, query the hash oracles, and query the signing oracle, which answers a message with the 7,812 signature bytes of `sign`, or with `none` (`Option Bytes`).
+- The adversary outputs a message and a signature as byte strings. It wins if the byte-level `verify` accepts them under the public key and the message was never submitted to the signing oracle, including queries answered with `none`.
+- Key generation, signing, the adversary and the final verification query the same hash oracles. `Surface.Games.advantage` answers them with VCVio's lazily sampled random oracle, starting from an empty table.
+
+`Adversary.QueryBound A q qs` is the cost model of [goals.md](goals.md): on every execution path, the adversary followed by the verification of its output makes at most $q$ hash queries, repeated queries counted each time, and the adversary makes at most $q_s$ signing queries. Hashes made by key generation and by the signing oracle are not counted.
 
 Exhausted searches are part of the game rather than a hypothesis. The specification (spec section 5) ends signing without a signature when a counter search is exhausted, so `Surface.Spec.sign` returns `none`. In the experiment, a signing query that returns `none` answers the adversary with failure. PROB2 bounds the probability of any such failure, which enters $\eta$.

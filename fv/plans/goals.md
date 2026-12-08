@@ -4,7 +4,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: nothing else; thi
 
 ## Security level
 
-**Cost model.** An adversary's cost is $q$, the number of distinct queries it makes to the BLAKE2 oracles. This count includes the hashes needed to verify its forgery. Signing queries are counted separately as $q_s$, and $q_s$ must not exceed the budget $B$ of the key mode (spec section 5):
+**Cost model.** An adversary's cost is $q$, the number of queries it makes to the BLAKE2 oracles, counted with repetitions; counting distinct queries instead would need a memoization argument that is not formalized ([game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). This count includes the hashes needed to verify its forgery. Signing queries are counted separately as $q_s$, and $q_s$ must not exceed the budget $B$ of the key mode (spec section 5):
 
 - $B = 2^{21}$ for regular keys;
 - $B = 2^{28}$ for custody keys.
