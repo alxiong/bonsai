@@ -22,7 +22,13 @@ fv/Refinement/
     FunsExternal.lean            -- hand-written: the boundary functions, defined by Surface.Blake2
   Refinement/
     Bytes.lean                   -- conversions between Aeneas and Surface byte types, with lemmas
-    Verify.lean                  -- the target theorem verify_refines (stated in the docstring)
+    Statement.lean               -- the statement VerifyRefines, with no proof
+    Convert.lean                 -- conversions of nodes, words, positions; lemmas about Surface.Spec
+    Hash.lean                    -- src/hash.rs: reader, bits, addresses, F, H, T, fold_path, digest
+    Wots.lean                    -- src/wots.rs: chains, digits, one-time public key
+    Fors.lean                    -- src/fors.rs: FORS public key
+    Verify.lean                  -- src/verify.rs: layer loop, verify_sized, and verify_refines
+    Audit.lean                   -- the release check of verify_refines; no axiom in the package
 ```
 
 Lake libraries:
@@ -121,17 +127,87 @@ which type-checks.
 ## Building
 
 ```sh
-cd fv/Refinement && lake build
+cd fv/Refinement && lake build --wfail
 ```
 
-The build has no warnings. `#print axioms zpq_blake2_160.verify.verify` lists
-`propext`, `Classical.choice` and `Quot.sound`. The package contains no
-`axiom` and no `sorry`.
+The build has no warnings. `#print axioms zpq_blake2_160.verify.verify` and
+`#print axioms Refinement.verify_refines` list `propext`, `Classical.choice` and
+`Quot.sound`. The package contains no `axiom`, no `sorry`, no `native_decide`
+and no `bv_decide`. The `Refinement` library builds in about 20 seconds.
 
 The generated functions are executable. `(zpq_blake2_160.verify.verify pk m
 sig).match` evaluates to `.ok true` on the signatures in `vectors/` and to
 `.ok false` on altered ones, in about three seconds per call in the
 interpreter.
+
+`Refinement/Audit.lean` gates the build, in the style of `#release` in
+`fv/Audit.lean`. `#refinement_release verify_refines : VerifyRefines` fails
+unless `VerifyRefines` is a definition of `Refinement.Statement` of type `Prop`,
+`verify_refines` is a theorem whose type is that constant, with no hypotheses
+or universe parameters, its axioms are among `propext`, `Classical.choice` and
+`Quot.sound`, and no module of `Extracted` or `Refinement` declares an `axiom`.
+On success it logs one info line that lists the axioms and the modules checked.
+
+The CI job `refinement` of `.github/workflows/fv.yml` runs `extract.sh --check`
+with the pinned release bundle and then `lake build --wfail` in this directory.
+
+## The refinement theorem
+
+`Refinement/Statement.lean` states, and `Refinement/Verify.lean` proves:
+
+```lean
+def VerifyRefines : Prop :=
+  ∀ pk m sig : Slice U8,
+    zpq_blake2_160.verify.verify pk m sig =
+      Result.ok (Surface.Spec.Concrete.verify (ofSlice pk) (ofSlice m) (ofSlice sig))
+
+theorem verify_refines : VerifyRefines
+```
+
+The Rust verifier returns the specification's verdict on every public key,
+message and signature, and never panics, overflows or diverges. The
+`debug_assert!(signature.0.is_empty())` of `verify_sized` is the `massert` of
+the extracted loop; `verify_sized_loop_spec` proves that it holds.
+
+The review surface of the theorem is `Statement.lean`, the definitions of
+`Bytes.lean`, and the boundary definitions `Extracted/TypesExternal.lean` and
+`Extracted/FunsExternal.lean`. The definitions of `Convert.lean` and
+`Verify.lean` (`node`, `u32`, `PosRel`, `HashesRel`, `pkOf`, `digitDigest`,
+`layerOffset`, `layersFrom`) appear only in lemmas.
+
+The proof has one lemma per extracted function and per loop. Each states that
+the function returns `ok` of the corresponding function of `Surface.Spec` on
+the converted arguments, in the form `f args ⦃ r => … ⦄` of the Aeneas library.
+The proofs use the Aeneas tactics `step` and `scalar_tac`, core tactics such as
+`simp`, `omega` and `decide`, and `loop.spec_decr_nat` with an invariant for each
+loop. They do not use `bv_tac`, which depends on `Lean.ofReduceBool`: the bit
+operations of `bits`, `Position::new` and `to_be_bytes` are proven on natural
+numbers.
+
+| Rust | Lemma | Specification |
+| --- | --- | --- |
+| `Reader::take`, `Reader::node`, `truncate` | `Reader.take_spec`, `Reader.node_spec`, `truncate_spec` | `List.take`, `List.drop`; `nodeAt` through `node_eq_nodeAt` |
+| `bits` | `bits_loop_spec`, `bits_spec` | `bits` |
+| `HEIGHTS[layer]`, `Position::new` | `heights_index_spec`, `Position.new_spec` | `height`, `position` |
+| `Position::address`, `tree_node`, `fors_node` | `Position.address_spec`, `Position.tree_node_spec`, `Position.fors_node_spec` | `Address.encode` of `Position.address`, `treeNode`, `forsNode` |
+| `Hashes::new`, `f`, `h`, `t` | `Hashes.new_spec`, `Hashes.f_spec`, `Hashes.h_spec`, `Hashes.t_spec` | `Hashes.blake2.F`, `H`, `T` |
+| `fold_path` | `fold_path_loop_spec`, `fold_path_spec` | `foldPath` |
+| `inner_hash`, `message_hash`, `message_digest` | `inner_hash_spec`, `message_hash_spec`, `message_digest_closure_spec`, `message_digest_spec` | `Hashes.I`, `messageDigest`, `forsIndices`, `positionJ` |
+| `wots::chain` | `chain_loop_spec` | `chain` |
+| `wots::digit_hash`, `digits` | `digit_hash_spec`, `digits_closure_spec`, `digits_spec` | `digitHash`, `leadingBitZero`, `digit` |
+| `wots::digit_sum` | `digit_sum_loop_spec`, `digit_sum_spec` | the sum of `digits` |
+| `wots::compress_endpoints`, `public_key_from_digits` | `compress_endpoints_spec`, `public_key_from_digits_loop_spec`, `public_key_from_digits_spec` | `otsPublicKey` of the 53 chain ends |
+| `wots::public_key_from_signature` | `public_key_from_signature_spec` | `otsPublicKeyFromSig` |
+| `fors::first_leaf`, `compress_roots`, `public_key_from_signature` | `first_leaf_spec`, `fors_closure_spec`, `compress_roots_spec`, `fors_loop_spec`, `fors_public_key_from_signature_spec` | `forsRootFromProof`, `forsPublicKeyFromSig` |
+| the layer loop of `verify_sized` | `tree_closure_spec`, `layer_body_spec`, `array_eq_spec`, `verify_sized_loop_spec` | `xmssRootFromSig`; the three layers of `verifySignature` |
+| `verify_sized`, `verify` | `verify_sized_spec`, `verify_refines` | `Surface.Spec.Concrete.verify` |
+
+The Rust code reads the signature through a `Reader` at running offsets, and the
+specification decodes it into a `Signature` first. Each lemma about a function
+that takes a reader states its result with `nodeAt` and `be32At` at offsets
+relative to the reader, and the bytes that it consumes. `nodeAt_drop`,
+`nodeAt_take`, `be32At_drop` and `be32_be32At` move these reads to the offsets of
+`Signature.decode`.
 
 ## The BLAKE2 boundary
 
