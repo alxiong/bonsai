@@ -44,6 +44,8 @@ Identifiers are global across all plan files. A task can name them without furth
 | L3P, CHAIN | Bonsai's pruned-path extraction; chain extraction inside T1 | [lemmas.md](plans/lemmas.md) |
 | A-… | assumptions (notions) for Bonsai | [assumptions.md](plans/assumptions.md) |
 | ENC, OTS, PROB, NUM | encoding, one-time-use, probability and numeric lemmas | [lemmas.md](plans/lemmas.md) |
+| FUNC | the functional theorems | [lemmas.md](plans/lemmas.md#functional-theorems) |
+| COUNTS | the target counts of Table 2 (`Roadmap/Counts.lean`) | [review-guide.md](plans/review-guide.md#target-counts) |
 | R1 to R5, B3, B6-C | lemmas below the ROM line | [lemmas.md](plans/lemmas.md) |
 | RB-… | roadblocks | [roadblocks.md](plans/roadblocks.md) |
 | A1 to A4 | address checks on the Rust code | [address-uniqueness.md](plans/address-uniqueness.md) |

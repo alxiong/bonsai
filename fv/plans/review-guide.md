@@ -58,7 +58,7 @@ Each row is a row of Table 4 of [Notes], with what it changes in the Lean develo
 
 ## Target counts
 
-Table 2 of [Notes] bounds each count by a formula in the parameters. `Roadmap.Counts` defines each count as the number of objects it counts, a sum over hypertree layers or a product of instances, trees and leaves, and proves the bounds for every parameter set with positive layer heights, $k$ and $\mathit{len}$, and $w \ge 2$. The same definitions are evaluated at the parameters of SLH-DSA.
+Table 2 of [Notes] bounds each count by a formula in the parameters. The identifier of these bounds is COUNTS. `Roadmap.Counts` defines each count as the number of objects it counts, a sum over hypertree layers or a product of instances, trees and leaves, and proves the bounds for every parameter set with positive layer heights, $k$ and $\mathit{len}$, and $w \ge 2$. The same definitions are evaluated at the parameters of SLH-DSA.
 
 - $q_1$, $q_2$, $q_3$, $q_4$, $q_6$ and $q_7$ are strictly below their formulas.
 - $q_5 = 2^h$ and $q_8 = k \cdot 2^{h+a}$ exactly, so Table 2 bounds them with $\le$.

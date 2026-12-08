@@ -63,7 +63,7 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 
 ## Functional theorems
 
-These cover the specification's functions and need no cryptographic assumptions.
+These cover the specification's functions and need no cryptographic assumptions. Their identifier is FUNC.
 
 - Completeness in both modes: `sign sk m = some σ → verify pk m σ = true`. `Bonsai.Functional` proves it for every `H : Hashes Id`, with `.run`, as decoded fields (`sign_complete`) and as bytes (`verify_sign`). The release form `Surface.Statements.Completeness` is proven in `Audit.lean`: `Surface/Statements.lean` imports the oracle declaration, which `Bonsai/` may not import ([CI](review-guide.md#ci), check 4).
 - Signing is deterministic.
