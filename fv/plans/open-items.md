@@ -7,6 +7,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: the file each ite
 - Obtain [BHK+19] for Claim 23 (RB-L7), if the compositional finish is pursued.
 - Decide RB-T8, if the compositional finish is pursued: restate the collection notions, or give the digit hash its own address type.
 - RB-B6: write down the two-block argument for the digit hash before B6-C starts. If it needs a specification change, it is cheaper to make before the parameter block is frozen.
+- Decide whether spec section 5 states two rules explicitly that the Lean specification already follows: exhausting the one-time counter search of step 3 ends signing without a signature, as for the randomizer search of step 1; and the top-layer path of a regular signer ends with the seven derived siblings of spec section 4 item 3, as step 3 says for the lower layers ([deviations](deviations.md)).
 
 Resolved:
 
