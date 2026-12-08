@@ -223,3 +223,26 @@ This log records where the implementation differs from the plan as written at co
 - **Reason:** with a completion phase alone, the adversary or the verification can sample the point of an honest call first, and the entry then has a non-honest owner.
 - **Plan file updated:** yes, [proof-direct.md](proof-direct.md#organization-in-lean) and [layout.md](layout.md).
 
+## A fifth address invariant
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) listed four invariants of A2: one payload per point, one signed node and one counter per one-time key, one length per role.
+- **Implementation:** A2 also checks "one point per node": every node that F, H, T or the digit hash takes enters exactly one (oracle, address), and every secret address hashes one secret seed, which enters nothing else.
+- **Reason:** a reused address with the same input is indistinguishable from a recomputation, so the four invariants miss it. Mutation testing found three such bugs that no verifier detects (`fors_secret` without `first`, `wots_secret` without the chain, the derived-sibling address without the tree); the fifth invariant catches them.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md).
+
+## The address log is test plumbing
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) put the log of A2 behind a test-only cargo feature.
+- **Implementation:** the log is compiled in test builds only (`cfg(test)`, `src/log.rs`), fed by the existing trace hooks of `src/trace.rs` and by hooks in `src/sign.rs`. It also records the digest stages I and D, the parameter hash and the three keyed derivations. There is no new cargo feature.
+- **Reason:** the trace hooks already sit at every hash call, and `cfg(test)` keeps the log out of every shipped build without a feature to manage.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md).
+
+## Position coverage without proptest
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) named proptest as the tool of A3.
+- **Implementation:** A3 signs at chosen digests through the test-only `SigningKey::sign_digest`, at the edge positions and over a sweep of positions, FORS leaves and messages derived deterministically from BLAKE2b.
+- **Reason:** the sweep is reproducible and needs no new dependency.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md).
