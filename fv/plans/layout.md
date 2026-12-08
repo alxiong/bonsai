@@ -47,7 +47,11 @@ fv/
   Pending.lean               -- the pending register (roadblocks.md); the only file with sorry
   Audit.lean                 -- release theorems, axiom audit, the advisory roadmap report
   Vectors.lean               -- executable: writes kat.json
-  Refinement/                -- separate Lake package pinned to the Aeneas toolchain
+  Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
+    extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
+    Extracted/               -- the generated Lean model of the verifier
+      FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
+    Refinement/              -- byte conversions and the refinement proof verify_refines
 ```
 
 Lake libraries:
@@ -66,4 +70,4 @@ The specification is written once, generic in the hash. As in [PR7], the hash fu
 
 - `BonsaiProofs` contains no `axiom`.
 - The only `sorry` is in `Pending.lean`.
-- `Refinement/` contains exactly one axiom: the `blake2` crate equals `Surface/Blake2.lean`.
+- `Refinement/` contains no `axiom`. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.

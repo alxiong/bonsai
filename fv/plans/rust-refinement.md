@@ -20,27 +20,36 @@ The Lean specification, the Python implementation and the Rust implementation mu
 
 Charon extracts the MIR of the crate. Aeneas translates it into pure Lean functions that return `ok v`, `fail` (panic or overflow) or `div`. Machine integers keep their widths, loops become recursive functions, and mutable borrows become pure functions.
 
-**Verifier (milestone V).** The release statement, in `Surface/Statements.lean`, is:
+**Verifier (milestone V).** The package `Refinement/` ([README](../Refinement/README.md)) holds the Lean model of the verifier that Aeneas generates, `zpq_blake2_160.verify.verify : Slice U8 → Slice U8 → Slice U8 → Result Bool`. The release statement, in `Refinement/Refinement/Verify.lean`, is:
 
 ```lean
-theorem verify_refines (pk m sig) :
-  bonsai.verify.verify pk m sig = .ok (Surface.Spec.verify pk m sig)
+theorem verify_refines (pk m sig : Slice U8) :
+  zpq_blake2_160.verify.verify pk m sig =
+    .ok (Surface.Spec.Concrete.verify (Bytes.ofSlice pk) (Bytes.ofSlice m) (Bytes.ofSlice sig))
 ```
 
-This equation holds for all inputs and also proves that the verifier never panics or overflows. It is proven compositionally with one `@[progress]` lemma per function.
+This equation holds for all inputs and also proves that the verifier never panics, overflows or diverges. It is proven compositionally with one `@[step]` lemma per function.
 
 Prerequisites:
 
 - The specification is frozen.
-- The verifier code is in a form Aeneas accepts: plain indexed loops in place of `array::from_fn`, `zip` and `chunks_exact_mut`, and no closure argument to `fold_path`.
-- The `blake2` crate is opaque. The one axiom of `Refinement/` states that its one-shot and incremental use equal `Surface/Blake2.lean`. ENC3 discharges the incremental form.
+- The verifier's call graph avoids the constructs that Aeneas translates only into axioms or not at all ([source constraints](../Refinement/README.md#the-verifiers-source-constraints)):
+  - calls into `blake2`, `digest`, `typenum` or `generic-array` outside `src/primitive.rs`;
+  - `Iterator::fold`, `sum`, `zip` and `enumerate`, `RangeFrom`, `iter_mut`, `chunks_exact`, `chunks_exact_mut` and `array::IntoIter`;
+  - a closure that captures `&mut` passed to a combinator such as `bool::then`;
+  - a borrowed subslice of an argument kept live across a loop, and an array of borrowed slices built in a function that also contains a loop;
+  - comparison of an array with a slice.
+
+  `array::from_fn`, `impl Fn` arguments such as the one of `fold_path`, `let … else` and `for` over integer ranges translate. Indexed loops in their place are a choice that keeps proofs simple.
+- The BLAKE2 boundary `src/primitive.rs` holds every BLAKE2 call of the verifier: the seeded tree hashes `Seeded::{new, short, long}` and the one-shot `blake2b_512` and `blake2s_256`. Aeneas leaves it opaque. `Refinement/Extracted/FunsExternal.lean` defines each of its functions as the `Surface/Blake2.lean` function of the bytes the Rust function hashes: `short` and `long` are the one-shot hash of the public seed padded to one block followed by the address and the nodes. These definitions replace an axiom. ENC3 discharges the incremental form for `Surface/Blake2.lean`.
 
 The trusted base is:
 
-- the Lean kernel;
+- the Lean kernel, with `propext`, `Classical.choice` and `Quot.sound`;
+- the Aeneas Lean library's models of the `core` items the verifier uses;
 - Charon and Aeneas;
 - rustc and LLVM;
-- the `blake2` axiom (backed by the RFC 7693 vectors);
+- the boundary definitions of `FunsExternal.lean` (backed by the RFC 7693 vectors, the crate's tests of the seeded hashes against one-shot BLAKE2, and the generated verifier accepting the signatures in `vectors/`);
 - the agreement of `Surface/Spec` with `docs/spec.md` (backed by review and the Python implementation).
 
 **Signer invariants (RB-SIGN).** Verifiers accept any qualifying counter. They accept the vector `second-counter-in-layer-0`, so a perfect verifier proof says nothing about the smallest-counter rule. The signer obligations, in order:
