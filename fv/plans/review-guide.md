@@ -58,7 +58,12 @@ Each row is a row of Table 4 of [Notes], with what it changes in the Lean develo
 
 ## Target counts
 
-Table 2 of [Notes] gives the counts as functions of the parameters. `Roadmap.Counts` defines the same functions and proves them equal to the formulas of Table 2 for every parameter set, so they can also be checked at the parameters of SLH-DSA.
+Table 2 of [Notes] bounds each count by a formula in the parameters. `Roadmap.Counts` defines each count as the number of objects it counts, a sum over hypertree layers or a product of instances, trees and leaves, and proves the bounds for every parameter set with positive layer heights, $k$ and $\mathit{len}$, and $w \ge 2$. The same definitions are evaluated at the parameters of SLH-DSA.
+
+- $q_1$, $q_2$, $q_3$, $q_4$, $q_6$ and $q_7$ are strictly below their formulas.
+- $q_5 = 2^h$ and $q_8 = k \cdot 2^{h+a}$ exactly, so Table 2 bounds them with $\le$.
+- $q_7 = k \cdot 2^{h+a}$ exactly, the count of [HK22] equation 10, half of the formula of Table 2.
+- $q_3$ counts $w - 1$ steps per chain.
 
 The values at Bonsai's parameters, from the formulas of Table 2:
 
@@ -84,7 +89,7 @@ Bonsai adds four counts:
 
 The number of WOTS instances is $2^{32} + 2^{24} + 2^{16} < 2^{33}$.
 
-[HK22] states $q_7 < 2^{h+1}kt$ in Theorem 3 but uses $2^h kt$ in equation 10. `Roadmap.Counts` records the count that the Lean development actually achieves.
+[HK22] states $q_7 < 2^{h+1}kt$ in Theorem 3 but uses $2^h kt$ in equation 10. `Roadmap.Counts` proves $q_7 = 2^h kt$ (`q7_eq`).
 
 In the classical ROM with distinct tweaks, the bounds of the collision and preimage events do not depend on the counts. So the counts affect the reductions of the compositional finish and any quantum statement, but not the direct finish.
 
@@ -106,7 +111,7 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 
 **Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
 
-- `Roadmap.Counts` equals the formulas of Table 2 for every parameter set;
+- `Roadmap.Counts` bounds each count by its formula in Table 2 for every parameter set ([target counts](#target-counts));
 - at [R3.1]'s example parameters ($a = 14$, $k = 22$, $h = 64$, $q_s = 2^{64}$), the ITSR bound evaluates to about $2^{-256.01}$, as in [Notes].
 
 **Advisory report.** Every node of [node map](#node-map) carries the attribute `@[roadmap "ID"]`. A command prints the dependency edges between tagged theorems, and CI shows them next to the edges of Figure 1 for the reviewer. Differences are expected, for example where the direct finish bypasses the red nodes, so this report does not fail the build.
