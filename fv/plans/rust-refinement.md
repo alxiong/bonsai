@@ -20,15 +20,20 @@ The Lean specification, the Python implementation and the Rust implementation mu
 
 Charon extracts the MIR of the crate. Aeneas translates it into pure Lean functions that return `ok v`, `fail` (panic or overflow) or `div`. Machine integers keep their widths, loops become recursive functions, and mutable borrows become pure functions.
 
-**Verifier (milestone V).** The package `Refinement/` ([README](../Refinement/README.md)) holds the Lean model of the verifier that Aeneas generates, `zpq_blake2_160.verify.verify : Slice U8 → Slice U8 → Slice U8 → Result Bool`. The release statement is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean`, and `Refinement/Refinement/Verify.lean` proves it:
+**Verifier (milestone V).** The package `Refinement/` ([README](../Refinement/README.md)) holds the Lean model of the verifier that Aeneas generates, `zpq_blake2_160.verify.verify : Slice U8 → Slice U8 → Slice U8 → Result Bool`. The release statement is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean`, and `Refinement/Refinement/Verify.lean` proves it [**proven**]:
 
 ```lean
-theorem verify_refines (pk m sig : Slice U8) :
-  zpq_blake2_160.verify.verify pk m sig =
-    .ok (Surface.Spec.Concrete.verify (Bytes.ofSlice pk) (Bytes.ofSlice m) (Bytes.ofSlice sig))
+def VerifyRefines : Prop :=
+  ∀ pk m sig : Slice U8,
+    zpq_blake2_160.verify.verify pk m sig =
+      Result.ok (Surface.Spec.Concrete.verify (ofSlice pk) (ofSlice m) (ofSlice sig))
+
+theorem verify_refines : VerifyRefines
 ```
 
-This equation holds for all inputs and also proves that the verifier never panics, overflows or diverges. It is proven compositionally with one `@[step]` lemma per function.
+`ofSlice` (`Refinement/Refinement/Bytes.lean`) reads an Aeneas `Slice U8` as the specification's byte string. The equation holds for all inputs and also proves that the verifier never panics, overflows or diverges. Its axioms are `propext`, `Classical.choice` and `Quot.sound`, and `Refinement/Refinement/Audit.lean` checks them at build time ([CI](review-guide.md#ci)).
+
+The proof is compositional: one `@[step]` lemma per extracted function and per loop, in `Hash.lean`, `Wots.lean`, `Fors.lean` and `Verify.lean`, each stating that the function returns `ok` of the matching `Surface.Spec` function on the converted arguments; `Convert.lean` holds the conversions and the lemmas about the specification alone. The [README](../Refinement/README.md#the-refinement-theorem) maps each Rust function to its lemma. Two lemmas have a precondition that exists only because Aeneas bounds a slice's length by `usize::MAX`, not by anything smaller: `bits_spec` assumes `start + count ≤ Usize.max` and `fold_path_loop_spec` assumes `path.length + 20 ≤ Usize.max`, so that the checked additions `start + count` and `offset + N` cannot overflow. Their callers discharge them from the fixed lengths of the slices they pass. The proofs do not use `bv_tac`, which closes goals with `bv_decide` and so adds an axiom; the bit operations are proven on natural numbers.
 
 Prerequisites:
 

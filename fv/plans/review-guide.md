@@ -105,16 +105,15 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 
    The release theorems are `completeness`, with statement `Statements.Completeness`, and later the custody and the regular security theorems, with statements `Statements.CustodyBound` and `Statements.RegularBound` at the proven constants.
 
-   `verify_refines` mentions the extracted Rust code, so it lives in the package `fv/Refinement/`, which `fv/` does not depend on. Its type is `Refinement.VerifyRefines` of `Refinement/Refinement/Statement.lean`, and the same type and axiom checks run in that package's own audit ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
+   `verify_refines` mentions the extracted Rust code, so it lives in the package `fv/Refinement/`, which `fv/` does not depend on. Its type is `Refinement.VerifyRefines` of `Refinement/Refinement/Statement.lean` ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)). That package's `Refinement/Refinement/Audit.lean` registers it with `#refinement_release verify_refines : VerifyRefines`, which fails the build unless `VerifyRefines` is a definition of type `Prop` in `Refinement.Statement`, the type of `verify_refines` is that constant, with no hypotheses and no universe parameters, its axioms are among `propext`, `Classical.choice` and `Quot.sound`, and no module of the package's libraries `Extracted` and `Refinement` declares an `axiom`. It logs one line `release: Refinement.verify_refines : Refinement.VerifyRefines — axioms: …` that also lists the modules checked.
 3. **No `sorry` outside `Pending.lean`.** A release theorem cannot depend on the register (check 2).
 4. **ROM line.** The standard-model modules (`Roadmap/`, `Bonsai/`) import neither `Surface/Oracle.lean` nor `ROM/`.
 
-**Where the checks run.** `.github/workflows/fv.yml` runs when `fv/`, `vectors/kat.json` or the workflow changes. It has two jobs:
+**Where the checks run.** `.github/workflows/fv.yml` runs when `fv/`, `vectors/kat.json`, the crate (`src/`, `Cargo.*`) or the workflow changes. The path filter applies to the whole workflow, so a change to the crate alone also runs the first two jobs. It has three jobs:
 
 - **Plan gates (source text)** runs `fv/scripts/ci_checks.py`, which implements checks 1, 3 and 4 on the source text. `python3 -I fv/scripts/ci_checks.py --update-reviewed` rewrites `REVIEWED` after a review. Only a reviewer runs it, so this job fails from the moment a `Surface/` file changes until the review.
 - **Lean build** builds `fv/` with `lake build --wfail`, then runs `lake exe vectors --check ../vectors/kat.json`, which regenerates the test vectors from the specification and fails unless they equal `vectors/kat.json` byte for byte. Check 2 runs in this job: `Audit.lean` is part of the build, and the build log shows one line `release: thm : Statement — axioms: …` per release theorem.
-
-The workflow does not build `fv/Refinement/`.
+- **Rust verifier refinement** downloads the Aeneas release bundle of `fv/Refinement/README.md`, checked against its sha256, installs the Rust toolchain it pins, and runs `fv/Refinement/extract.sh --check`, which fails unless the generated files of `Refinement/Extracted/` equal a fresh extraction of `src/`. It then builds `fv/Refinement/` with `lake build --wfail`, which includes the package's release check. It restores the Lean build job's dependency cache of `fv/.lake/packages`, which the package shares, and keeps the `aeneas` checkout with its build in a cache of its own.
 
 **Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
 

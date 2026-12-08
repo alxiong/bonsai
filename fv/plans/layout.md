@@ -74,7 +74,13 @@ fv/
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
     Extracted/               -- the generated Lean model of the verifier
       FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
-    Refinement/              -- byte conversions, the statement VerifyRefines (Statement.lean) and its proof verify_refines
+    Refinement/              -- the statement, the conversions and the proof, one file per Rust module
+      Bytes.lean             -- conversions between Aeneas and Surface byte types
+      Statement.lean         -- the statement VerifyRefines, with no proof
+      Convert.lean           -- conversions of nodes, words, positions; lemmas about Surface/Spec
+      Hash.lean  Wots.lean  Fors.lean   -- one lemma per extracted function of src/hash.rs, src/wots.rs, src/fors.rs
+      Verify.lean            -- src/verify.rs and the theorem verify_refines
+      Audit.lean             -- #refinement_release: the release check of verify_refines and the no-axiom check (review-guide.md, CI)
 ```
 
 Lake libraries:
@@ -98,4 +104,4 @@ The specification's functions take the hashes as an argument, as in `Surface.Spe
 
 - `BonsaiProofs` contains no `axiom`.
 - The only `sorry` is in `Pending.lean`.
-- `Refinement/` contains no `axiom`. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.
+- `Refinement/` contains no `axiom`, which `Refinement/Refinement/Audit.lean` checks. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.
