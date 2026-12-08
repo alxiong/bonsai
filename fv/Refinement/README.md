@@ -180,9 +180,9 @@ the function returns `ok` of the corresponding function of `Surface.Spec` on
 the converted arguments, in the form `f args ⦃ r => … ⦄` of the Aeneas library.
 The proofs use the Aeneas tactics `step` and `scalar_tac`, core tactics such as
 `simp`, `omega` and `decide`, and `loop.spec_decr_nat` with an invariant for each
-loop. They do not use `bv_tac`, which depends on `Lean.ofReduceBool`: the bit
-operations of `bits`, `Position::new` and `to_be_bytes` are proven on natural
-numbers.
+loop. They do not use `bv_tac`, which closes goals with `bv_decide` and so adds
+an axiom (`<decl>._native.bv_decide.ax_…` in Lean v4.36): the bit operations of
+`bits`, `Position::new` and `to_be_bytes` are proven on natural numbers.
 
 | Rust | Lemma | Specification |
 | --- | --- | --- |
