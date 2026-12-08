@@ -20,8 +20,20 @@ fv/
   roadmap.edges              -- Figure 1 edges plus the departures in review-guide.md (advisory)
   Surface/                   -- the human-review surface: definitions and statements, no proofs
     Spec/                    -- executable Bonsai specification, generic in `Hashes m`
-      Params.lean  Bytes.lean  Address.lean  Hash.lean  Digest.lean
-      KeyGen.lean  Sign.lean  Verify.lean  Pruning.lean  Trace.lean
+      Bytes.lean             -- byte strings, big-endian words, bit extraction
+      Params.lean            -- constants, labels, the parameter block P, sizes and offsets (spec sections 2, 7)
+      Address.lean           -- the 22-byte address encoding (spec section 3)
+      Hash.lean              -- `Hashes m`, the roles F, H, T, G and the keyed derivations
+      Digest.lean            -- the two-stage digest D(I(·)), the FORS indices and the position J
+      Wots.lean              -- digit hash and digits, chains, one-time public key
+      Merkle.lean            -- `subtree` (root and path from all leaves), `foldPath` (root from one leaf)
+      Signature.lean         -- signature and public-key fields and their codec (spec section 7)
+      Pruning.lean           -- live positions and derived siblings of regular keys
+      KeyGen.lean            -- seeds from K, public key, one-time keys and trees (spec section 4)
+      Sign.lean              -- `sign`; `none` when a counter search is exhausted (spec section 5)
+      Verify.lean            -- `verify`, total on byte strings (spec section 6)
+      Trace.lean             -- verification that also returns every oracle call
+      Concrete.lean          -- the entry points at BLAKE2: `Surface.Spec.Concrete.{keyGen, sign, verify, …}`
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
     Games.lean               -- adversary type, query counting, the EU-CMA experiment
     Notions.lean             -- D4 to D14 as advantages; the rows of assumptions.md
@@ -33,9 +45,15 @@ fv/
     L1.lean L2.lean Chain.lean L3.lean L4.lean L5.lean Hops.lean
     T1.lean T2.lean T8.lean L6.lean L7.lean T6.lean   -- compositional finish
   Bonsai/                    -- Bonsai-specific standard-model proofs
-    Enc.lean                 -- ENC1 to ENC4, OTS1, OTS2
+    Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
+    Ots.lean                 -- OTS1, OTS2
+    SpecLemmas.lean          -- counter search, Merkle trees and chains of Surface/Spec at `Hashes Id`
+    Honest.lean              -- the honest structure: the values an honest signer computes, per position
+    Extraction.lean          -- a verifying signature shows one of the extraction events
+    Sizes.lean               -- sizes and the offset table of spec section 7
     L1_wotsC.lean  L3P.lean  Prob.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
+    Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
     R.lean                   -- R1 to R5
     Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md
     Direct.lean              -- direct finish: the custody and regular release theorems
@@ -46,7 +64,7 @@ fv/
     Num1.lean  Num2.lean  Num3.lean
   Pending.lean               -- the pending register (roadblocks.md); the only file with sorry
   Audit.lean                 -- release theorems, axiom audit, the advisory roadmap report
-  Vectors.lean               -- executable: writes kat.json
+  Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
     Extracted/               -- the generated Lean model of the verifier
@@ -56,13 +74,18 @@ fv/
 
 Lake libraries:
 
-- `BonsaiSpec`: `Surface/Spec`, `Surface/Blake2.lean` and `Vectors.lean`. It imports only Std and is executable. A reviewer compares it with `docs/spec.md`.
-- `BonsaiProofs`: everything else. It imports Mathlib and VCVio.
+- `BonsaiSpec`: `Surface/Spec` and `Surface/Blake2.lean`. It imports only Std and is executable. A reviewer compares it with `docs/spec.md`.
+- `BonsaiProofs`: everything else except `Vectors.lean`. It imports Mathlib and VCVio.
+- The executable `vectors`, with root `Vectors.lean`. It imports `Surface.Spec.Concrete`. `vectors --out FILE` writes `vectors/kat.json`, and `vectors --check FILE` regenerates it and compares the result byte for byte; CI runs the check ([where the checks run](review-guide.md#ci)).
+
+All files are plain Lean files, not `module` files. A `module` file cannot import a plain one, and the proofs import the plain specification. A plain file that imports Mathlib, which is built as modules, gets a warning unless its library sets `allowNonModules = true`, and `--wfail` turns the warning into an error. `BonsaiProofs` sets it.
 
 The specification is written once, generic in the hash. As in [PR7], the hash functions are a structure `Hashes (m : Type → Type)`:
 
 - With `m = Id` and `Surface/Blake2.lean`, the specification runs and produces vectors.
 - With `m` the oracle computation of `Surface/Oracle.lean`, the same definitions are the security experiment.
+
+The specification's functions take the hashes as an argument, as in `Surface.Spec.verify H pk M sig`. `Surface.Spec.Concrete` fixes them to BLAKE2. Its functions are the ones that the vectors and the refinement theorem use.
 
 **Statements first.** Each release theorem is a `def` in `Surface/Statements.lean`, and the proof file proves `theorem custody_release : Statements.CustodyBound := …`. A reviewer reads the claim without opening a proof, and the claim cannot drift when the proof changes.
 
