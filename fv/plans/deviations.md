@@ -165,7 +165,7 @@ This log records where the implementation differs from the plan as written at co
 - **Plan:** [lean-components.md](lean-components.md) item 6 described extraction over traces: compare the forged trace of `Surface/Spec/Trace.lean` with the honest one and find the first divergence.
 - **Implementation:** the extraction lemmas and `Bonsai.extraction` hold for an arbitrary hash family `H : Hashes Id`, a function table. `ROM/Bridge.lean` connects the oracle run to them: every specification function is natural in the hashes, the final cache of a run is consistent with a table, and a winning run gives a forgery for that table (`forgery_of_wins`).
 - **Reason:** statements over `Hashes Id` are plain functional lemmas, and one bridge serves all of them.
-- **Plan file updated:** no; [lean-components.md](lean-components.md) is corrected in a later change.
+- **Plan file updated:** yes, [lean-components.md](lean-components.md) item 6.
 
 ## The release check
 
