@@ -98,10 +98,12 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 **Gating checks:**
 
 1. **Reviewed statements.** `fv/REVIEWED` records a hash of each file in `Surface/`. CI fails when a `Surface/` file changes and the record does not. Updating the record is the reviewer's sign-off on the new definitions and statements.
-2. **Release theorems.** `Audit.lean` lists the release theorems: the custody security theorem and, later, the regular one. For each, CI checks three things:
-   - its type is the corresponding definition in `Surface/Statements.lean`;
-   - its premises are only the hypotheses of `Surface/SignerHyp.lean`;
-   - `#print axioms` lists exactly `propext`, `Classical.choice` and `Quot.sound`, so no `sorryAx` and no `Lean.ofReduceBool`.
+2. **Release theorems.** `Audit.lean` registers each release theorem with the command `#release thm : Statement`, which fails the build unless:
+   - `Statement` is a proposition whose head is a constant declared in `Surface/Statements.lean`, applied to closed arguments (no free variables, metavariables or `sorryAx`), and the type of `thm` is that statement;
+   - `thm` is a theorem with no hypotheses of its own and no universe parameters. The premises of a release statement, such as `SignerHyp`, are inside the definition: `Statements.Bound` quantifies over the adversary and assumes `SignerHyp` and `Adversary.QueryBound`;
+   - every axiom of `thm` is one of `propext`, `Classical.choice` and `Quot.sound`. This excludes `sorryAx`, every project `axiom`, and the per-use axioms that `native_decide` and `bv_decide` add in Lean v4.36 (`<decl>._native.native_decide.ax_…`, `<decl>._native.bv_decide.ax_…`), which replace the `Lean.ofReduceBool` of earlier versions.
+
+   The release theorems are `completeness`, with statement `Statements.Completeness`, and later the custody and the regular security theorems, with statements `Statements.CustodyBound` and `Statements.RegularBound` at the proven constants.
 
    `verify_refines` mentions the extracted Rust code, so it lives in the package `fv/Refinement/`, which `fv/` does not depend on. Its type is `Refinement.VerifyRefines` of `Refinement/Refinement/Statement.lean`, and the same type and axiom checks run in that package's own audit ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 3. **No `sorry` outside `Pending.lean`.** A release theorem cannot depend on the register (check 2).
@@ -110,7 +112,7 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 **Where the checks run.** `.github/workflows/fv.yml` runs when `fv/`, `vectors/kat.json` or the workflow changes. It has two jobs:
 
 - **Plan gates (source text)** runs `fv/scripts/ci_checks.py`, which implements checks 1, 3 and 4 on the source text. `python3 -I fv/scripts/ci_checks.py --update-reviewed` rewrites `REVIEWED` after a review. Only a reviewer runs it, so this job fails from the moment a `Surface/` file changes until the review.
-- **Lean build** builds `fv/` with `lake build --wfail`, then runs `lake exe vectors --check ../vectors/kat.json`, which regenerates the test vectors from the specification and fails unless they equal `vectors/kat.json` byte for byte. Check 2 belongs in `Audit.lean`, so it runs in this job once the first release theorem exists.
+- **Lean build** builds `fv/` with `lake build --wfail`, then runs `lake exe vectors --check ../vectors/kat.json`, which regenerates the test vectors from the specification and fails unless they equal `vectors/kat.json` byte for byte. Check 2 runs in this job: `Audit.lean` is part of the build, and the build log shows one line `release: thm : Statement — axioms: …` per release theorem.
 
 The workflow does not build `fv/Refinement/`.
 
@@ -119,4 +121,4 @@ The workflow does not build `fv/Refinement/`.
 - `Roadmap.Counts` bounds each count by its formula in Table 2 for every parameter set ([target counts](#target-counts));
 - at [R3.1]'s example parameters ($a = 14$, $k = 22$, $h = 64$, $q_s = 2^{64}$), the bound of NUM2, $\sum_j S(k,j)\, q_s^j / 2^{hj} \cdot 2^{-ak}$, equals $\mathrm{Bell}(22)/2^{308} \approx 2^{-255.999}$: `Numerics.Num2.coverageBound_r31_eq`, with $\log_2$ in $[-256.00, -255.99]$ (`coverageBound_r31_bracket`). The exact per-tree formula of [Notes], about $2^{-256.01}$, is smaller, since $1 - (1 - 2^{-a})^\gamma \le \gamma \cdot 2^{-a}$.
 
-**Advisory report.** Every node of [node map](#node-map) carries the attribute `@[roadmap "ID"]`. A command prints the dependency edges between tagged theorems, and CI shows them next to the edges of Figure 1 for the reviewer. Differences are expected, for example where the direct finish bypasses the red nodes, so this report does not fail the build.
+**Advisory report.** The proven nodes carry the attribute `@[roadmap "ID"]` (`Roadmap/Attr.lean`, [Lean components](lean-components.md), item 10). `#roadmap_report` at the end of `Audit.lean` prints into the build log one line `U -> V` for each pair of identifiers such that a constant tagged `V` uses a constant tagged `U`, in the format of `fv/roadmap.edges`, for the reviewer to compare with Figure 1. It sees the tags of the modules that `Audit.lean` imports. Identifiers follow the spelling of the [identifier table](../PLAN.md#identifiers), and `fv/roadmap.edges` uses the same spelling (`T6-B`, `T7-B`). The report also has nodes that Figure 1 does not: ENC, OTS, R, PROB and NUM lemmas, RB-CLASS, COUNTS and FUNC. Differences are expected, for example where the direct finish bypasses the red nodes, so this report does not fail the build.

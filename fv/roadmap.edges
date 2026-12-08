@@ -23,8 +23,8 @@ B6 -> T7
 # Bonsai departures
 L1 -> T8
 T2 -> T8
-T8 -> T6B
+T8 -> T6-B
 L3P -> L4
-L4 -> T6B
-L5 -> T6B
-T6B -> T7B
+L4 -> T6-B
+L5 -> T6-B
+T6-B -> T7-B
