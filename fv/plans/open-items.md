@@ -2,7 +2,6 @@
 
 Part of the [formal verification plan](../PLAN.md). Read with: the file each item names.
 
-- Confirm whether VCVio has a generic identical-until-bad lemma (`VCVio/ProgramLogic` and `VCVio/CryptoFoundations` were not inspected).
 - Work out the attack of [generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional) end to end, including the fresh-message step and the count of neighbouring digit vectors with leading bit zero, before stating that $c = 2$ is optimal.
 - Decide how the specification's "160-bit" claim reads once milestone S fixes $c$, and record it in `docs/security.md`.
 - Obtain [BHK+19] for Claim 23 (RB-L7), if the compositional finish is pursued.
@@ -13,6 +12,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: the file each ite
 
 Resolved:
 
+- VCVio has a generic identical-until-bad lemma: `QueryImpl.AgreeUntilBad` with `prEvent_simulateQ_run_le_add_bad_left` and its companions, for stateful handlers in `StateT σ ProbComp` (`VCVio/OracleComp/SimSemantics/StateT/UntilBad.lean`), and total-variation and coupling forms in `VCVio/ProgramLogic/Relational/SimulateQ/`. It also has the hidden-seed, relabelling and deferred-sampling games that VCVio's SLH-DSA proof uses for unrevealed secrets. [VCVio map](lean-components.md#vcvio-map).
 - [HK22] theorem numbers, checked against ePrint 2022/346:
   - WOTS-TW: Theorems 1 and 2;
   - SPHINCS+: Theorem 3;
