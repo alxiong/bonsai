@@ -82,22 +82,22 @@ impl Hashes {
 
     /// F: one node to one node, with BLAKE2s-256. Used for chain steps, FORS leaves and secrets.
     pub(crate) fn f(&self, address: Address, value: &Node) -> Node {
-        #[cfg(feature = "trace")]
-        crate::trace::count_f();
+        #[cfg(any(feature = "trace", test))]
+        crate::trace::f(&self.pk_seed, &address, value);
         truncate(&self.seeded.short(&address, &[*value]))
     }
 
     /// H hashes the address and both children in one final BLAKE2s block.
     pub(crate) fn h(&self, address: Address, left: &Node, right: &Node) -> Node {
-        #[cfg(feature = "trace")]
-        crate::trace::count_h();
+        #[cfg(any(feature = "trace", test))]
+        crate::trace::h(&self.pk_seed, &address, left, right);
         truncate(&self.seeded.short(&address, &[*left, *right]))
     }
 
     /// T compresses the FORS roots or WOTS chain ends with BLAKE2b-512.
     pub(crate) fn t(&self, address: Address, nodes: &[Node]) -> Node {
-        #[cfg(feature = "trace")]
-        crate::trace::count_t(address.len() + nodes.len() * N);
+        #[cfg(any(feature = "trace", test))]
+        crate::trace::t(&self.pk_seed, &address, nodes);
         truncate(&self.seeded.long(&address, nodes))
     }
 }
@@ -156,8 +156,8 @@ pub(crate) fn message_digest(
     public_key: &[u8; PUBLIC_KEY_BYTES],
     message: &[u8],
 ) -> MessageDigest {
-    #[cfg(feature = "trace")]
-    crate::trace::count_message_digest();
+    #[cfg(any(feature = "trace", test))]
+    crate::trace::message_digest(randomizer, public_key, message);
     let digest = message_hash(randomizer, public_key, message);
     let fors_bits = FORS_TREES * FORS_HEIGHT;
     MessageDigest {

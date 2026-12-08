@@ -23,8 +23,8 @@ pub(crate) fn digits(
     message: &Node,
     counter: &[u8],
 ) -> (bool, Digits) {
-    #[cfg(feature = "trace")]
-    crate::trace::count_digits();
+    #[cfg(any(feature = "trace", test))]
+    crate::trace::digits(&hashes.pk_seed, key, message, counter);
     let digest = digit_hash(&hashes.pk_seed, key, message, counter);
     let digits = core::array::from_fn(|chain| {
         bits(

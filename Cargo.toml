@@ -28,6 +28,10 @@ zeroize = { version = "1.8", default-features = false, optional = true }
 # Checksums of vector files only.
 sha2 = "0.10.9"
 
+[lints.rust]
+# Kani sets `kani` when it builds the proofs in `src/uniqueness.rs`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
+
 # Building a key and signing take a few hundred thousand hashes.
 [profile.test]
 opt-level = 3

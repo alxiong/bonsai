@@ -39,12 +39,20 @@ pub(crate) fn derive_secrets(
     mode: KeyMode,
 ) -> (Zeroizing<Node>, Zeroizing<Node>) {
     let parameters = Blake2b512::digest(PARAMETER_BLOCK);
+    #[cfg(test)]
+    crate::log::blake2b(
+        crate::log::Oracle::Parameters,
+        &PARAMETER_BLOCK,
+        &parameters.into(),
+    );
     let derive = |role: u8| {
         let mut mac = KeyedBlake2b::new(&key[..], KEY_LABEL);
         mac.update(&[mode as u8, role]);
         mac.update(&parameters);
         let mut tag = Zeroizing::new([0; 64]);
         mac.finalize_into(&mut tag);
+        #[cfg(test)]
+        mac.log(crate::log::Oracle::Seeds, &tag, 0);
         let mut secret = Zeroizing::new([0; N]);
         secret.copy_from_slice(&tag[..N]);
         secret
@@ -197,6 +205,25 @@ impl SigningKey {
         self.sign_choosing(message, sum_ok, &mut Stopwatch::off(), &mut trace)
     }
 
+    /// Signs `digest` with `randomizer` in its first field, skipping the randomizer search, so
+    /// tests can sign at any hypertree position and FORS leaves. Only test builds have it. The
+    /// signature verifies only if `digest` is the message digest of `randomizer`.
+    #[cfg(test)]
+    pub(crate) fn sign_digest(
+        &self,
+        randomizer: Node,
+        digest: MessageDigest,
+    ) -> [u8; SIGNATURE_BYTES] {
+        let mut trace = SignTrace::default();
+        self.sign_found(
+            &randomizer,
+            &digest,
+            honest_counter,
+            &mut Stopwatch::off(),
+            &mut trace,
+        )
+    }
+
     /// Signs, giving each layer the first counter from zero upward that `sum_ok` accepts,
     /// and times each phase with `stopwatch` into `trace`. Returning only the signature keeps
     /// one copy of it on the stack, which small devices need.
@@ -275,6 +302,8 @@ impl SigningKey {
             attempt.update(&counter.to_be_bytes());
             let mut tag = [0; 64];
             attempt.finalize_into(&mut tag);
+            #[cfg(test)]
+            attempt.log(crate::log::Oracle::Randomizer, &tag, message.len());
             let mut randomizer = [0; N];
             randomizer.copy_from_slice(&tag[..N]);
             let digest = message_digest(&randomizer, &self.public_key, message);
@@ -386,6 +415,14 @@ impl SigningKey {
             .find_map(|counter| {
                 let counter = counter.to_be_bytes();
                 let (clear, sum, words) = search.try_counter(&counter);
+                #[cfg(test)]
+                crate::log::digit_hash(
+                    &self.hashes.pk_seed,
+                    key,
+                    message,
+                    &counter,
+                    Some((clear && sum == WOTS_DIGIT_SUM, &words)),
+                );
                 sum_ok(clear, sum).then_some((counter, words))
             })
             .expect("one-time counter exhausted");
@@ -421,6 +458,8 @@ impl SigningKey {
             let pair = levels.last_mut().unwrap();
             let mut tag = [0; 64];
             mac.finalize_into(&mut tag);
+            #[cfg(test)]
+            mac.log(crate::log::Oracle::Sibling, &tag, 0);
             pair.push(tag[..N].try_into().unwrap());
             let parent = self
                 .hashes

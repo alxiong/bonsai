@@ -15,6 +15,8 @@ extern crate std;
 mod backend;
 mod fors;
 mod hash;
+#[cfg(test)]
+mod log;
 pub mod params;
 mod primitive;
 #[cfg(feature = "sign")]
@@ -25,6 +27,8 @@ mod tests;
 pub mod trace;
 #[cfg(not(feature = "trace"))]
 mod trace;
+#[cfg(any(test, kani))]
+mod uniqueness;
 mod verify;
 mod wots;
 

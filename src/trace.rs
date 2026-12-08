@@ -6,8 +6,16 @@
 //! and signatures as the untraced calls, and also report how long each phase took by a clock
 //! the caller supplies. The counters below count every hash call made since [`reset`], in
 //! signing and verification alike. Builds without the feature have none of this.
+//!
+//! Test builds also pass every F, H, T, digit hash and message digest through the same hooks to
+//! the address log of `src/log.rs`. Only test builds compile the log, and builds with neither the
+//! feature nor tests have no hooks.
 #![cfg_attr(not(feature = "trace"), allow(dead_code))]
 
+#[cfg(any(feature = "trace", test))]
+use crate::hash::{Address, Node, Position};
+#[cfg(test)]
+use crate::log::Oracle;
 #[cfg(feature = "trace")]
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -67,31 +75,70 @@ pub fn counts() -> Counts {
     }
 }
 
-#[cfg(feature = "trace")]
-pub(crate) fn count_f() {
+/// Counts a call to F. Test builds also record it in the address log of `src/log.rs`.
+#[cfg(any(feature = "trace", test))]
+#[cfg_attr(not(test), allow(unused_variables))]
+pub(crate) fn f(pk_seed: &Node, address: &Address, value: &Node) {
+    #[cfg(feature = "trace")]
     F.fetch_add(1, Relaxed);
+    #[cfg(test)]
+    crate::log::tree_hash(Oracle::F, pk_seed, address, core::slice::from_ref(value));
 }
 
-#[cfg(feature = "trace")]
-pub(crate) fn count_h() {
+/// Counts a call to H, and records it in test builds.
+#[cfg(any(feature = "trace", test))]
+#[cfg_attr(not(test), allow(unused_variables))]
+pub(crate) fn h(pk_seed: &Node, address: &Address, left: &Node, right: &Node) {
+    #[cfg(feature = "trace")]
     H.fetch_add(1, Relaxed);
+    #[cfg(test)]
+    crate::log::tree_hash(Oracle::H, pk_seed, address, &[*left, *right]);
 }
 
-#[cfg(feature = "trace")]
-/// Counts a T call that hashed `input_bytes` after the public seed's prepared block.
-pub(crate) fn count_t(input_bytes: usize) {
-    T.fetch_add(1, Relaxed);
-    T_BLOCKS.fetch_add(input_bytes.div_ceil(128) as u32, Relaxed);
+/// Counts a call to T and the BLAKE2b-512 compressions it runs after the public seed's prepared
+/// block, and records it in test builds.
+#[cfg(any(feature = "trace", test))]
+#[cfg_attr(not(test), allow(unused_variables))]
+pub(crate) fn t(pk_seed: &Node, address: &Address, nodes: &[Node]) {
+    #[cfg(feature = "trace")]
+    {
+        T.fetch_add(1, Relaxed);
+        let input_bytes = address.len() + nodes.len() * crate::params::N;
+        T_BLOCKS.fetch_add(input_bytes.div_ceil(128) as u32, Relaxed);
+    }
+    #[cfg(test)]
+    crate::log::tree_hash(Oracle::T, pk_seed, address, nodes);
 }
 
-#[cfg(feature = "trace")]
+/// Counts a digit hash that verification computes, and records it in test builds. The signer's
+/// counter search counts its tries with `count_digits`, and records them itself.
+#[cfg(any(feature = "trace", test))]
+#[cfg_attr(not(test), allow(unused_variables))]
+pub(crate) fn digits(pk_seed: &Node, key: Position, message: &Node, counter: &[u8]) {
+    #[cfg(feature = "trace")]
+    DIGITS.fetch_add(1, Relaxed);
+    #[cfg(test)]
+    crate::log::digit_hash(pk_seed, key, message, counter, None);
+}
+
+/// Counts a digit hash of the signer's counter search.
+#[cfg(all(feature = "trace", feature = "sign"))]
 pub(crate) fn count_digits() {
     DIGITS.fetch_add(1, Relaxed);
 }
 
-#[cfg(feature = "trace")]
-pub(crate) fn count_message_digest() {
+/// Counts a message digest, and records both of its BLAKE2b-512 calls in test builds.
+#[cfg(any(feature = "trace", test))]
+#[cfg_attr(not(test), allow(unused_variables))]
+pub(crate) fn message_digest(
+    randomizer: &Node,
+    public_key: &[u8; crate::params::PUBLIC_KEY_BYTES],
+    message: &[u8],
+) {
+    #[cfg(feature = "trace")]
     MESSAGE_DIGESTS.fetch_add(1, Relaxed);
+    #[cfg(test)]
+    crate::log::message_digest(randomizer, public_key, message);
 }
 
 /// Time spent building one tree, split by what the time went to.

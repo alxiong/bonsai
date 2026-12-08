@@ -1,4 +1,6 @@
 //! Native keyed BLAKE2b-512 for the nonempty Bonsai transcripts.
+#[cfg(test)]
+use alloc::vec::Vec;
 use blake2::{
     digest::core_api::{Buffer, UpdateCore, VariableOutputCore},
     Blake2bVarCore,
@@ -12,6 +14,9 @@ use zeroize::Zeroizing;
 pub(crate) struct KeyedBlake2b {
     core: Blake2bVarCore,
     buffer: Buffer<Blake2bVarCore>,
+    /// The key and every message byte, for the address log. Test builds only.
+    #[cfg(test)]
+    transcript: (Vec<u8>, Vec<u8>),
 }
 
 impl KeyedBlake2b {
@@ -30,12 +35,16 @@ impl KeyedBlake2b {
         let mut mac = Self {
             core,
             buffer: Buffer::<Blake2bVarCore>::default(),
+            #[cfg(test)]
+            transcript: (key.to_vec(), Vec::new()),
         };
         mac.update(prefix);
         mac
     }
 
     pub(crate) fn update(&mut self, input: &[u8]) {
+        #[cfg(test)]
+        self.transcript.1.extend_from_slice(input);
         self.buffer
             .digest_blocks(input, |blocks| self.core.update_blocks(blocks));
     }
@@ -44,6 +53,14 @@ impl KeyedBlake2b {
     pub(crate) fn finalize_into(&mut self, tag: &mut [u8; 64]) {
         self.core
             .finalize_variable_core(&mut self.buffer, tag.into());
+    }
+
+    /// Records the call that produced `tag` in the address log as a call of `oracle` whose
+    /// message holds `message_bytes` bytes of the caller's message.
+    #[cfg(test)]
+    pub(crate) fn log(&self, oracle: crate::log::Oracle, tag: &[u8; 64], message_bytes: usize) {
+        let (key, message) = &self.transcript;
+        crate::log::keyed(oracle, key, message, tag, message_bytes);
     }
 
     /// Replaces the keyed chaining state with an unkeyed one. `Blake2bVarCore` has no wipe of its
