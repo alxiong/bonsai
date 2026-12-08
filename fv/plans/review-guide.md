@@ -93,10 +93,12 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 **Gating checks:**
 
 1. **Reviewed statements.** `fv/REVIEWED` records a hash of each file in `Surface/`. CI fails when a `Surface/` file changes and the record does not. Updating the record is the reviewer's sign-off on the new definitions and statements.
-2. **Release theorems.** `Audit.lean` lists the release theorems: `verify_refines`, the custody security theorem and, later, the regular one. For each, CI checks three things:
+2. **Release theorems.** `Audit.lean` lists the release theorems: the custody security theorem and, later, the regular one. For each, CI checks three things:
    - its type is the corresponding definition in `Surface/Statements.lean`;
    - its premises are only the hypotheses of `Surface/SignerHyp.lean`;
    - `#print axioms` lists exactly `propext`, `Classical.choice` and `Quot.sound`, so no `sorryAx` and no `Lean.ofReduceBool`.
+
+   `verify_refines` mentions the extracted Rust code, so it lives in the package `fv/Refinement/`, which `fv/` does not depend on. Its type is `Refinement.VerifyRefines` of `Refinement/Refinement/Statement.lean`, and the same type and axiom checks run in that package's own audit ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 3. **No `sorry` outside `Pending.lean`.** A release theorem cannot depend on the register (check 2).
 4. **ROM line.** The standard-model modules (`Roadmap/`, `Bonsai/`) import neither `Surface/Oracle.lean` nor `ROM/`.
 

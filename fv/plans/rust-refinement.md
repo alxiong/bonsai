@@ -20,7 +20,7 @@ The Lean specification, the Python implementation and the Rust implementation mu
 
 Charon extracts the MIR of the crate. Aeneas translates it into pure Lean functions that return `ok v`, `fail` (panic or overflow) or `div`. Machine integers keep their widths, loops become recursive functions, and mutable borrows become pure functions.
 
-**Verifier (milestone V).** The package `Refinement/` ([README](../Refinement/README.md)) holds the Lean model of the verifier that Aeneas generates, `zpq_blake2_160.verify.verify : Slice U8 → Slice U8 → Slice U8 → Result Bool`. The release statement, in `Refinement/Refinement/Verify.lean`, is:
+**Verifier (milestone V).** The package `Refinement/` ([README](../Refinement/README.md)) holds the Lean model of the verifier that Aeneas generates, `zpq_blake2_160.verify.verify : Slice U8 → Slice U8 → Slice U8 → Result Bool`. The release statement is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean`, and `Refinement/Refinement/Verify.lean` proves it:
 
 ```lean
 theorem verify_refines (pk m sig : Slice U8) :

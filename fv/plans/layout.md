@@ -69,7 +69,7 @@ fv/
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
     Extracted/               -- the generated Lean model of the verifier
       FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
-    Refinement/              -- byte conversions and the refinement proof verify_refines
+    Refinement/              -- byte conversions, the statement VerifyRefines (Statement.lean) and its proof verify_refines
 ```
 
 Lake libraries:
@@ -87,7 +87,7 @@ The specification is written once, generic in the hash. As in [PR7], the hash fu
 
 The specification's functions take the hashes as an argument, as in `Surface.Spec.verify H pk M sig`. `Surface.Spec.Concrete` fixes them to BLAKE2. Its functions are the ones that the vectors and the refinement theorem use.
 
-**Statements first.** Each release theorem is a `def` in `Surface/Statements.lean`, and the proof file proves `theorem custody_release : Statements.CustodyBound := …`. A reviewer reads the claim without opening a proof, and the claim cannot drift when the proof changes.
+**Statements first.** Each release theorem is a `def` in `Surface/Statements.lean`, and the proof file proves `theorem custody_release : Statements.CustodyBound := …`. A reviewer reads the claim without opening a proof, and the claim cannot drift when the proof changes. `verify_refines` is the exception: its statement mentions the extracted Rust code, so it is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean` ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 
 **Axiom policy.**
 
