@@ -1,7 +1,131 @@
+import Surface.Statements
+import Bonsai.Functional
+import Roadmap.Attr
+
 /-!
 # Audit
 
 The release theorems, the axiom audit and the advisory roadmap report.
 
-Plan: `fv/plans/review-guide.md` (CI).
+Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, axiom policy).
+
+- `#release thm : Statement` is gating check 2 of the CI plan. It elaborates `Statement` and fails
+  unless all of the following hold:
+  - (a) `Statement` is a proposition whose head is a constant declared in the module
+    `Surface.Statements`, applied to closed arguments (no free variables, metavariables or
+    `sorryAx`); `thm` is a theorem whose declared type has the same head constant and is
+    definitionally equal to `Statement` at reducible transparency;
+  - (b) `thm` has no hypotheses of its own: it has no universe parameters and its declared type
+    is not a `∀` or an implication. The premises of a release statement, such as `SignerHyp`, are
+    inside the `Surface.Statements` definition;
+  - (c) every axiom that `thm` depends on (`Lean.collectAxioms`) is `propext`,
+    `Classical.choice` or `Quot.sound`. This excludes `sorryAx`, every `axiom` of the project,
+    and the auxiliary axioms that `native_decide` adds in Lean v4.36
+    (`<decl>._native.native_decide.ax_…`, which replace the earlier `Lean.ofReduceBool`).
+
+  On success it logs one info line `release: thm : Statement — axioms: …`. On failure it reports
+  every failed check in one error, which fails the build.
+- The release theorems: `completeness` (both key modes), then the security theorems.
+- `#roadmap_report` (`Roadmap/Attr.lean`), at the end. It sees the tags of the modules that this
+  file imports.
 -/
+
+namespace Audit
+
+open Lean Elab Command Meta
+
+/-- The axioms that a release theorem may depend on. -/
+def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- The module whose definitions are the release statements. -/
+def statementsModule : Name := `Surface.Statements
+
+/-- The module in which `c` is declared, if it is imported. -/
+def moduleOf? (env : Environment) (c : Name) : Option Name := do
+  let idx ← env.getModuleIdxFor? c
+  env.header.moduleNames[idx.toNat]?
+
+/-- A comma-separated list of names. -/
+def names (ns : Array Name) : String := ", ".intercalate (ns.toList.map toString)
+
+/-- `#release thm : Statement` checks that `thm` is a closed proof of `Statement`, a definition of
+`Surface.Statements` applied to closed arguments, and that `thm` depends only on the axioms
+`propext`, `Classical.choice` and `Quot.sound`. It fails unless all checks pass. -/
+syntax (name := release) "#release " ident " : " term : command
+
+@[command_elab release]
+def elabRelease : CommandElab := fun stx => do
+  let thmStx : Ident := ⟨stx[1]⟩
+  let stmtStx : Term := ⟨stx[3]⟩
+  liftTermElabM do
+    let thm ← realizeGlobalConstNoOverloadWithInfo thmStx
+    let env ← getEnv
+    let some info := env.find? thm | throwError "unknown constant {thm}"
+    let mut errors : Array MessageData := #[]
+    -- The statement.
+    let stmt ← Term.elabTerm stmtStx (some (mkSort .zero))
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let stmt ← instantiateMVars stmt
+    let head? := stmt.consumeMData.getAppFn.constName?
+    match head? with
+    | none =>
+      errors := errors.push m!"(a) the statement {stmt} is not an application of a constant"
+    | some head =>
+      unless moduleOf? env head == some statementsModule do
+        errors := errors.push
+          m!"(a) the head {.ofConstName head} of the statement is not declared in {statementsModule}"
+    if stmt.hasFVar || stmt.hasMVar || stmt.hasSorry then
+      errors := errors.push
+        m!"(a) the arguments of the statement {stmt} are not closed (free variables, metavariables or sorryAx)"
+    unless ← isProp stmt do
+      errors := errors.push m!"(a) the statement {stmt} is not a proposition"
+    -- The theorem.
+    unless info matches .thmInfo _ do
+      errors := errors.push m!"(a) {.ofConstName thm} is not a theorem"
+    unless info.levelParams.isEmpty do
+      errors := errors.push m!"(b) {.ofConstName thm} has universe parameters {info.levelParams}"
+    let ty := info.type.consumeMData
+    if ty.isForall then
+      errors := errors.push m!"(b) {.ofConstName thm} has hypotheses of its own: its type is {ty}"
+    else if ty.getAppFn.constName? != head? then
+      errors := errors.push m!"(a) the type {ty} of {.ofConstName thm} does not have the head of the statement {stmt}"
+    else if info.levelParams.isEmpty && !stmt.hasMVar then
+      unless ← withReducible (isDefEq ty stmt) do
+        errors := errors.push
+          m!"(a) the type {ty} of {.ofConstName thm} is not the statement {stmt} at reducible transparency"
+    -- The axioms.
+    let axioms ← collectAxioms thm
+    let bad := axioms.filter (!allowedAxioms.contains ·)
+    unless bad.isEmpty do
+      errors := errors.push m!"(c) {.ofConstName thm} depends on axioms outside {names allowedAxioms.toArray}: {names bad}"
+    unless errors.isEmpty do
+      throwError (m!"release check failed for {.ofConstName thm}:" ++
+        MessageData.joinSep (errors.toList.map (m!"\n- " ++ ·)) "")
+    logInfo m!"release: {.ofConstName thm} : {stmt} — axioms: {names axioms}"
+
+/-! ## Completeness -/
+
+/-- Completeness of the specification in both key modes, for arbitrary hash functions: the bytes
+of every signature that `sign` produces under a key of `keyGen` are accepted by `verify` under the
+public key. From `Bonsai.Functional.verify_sign`. -/
+theorem completeness : Surface.Statements.Completeness :=
+  fun mode H K S M sig h => Bonsai.Functional.verify_sign H K S mode M sig h
+
+#release completeness : Surface.Statements.Completeness
+
+/-! ## Security
+
+The security release theorems are registered here, once they are proven with no pending field:
+
+- `custody_release : Surface.Statements.CustodyBound c c₀ η` (`ROM/Direct.lean`), at the
+  constants that NUM3 certifies;
+- later `regular_release : Surface.Statements.RegularBound c c₀ η`.
+
+Each is registered as `#release custody_release : Surface.Statements.CustodyBound c c₀ η`, with
+the constants written out. -/
+
+/-! ## Roadmap report (advisory) -/
+
+#roadmap_report
+
+end Audit
