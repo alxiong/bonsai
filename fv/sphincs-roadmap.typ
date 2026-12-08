@@ -310,9 +310,9 @@ Each notion is a two-stage game: $cal(A)_1$ fixes $p$ targets through a challeng
     [SM-TCR], [$F$], [$q_3 + q_7$], [chain-step and FORS-leaf collisions], [proven],
     [SM-PRE], [$F$], [$q_2$], [chain values at signature positions], [tight bound needs a conjecture],
     [SM-TCR], [$H$], [$q_4 < k dot 2^(h+a+2)$], [Merkle collisions (XMSS and FORS)], [proven],
-    [SM-TCR], [$Tk$], [$q_5 < 2^h$], [FORS public keys], [proven],
+    [SM-TCR], [$Tk$], [$q_5 <= 2^h$], [FORS public keys], [proven],
     [SM-TCR], [$Tlen$], [$q_6 < 2^(h+1)$], [WOTS public keys], [proven],
-    [$3 times$ SM-TCR + SM-DSPR], [$F$], [$q_8 < k dot 2^(h+a)$], [unopened FORS secrets], [DSPR multi-target conjectured],
+    [$3 times$ SM-TCR + SM-DSPR], [$F$], [$q_8 <= k dot 2^(h+a)$], [unopened FORS secrets], [DSPR multi-target conjectured],
   ),
   caption: [Assumptions of the tight SPHINCS#super[+] bound (HK22 Theorem 3), with the target counts it uses. Status from HK22 Table 1.],
 ) <tab-assumptions>
@@ -638,7 +638,7 @@ Secret elements are $"sk"_i = PRF(S, T_(i,0))$, public elements are $"pk"_i = c^
 
 #result("Lemma", "L7", [Unrevealed FORS secrets stay hidden], src: [HK22 eq. (12); BHK+19 Claim 23])[
   In the last game of T6,
-  $ Succ^("G4") <= 3 dot InSec^("sm-tcr")(F in Th; xi, q_8) + InSec^("sm-dspr")(F in Th; xi, q_8), quad q_8 < k dot 2^(h+a). $
+  $ Succ^("G4") <= 3 dot InSec^("sm-tcr")(F in Th; xi, q_8) + InSec^("sm-dspr")(F in Th; xi, q_8), quad q_8 <= k dot 2^(h+a). $
 ][
   - *Goal.* Replace the "one bit of entropy" step of T0 by standard notions.
   - *Why not SM-PRE.* The reduction must hand out the FORS secrets that signatures reveal, so it must know every secret. SM-PRE hides them from the reduction too. Planting each secret as an SM-TCR / SM-DSPR target (where the reduction picks the uniform input) keeps them openable.
@@ -717,10 +717,10 @@ Secret elements are $"sk"_i = PRF(S, T_(i,0))$, public elements are $"pk"_i = c^
     [$q_2$], [$< 2^(h+1) len$], [WOTS chains: one UD / PRE target per chain per instance],
     [$q_3$], [$< 2^(h+1) len w$], [WOTS chain steps as TCR targets],
     [$q_4$], [$< k dot 2^(h+a+2)$], [internal nodes of all XMSS and FORS trees],
-    [$q_5$], [$< 2^h$], [FORS public keys (one per instance)],
+    [$q_5$], [$<= 2^h$], [FORS public keys (one per instance)],
     [$q_6$], [$< 2^(h+1)$], [WOTS public keys (one per instance)],
     [$q_7$], [$< k dot 2^(h+a+1)$], [FORS leaves. HK22's eq. (10) uses the sharper $k dot 2^(h+a)$],
-    [$q_8$], [$< k dot 2^(h+a)$], [FORS secrets planted for L7],
+    [$q_8$], [$<= k dot 2^(h+a)$], [FORS secrets planted for L7],
   ),
   caption: [Target counts of T6. The number of WOTS instances is $sum_(j=0)^(d-1) 2^(h - j h') < 2^(h+1)$.],
 ) <tab-counts>
