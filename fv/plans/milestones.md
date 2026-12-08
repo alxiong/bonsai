@@ -5,9 +5,9 @@ Part of the [formal verification plan](../PLAN.md). Read with: [roadblocks.md](r
 Each item ends with its status in brackets: **done**, **proven** (the Lean statement holds with no `sorry`), **in progress** or **not started**. Proven items name their modules.
 
 1. **Specification.** `Surface/Spec` and `Surface/Blake2.lean`, reproducing every case in `vectors/kat.json`. [**done**: `lake exe vectors --check` regenerates `vectors/kat.json` byte for byte in CI]
-2. **Surface and pilot.** [**in progress**: `Surface/` is **done** except `Notions.lean` (**not started**); CI checks 1 to 4 and the advisory roadmap report are **done** (`#release` and `#roadmap_report` in `Audit.lean`); the pilot is **in progress**]
+2. **Surface and pilot.** [**in progress**: `Surface/` is **done** except `Notions.lean` (**not started**); CI checks 1 to 4 and the advisory roadmap report are **done** (`#release` and `#roadmap_report` in `Audit.lean`); the pilot is **proven** up to R5 for the role H (`ROM.Collision`, `ROM.Presample`, `ROM.Instrumented`, `ROM.Pilot`)]
    - The rest of `Surface/` (games, notions, oracle declaration, signer hypotheses, statements) and the CI gates of the [review guide](review-guide.md#ci).
-   - A pilot: one custody game hop, for example G3 → G3.1 (an H collision through L3), formalized with VCVio's oracle handlers and game-hop lemmas. The pilot decides how much of VCVio and its SLH-DSA development to reuse.
+   - A pilot: one custody game hop, for example G3 → G3.1 (an H collision through L3), formalized with VCVio's oracle handlers and game-hop lemmas. The pilot decides how much of VCVio and its SLH-DSA development to reuse. The pilot is the class "an H query returning an honest node" of G3 → G3.1: the probability of an H collision at an honestly sampled point is at most $q/2^{160}$ in the instrumented experiment (`ROM.prEvent_honestUnique_and_hCollision_le`, `ROM.prEvent_hCollision_le`). Its connection to `Bonsai.extraction_keyGen` needs the statements listed under [organization in Lean](proof-direct.md#statements-still-to-prove).
 3. **First milestone, in two parallel tracks.**
    - **V:** the Aeneas refinement `verify_refines`, after the parameter block is final, with Kani harnesses until then. [**in progress**: the Rust refactor and the extraction are **done**; the proof is in progress]
    - **S:** the custody security theorem by the direct finish. In order:
@@ -15,7 +15,7 @@ Each item ends with its status in brackets: **done**, **proven** (the Lean state
      - R1, R2 and R5; [R1 **proven** with ENC2 (`Bonsai.Enc`); R2 and R5 **not started**]
      - the coverage argument: B3 with PROB5, and NUM2; [**proven**: NUM2 (`Numerics.Num2`); B3 and PROB5 **not started**]
      - PROB2; [**not started**]
-     - the per-event bounds of [direct finish](proof-direct.md#direct-finish); [**not started**]
+     - the per-event bounds of [direct finish](proof-direct.md#direct-finish); [**in progress**: the generic collision lemma (`ROM.prEvent_honestCollision_le`), the instrumented experiment with its projection and query accounting, and the H class up to R5 are **proven**; the other classes are **not started**]
      - NUM3, giving the release theorem with its explicit $c$. [**not started**]
 4. **Signer invariants.** RB-SIGN steps 1 and 2: the smallest-counter search and the signed node in Rust, with the exhaustion semantics of [refinement with Aeneas](rust-refinement.md#refinement-with-aeneas). Step 1 is part of milestone 3. [step 1 **proven** (`Bonsai.Ots`); step 2 **not started**]
 5. **Regular mode.** L3P, PROB1, PROB3 and the regular numerics, giving the regular release theorem. [**in progress**: L3P, regular-mode extraction and the regular value of NUM2 are **proven**]

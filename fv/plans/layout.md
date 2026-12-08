@@ -55,6 +55,10 @@ fv/
     L1_wotsC.lean  L3P.lean  Prob.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
     Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
+    Collision.lean           -- the random oracle with owners; collisions at honest points (generic, proof-direct.md)
+    Presample.lean           -- sampling the random oracle in advance (generic)
+    Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
+    Pilot.lean               -- the pilot: H collisions at honest points (G3 → G3.1)
     R.lean                   -- R1 to R5
     Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md
     Direct.lean              -- direct finish: the custody and regular release theorems
