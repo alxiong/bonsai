@@ -5,7 +5,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: [roadblocks.md](r
 Each item ends with its status in brackets: **done**, **proven** (the Lean statement holds with no `sorry`), **in progress** or **not started**. Proven items name their modules.
 
 1. **Specification.** `Surface/Spec` and `Surface/Blake2.lean`, reproducing every case in `vectors/kat.json`. [**done**: `lake exe vectors --check` regenerates `vectors/kat.json` byte for byte in CI]
-2. **Surface and pilot.** [**in progress**: `Surface/` is **done** except `Notions.lean` (**not started**); CI checks 1, 3 and 4 run; the pilot is **in progress**]
+2. **Surface and pilot.** [**in progress**: `Surface/` is **done** except `Notions.lean` (**not started**); CI checks 1 to 4 and the advisory roadmap report are **done** (`#release` and `#roadmap_report` in `Audit.lean`); the pilot is **in progress**]
    - The rest of `Surface/` (games, notions, oracle declaration, signer hypotheses, statements) and the CI gates of the [review guide](review-guide.md#ci).
    - A pilot: one custody game hop, for example G3 → G3.1 (an H collision through L3), formalized with VCVio's oracle handlers and game-hop lemmas. The pilot decides how much of VCVio and its SLH-DSA development to reuse.
 3. **First milestone, in two parallel tracks.**
