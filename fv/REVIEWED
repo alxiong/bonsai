@@ -1,0 +1,20 @@
+# Reviewed Surface/ files: one line per file, "<sha256>  <path>", as printed by
+#   sha256sum Surface/**/*.lean
+# CI fails when a Surface/ file changes and this record does not
+# (fv/plans/review-guide.md, CI). Updating a line is the reviewer's sign-off.
+e14cfe0f8becb6c28966a9441d3a6d2dee27daea54425f9905eb843e759a583f  Surface/Blake2.lean
+1c3f064239ff60e84ae2771587aa7068232a3638a56780e01eafb1af463db7fb  Surface/Games.lean
+6d48cf0703f85341e5cf75b4ddea1a7080d1b2d0e0815028521712c7459bdc12  Surface/Notions.lean
+a254db523e37c069ed9829a2bcf9eed86f5852e390f59e3b38738ffe5ce6285e  Surface/Oracle.lean
+c1ef02d3ee1765159051c9f05c6f16b20b1b2ddba4e3399841458d56ba18e83f  Surface/SignerHyp.lean
+24817d964ff8f606cfb9f05091ddc405477b25ccaa8f2fe69ab43e501e4d19f8  Surface/Spec/Address.lean
+7ea0ca9a47f0023b605eece00d74b8753c87fe4f8d25416530ae81f757cd3ce8  Surface/Spec/Bytes.lean
+dec52f73993041cce850ba12f4fbf08cef23c5e1bdbb77ec3f687f0fc2695557  Surface/Spec/Digest.lean
+e874122585ab46019bcffa25eb112f6254e84301da6d11e18f3766b78d3d4c96  Surface/Spec/Hash.lean
+b7a6a0d3f6223c9fa4965d877ed810d6d06c59ae74208fcbf1a71bec1e0bd2c7  Surface/Spec/KeyGen.lean
+38d72c088f4c25b7670318a8d0e1a77659db21385208326f03a60b73db8ef12d  Surface/Spec/Params.lean
+7fc86eaed06176ca5e22d8da68168787fd0d6e35a37373e70b55d54789bdbca8  Surface/Spec/Pruning.lean
+e6b71b9e28fbf47e66efc898b17ca81632820308376ddee893619fcd957c720d  Surface/Spec/Sign.lean
+d9c32569131a05d40f13bc7989fb3ef4208e6661ff38021fc977ce9b599bb54f  Surface/Spec/Trace.lean
+f1890481b932d12acf5b2b920a101af26aaf5b3f7f9e0cb89c9ba094efbafac8  Surface/Spec/Verify.lean
+621a051ca6e5f90f165e1cc3d14be0a55e568e384e32e43ea997a9b0b65aa3c9  Surface/Statements.lean

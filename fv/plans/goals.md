@@ -1,0 +1,63 @@
+# Goals and scope
+
+Part of the [formal verification plan](../PLAN.md). Read with: nothing else; this is the background for every other file.
+
+## Security level
+
+**Cost model.** An adversary's cost is $q$, the number of distinct queries it makes to the BLAKE2 oracles. This count includes the hashes needed to verify its forgery. Signing queries are counted separately as $q_s$, and $q_s$ must not exceed the budget $B$ of the key mode (spec section 5):
+
+- $B = 2^{21}$ for regular keys;
+- $B = 2^{28}$ for custody keys.
+
+**Definition.** A key mode has *security level $\lambda$* if, for every adversary with $q$ queries and $q_s \le B$ signing queries,
+
+```math
+\mathrm{Adv}^{\text{eu-cma}} \le c \cdot \frac{q + c_0}{2^{160}} + \eta, \qquad \lambda = 160 - \log_2 c,
+```
+
+where:
+
+- $c$ and $c_0$ are explicit constants;
+- $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: guessing the 320-bit key K, collisions of the 512-bit stage I, and exhausted counter searches.
+
+The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S makes this precise, with the $c$ that the proof reaches.
+
+## Research target
+
+A sharper accounting may reach $c \le 2$, so $\lambda \ge 159$ (G160). It charges each oracle query once across all events, instead of charging every event against the full budget ([accounting](proof-shared-budget.md#accounting)).
+
+This is a research target, not a milestone. It depends on adaptive arguments that no source states for this construction. A generic-attack estimate suggests that the factor 2 cannot be removed ([generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional)), but that estimate is provisional.
+
+The goal is classical. With $n = 160$, generic quantum search reaches about $2^{80}$ (`docs/security.md`), and quantum bounds are out of scope.
+
+## One game sequence, three finishes
+
+Every finish uses the game sequence of T6 (the hop table of the notes, with Bonsai's hops added) and the extraction lemmas of Figure 1. They differ in how the bad event of each hop is bounded:
+
+| Finish | How each event is bounded | Expected $c$ | Status |
+| --- | --- | --- | --- |
+| Direct | In the ROM, each event against the full budget, then summed. | The sum of per-event constants, comparable to the compositional one. NUM3 computes it. | milestone S |
+| Shared budget | In the ROM, all events together, each query charged once. | 2 | research target |
+| Compositional | Through the standard-model theorem T6-B and the generic bounds B1 to B6, as Figure 1 draws it. | $\approx 2^{4.5}$ | optional |
+
+The direct finish comes first because it avoids the hardest standard-model steps: the UD hybrid of T1 and T2, the DSPR argument of L6, and the FORS-secret bound L7, whose source is not in the papers folder. In the ROM, an unrevealed honest value is a fresh random value, and the events these steps handle become preimage events at a known point.
+
+The compositional finish produces the theorem in the literature's shape. That shape is the one that would carry over to quantum statements.
+
+## Scope
+
+In scope:
+
+- Single-key EU-CMA security in the classical ROM, with every assumption an explicit hypothesis.
+- Functional correctness of key generation, signing and verification in both key modes.
+- Refinement of the Rust verifier (`src/verify.rs` and the code it calls).
+- The signer invariants the security proof uses: the smallest qualifying counter, one signed node per one-time key, and distinct addresses.
+- An algorithm-level leakage statement for the signer.
+
+Out of scope:
+
+- A FIPS 205 formalization. Bonsai changes the address encoding, the hash instantiation, the one-time signature, the message digest and the key derivation, so a FIPS 205 module would share little code with Bonsai.
+- QROM proofs. Quantum bounds enter only as hypotheses that cite the literature.
+- Multi-key security.
+- Physical side channels (power, electromagnetic emission, fault injection).
+- The Ledger firmware, including `rounds.S`. It is checked by vectors and emulator runs only.

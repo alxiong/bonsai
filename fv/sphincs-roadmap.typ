@@ -896,7 +896,7 @@ The figure of @sec-roadmap applies to Bonsai node by node, with the changes belo
     [Budget $2^21$ (regular), $2^28$ (custody)], [B3], [$q_s$ in the ITSR sum (with the live-position restriction for regular keys)],
     [One public seed per key], [O1], [HK22 is single-key. A shared seed puts two keys' targets under the same functions, re-creating multi-target loss],
   ),
-  caption: [Bonsai's changes mapped to the nodes of the roadmap. The Lean consequences are in `fv/PLAN.md` §3.3.],
+  caption: [Bonsai's changes mapped to the nodes of the roadmap. The Lean consequences are in `fv/plans/review-guide.md`.],
 ) <tab-bonsai>
 
 // ==========================================================================

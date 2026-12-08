@@ -1,0 +1,75 @@
+# Lemma stack
+
+Part of the [formal verification plan](../PLAN.md). Read with: the proof file that uses the lemma.
+
+## Encodings and one-time use (Bonsai, no probability)
+
+| ID | Statement | Feeds |
+| --- | --- | --- |
+| ENC1 | The 22-byte address encoding is injective on valid (layer, tree, type, a, b, c). | O1, D4 |
+| ENC2 | In the single-key game, the oracle points ([the random-oracle declaration](assumptions.md#the-random-oracle-declaration)) of distinct honest calls are distinct, except for one case: the digit hash evaluates many counters under one address. Each counter is a different point. Across roles, the input lengths or the leading bytes differ. The digest stage I and the hash T share the unkeyed BLAKE2b oracle and could coincide only if S equals the message label: probability $2^{-160}$ for uniform S, counted in $\eta$. The overlap across keys described in spec section 3 is outside the single-key game. | R1, R5 |
+| ENC3 | Block facts: the padded seed is one nonfinal block; address plus two nodes is 62 ≤ 64 bytes; the D input is exactly 128 bytes; the cached seed-block state equals the one-shot hash. | refinement, B6-C |
+| ENC4 | F, H, $T_{\mathit{len}}$, $T_k$ and G form a collection when the tweak is (role, address), and every honest call within one key uses a distinct tweak. | D4, RB-T8 |
+| OTS1 | The node that the one-time key at (layer, tree, leaf) signs depends only on the key and the position: the FORS public key, or the root of the tree below. | D2, RB-SIGN |
+| OTS2 | With the smallest-counter search, each one-time key releases one digit set, and each digit-hash address releases one counter. | D2, D14, RB-SIGN |
+
+## Extraction (no probability)
+
+| ID | Statement | Origin |
+| --- | --- | --- |
+| L1 | For an encoding with the antichain property, distinct messages give a strictly smaller digit somewhere. Bonsai instance: distinct vectors with sum 232 are incomparable. | [BLINCS] `wotsC_antichain`, generalized to (53, 8, 232) |
+| L2 | Chain composition. | [BDGHMS23] |
+| CHAIN | A forged value at step $a^* < a$ that reaches the honest end either collides under F at some step, or equals the honest value at step $a^*$. | [HK22], Figure 4 of [Notes] |
+| L3 | Two Merkle paths with the same index and root: the leaves are equal, or H collides on the path. | [BLINCS] `merkle_same_root_imp_eq_or_coll`, plus addresses |
+| L3P | A forged path through a pruned region collides under H above the derived sibling, or produces the derived sibling's value under H at that sibling's own address. | new |
+| L4 | Hypertree composition by induction over the list of layer heights. | [BLINCS] `hypertree_3layer_cut`, generalized |
+| L5 | FORS extraction: a $T_k$ collision, an H collision, an F collision at a leaf, a forged secret equal to an unopened honest secret, or all indices already opened. | [BLINCS] `fors_forest_cut`, plus addresses |
+
+## Reductions (standard model, compositional finish)
+
+T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-compositional.md). Each comes with its count lemma from `Roadmap.Counts`.
+
+## Probability lemmas (Bonsai)
+
+| ID | Statement | Origin |
+| --- | --- | --- |
+| PROB1 | Rejection sampling. The first qualifying element of an i.i.d. uniform sequence is uniform on the qualifying set and independent of the number of rejections. This covers the regular randomizer, the WOTS+C counters, and the leakage statement in [side channels](side-channels.md). | [PR7] `SignerGrinding`, generalized |
+| PROB2 | Exhausted searches: $(1 - p)^{2^{32}}$ per search, with a union bound over searches. This is the probability that `sign` returns `none` ([hypotheses on signers and game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). | new |
+| PROB3 | ITSR-live: a regular signer reveals FORS secrets only at the $2^{23}$ live positions; a forgery at a non-live position has no revealed secrets. | [PR7] `IndependentViews`, `Coverage` |
+| PROB4 | WOTS+C acceptance: $p = \tfrac12 \lvert S_{53,8,232} \rvert / 8^{53}$, with $\lvert S \rvert$ computed exactly. | [BLINCS] `wotsSliceCard`, generalized to base 8 |
+| PROB5 | Two-stage digest: coverage for $D \circ I$ is at most coverage for a random function with 212 output bits, plus $q^2/2^{513}$. | new |
+| PROB6 | Game-hop and union-bound algebra. | [BLINCS] `StandardModel`, VCVio |
+
+## Below the ROM line
+
+| ID | Statement |
+| --- | --- |
+| R1 | Each oracle point (primitive, key, exact bytes) decodes to at most one (role, address, payload). |
+| R2 | Hidden freshness (RB-R2). |
+| R3 | First hit with history-dependent bounds: $\Pr[\text{some hit}] \le \sum_i \mathbb{E}\left[\Pr[\text{hit}_i \mid \text{history}]\right]$ (RB-R3). |
+| R4 | Per-query hit bounds: $2 \cdot 2^{-160}$ at points with a hidden honest input, $2^{-160}$ elsewhere, and the coverage bound in expectation for queries to D. |
+| R5 | In the single-key game, each relevant query maps to at most one honest target (from ENC2, OTS1, OTS2 and the single-seed hypothesis). |
+| B3 | Coverage in Bonsai's adaptive game is bounded by the average of NUM2 ([FORS coverage](proof-coverage.md)). |
+| B1, B2, B4, B5 | Generic bounds for the compositional finish: SM-TCR and S-TCR(+C), $(q+1)/2^n$ under DIST; key search; SM-UD; SM-PRE ($2(q+1)/2^n$) and multi-target SM-DSPR, all classical. |
+| B6-C | Stretch: each role, composed from ideal BLAKE2 compressions, is a random oracle up to the loss of [the B6 stretch goal](stretch-b6.md). |
+
+## Concrete bounds
+
+| ID | Statement | Origin |
+| --- | --- | --- |
+| NUM1 | Exact WOTS+C acceptance probability, and the expected trials per layer (spec: about 4,141). | new |
+| NUM2 | In the ideal signing experiment, the expected fraction of digests covered by revealed secrets is at most $2^{-160}$ at $2^{21}$ signatures (regular, with live positions) and at $2^{28}$ (custody). Method: $X^{18}/2^{180}$ per position, factorial moments, Poisson comparison ([FORS coverage](proof-coverage.md)). | [PR7] `Statement.lean`, ported |
+| NUM3 | The constants $c$, $c_0$ and $\eta$ of each finish, for both modes. | new |
+
+## Functional theorems
+
+These cover the specification's functions and need no cryptographic assumptions.
+
+- Completeness in both modes: `sign sk m = some σ → verify pk m σ = true`.
+- Signing is deterministic.
+- The verifier does not depend on the key mode.
+- Sizes and layout:
+  - $7812 = 20 + 18 \cdot 220 + 3 \cdot 1064 + 32 \cdot 20$;
+  - the offset table of spec section 7;
+  - $139 = 53 \cdot 7 - 232$ chain steps per layer.
+- Pruning: `J &&& 0xFE008080 = 0` holds exactly when the leaf is in the live slice at every layer, and $2^{23}$ positions are live.

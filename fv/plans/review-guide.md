@@ -1,0 +1,110 @@
+# The roadmap as a review guide
+
+Part of the [formal verification plan](../PLAN.md). Read with: `fv/sphincs-roadmap.typ` (Figure 1, Tables 1, 2 and 4), [proof-direct.md](proof-direct.md).
+
+## Anchors
+
+Autoformalization can go wrong silently: a lemma can be proven about the wrong object, or a hop can be bounded by a term that does not match the published argument. A reviewer checks the Lean statements against four anchors in [Notes]:
+
+- **Figure 1:** the nodes and the edges, that is, which result is used to prove which.
+- **The hop table of T6** (with Figure 5): the game sequence, and the event that each hop removes.
+- **Table 2:** the target counts $q_1$ to $q_8$.
+- **Table 1:** what each notion is responsible for (its "Protects" column). When a Bonsai bound differs from the SPHINCS+ one, or a new term appears, Table 1 is the reference for which event must absorb the difference.
+
+Bonsai departs from SPHINCS+ in the ways listed in Table 4 of [Notes] and in [Bonsai departures](#bonsai-departures). A departure that is in neither is a finding: either the specification changed or the formalization is wrong.
+
+The anchors guide review. CI gates on the theorem statements and their premises ([CI](#ci)), not on the shape of the proofs.
+
+## Node map
+
+"Parametric" means the theorem is stated for every parameter set, with an abstract encoding that has the L1 property, as in [BDGHMS23]. "Finish" says which finishes use the node.
+
+| Node | Statement | Bonsai counterpart | Lean | Finish |
+| --- | --- | --- | --- | --- |
+| L1 | encoding antichain | fixed-sum slice (53, 8, 232), leading bit zero | `Roadmap.L1` (parametric), `Bonsai.L1_wotsC` | all |
+| L2 | chain composition | same | `Roadmap.L2` | all |
+| CHAIN | chain extraction, inside the proof of T1 (Figure 4 of [Notes]) | same | `Roadmap.Chain` | all |
+| L3 | Merkle path extraction | same | `Roadmap.L3` | all |
+| L3P | — | path through a pruned region (regular mode) | `Bonsai.L3P` | all, regular mode |
+| L4 | hypertree extraction | heights 8, 8, 16 as a list | `Roadmap.L4` | all |
+| L5 | FORS extraction | $k = 18$, all trees opened | `Roadmap.L5` | all |
+| G−1 to G4 | the hops of T6 | G−1 added for key derivation | `Roadmap.Hops.*` | all |
+| T1, T2 | WOTS-TW, one and $d$ instances | WOTS+C through T8 | `Roadmap.T1`, `Roadmap.T2` | compositional |
+| T8 | WOTS+C adds one S-TCR(+C) term | digit hash G | `Roadmap.T8` | compositional |
+| L6, L7 | PRE from SPR and DSPR; FORS secrets | same | `Roadmap.L6`, `Roadmap.L7` | compositional |
+| T6 | SPHINCS+ EU-CMA | T6-B | `Roadmap.T6`, `Bonsai.T6B` | compositional |
+| B1 to B5 | generic bounds | at $n = 160$; B1 also for S-TCR(+C) | `ROM.B1` to `ROM.B5` | compositional |
+| B6 | THF from the hash | idealized: the declaration `Surface/Oracle.lean`; stretch: B6-C ([stretch-b6.md](stretch-b6.md)) | `Surface.Oracle`, later `ROM.B6C` | all |
+| T7 | security level | the bound of each finish | `ROM.Direct`, `ROM.SharedBudget`, `ROM.T7B` | — |
+
+## Bonsai departures
+
+Each row is a row of Table 4 of [Notes], with what it changes in the Lean development.
+
+| Bonsai change | Node or hop | Lean consequence |
+| --- | --- | --- |
+| Seeds derived from K, mode, role and BLAKE2b(P) | new hop G−1 before G0 | a key-guess event (direct); PRF term A-PRF-K (compositional) |
+| WOTS+C | T1 and T2 become T8 | L1 for the fixed-sum slice; a digit-hash event (direct); term A-STCR-G (compositional) |
+| Smallest-counter rule | D2 (one query per address), D14 (DIST) | hypothesis on the signer; lemma OTS2; signer refinement ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)) |
+| Digit hash G shares type 0 and words (leaf, 0, 0) with chain step 0 | D4 (tweak-disjoint oracles) | none for the direct finish (different input bytes); roadblock RB-T8 for the compositional one |
+| Two-stage digest D(I(·)), 212 bits | hop G2 → G3 (ITSR) | PROB5; term $q^2/2^{513}$ |
+| Regular keys grind R until J is live | hops G1 → G2 and G2 → G3 | PROB1, PROB3 |
+| Derived siblings (regular) | L3, L4 become L3P | a preimage event at a pruned address; terms A-PRF-SIB and A-PREU-H (compositional) |
+| Heights 8, 8, 16 | Table 2 | counts only ([target counts](#target-counts)) |
+| Budget $2^{21}$ / $2^{28}$ | B3 | $q_s$ in NUM2 |
+| One public seed per key | O1 | hypothesis |
+| Simple instantiation over BLAKE2, truncated | B6 | the declaration in `Surface/Oracle.lean` ([the random-oracle declaration](assumptions.md#the-random-oracle-declaration)); stretch goal B6-C ([stretch-b6.md](stretch-b6.md)) |
+| Exhausting a counter ends signing without a signature | game semantics | `sign` returns `none`; PROB2 bounds the probability; the refinement maps a Rust panic to `none` ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)) |
+
+## Target counts
+
+Table 2 of [Notes] gives the counts as functions of the parameters. `Roadmap.Counts` defines the same functions and proves them equal to the formulas of Table 2 for every parameter set, so they can also be checked at the parameters of SLH-DSA.
+
+The values at Bonsai's parameters, from the formulas of Table 2:
+
+| Count | Formula | Bonsai | Event or notion (Table 1) |
+| --- | --- | --- | --- |
+| $q_1$ | $2^{h+1}(k \cdot 2^a + \mathit{len})$ | $\approx 2^{47.2}$ | secrets from SK.seed |
+| $q_2$ | $2^{h+1}\,\mathit{len}$ | $\approx 2^{38.7}$ | chain values at signature positions |
+| $q_3$ | $2^{h+1}\,\mathit{len}\,w$ | $\approx 2^{41.7}$ | chain-step collisions |
+| $q_4$ | $k \cdot 2^{h+a+2}$ | $\approx 2^{48.2}$ | Merkle collisions |
+| $q_5$ | $2^h$ | $2^{32}$ | FORS public-key collisions |
+| $q_6$ | $2^{h+1}$ | $2^{33}$ | one-time public-key collisions |
+| $q_7$ | $k \cdot 2^{h+a+1}$ | $\approx 2^{47.2}$ | FORS-leaf collisions |
+| $q_8$ | $k \cdot 2^{h+a}$ | $\approx 2^{46.2}$ | unopened FORS secrets |
+
+Bonsai adds four counts:
+
+| Count | Value | Event or notion |
+| --- | --- | --- |
+| $q_K$ | 2 | key derivation from K (hop G−1) |
+| $q_G$ | $< 2^{h+1}$, one per one-time key | digit-hash matches |
+| $q_{\text{sib}}$ | $7 + 2^9 + 2^{16}$ (regular) | derived siblings |
+| $q_s \cdot$ candidates | about 512 candidates per regular signature | randomizers |
+
+The number of WOTS instances is $2^{32} + 2^{24} + 2^{16} < 2^{33}$.
+
+[HK22] states $q_7 < 2^{h+1}kt$ in Theorem 3 but uses $2^h kt$ in equation 10. `Roadmap.Counts` records the count that the Lean development actually achieves.
+
+In the classical ROM with distinct tweaks, the bounds of the collision and preimage events do not depend on the counts. So the counts affect the reductions of the compositional finish and any quantum statement, but not the direct finish.
+
+## CI
+
+**Gating checks:**
+
+1. **Reviewed statements.** `fv/REVIEWED` records a hash of each file in `Surface/`. CI fails when a `Surface/` file changes and the record does not. Updating the record is the reviewer's sign-off on the new definitions and statements.
+2. **Release theorems.** `Audit.lean` lists the release theorems: `verify_refines`, the custody security theorem and, later, the regular one. For each, CI checks three things:
+   - its type is the corresponding definition in `Surface/Statements.lean`;
+   - its premises are only the hypotheses of `Surface/SignerHyp.lean`;
+   - `#print axioms` lists exactly `propext`, `Classical.choice` and `Quot.sound`, so no `sorryAx` and no `Lean.ofReduceBool`.
+3. **No `sorry` outside `Pending.lean`.** A release theorem cannot depend on the register (check 2).
+4. **ROM line.** The standard-model modules (`Roadmap/`, `Bonsai/`) import neither `Surface/Oracle.lean` nor `ROM/`.
+
+**Where the checks run.** `.github/workflows/fv.yml` has two jobs. The first runs `fv/scripts/ci_checks.py`, which implements checks 1, 3 and 4 on the source text. `python3 -I fv/scripts/ci_checks.py --update-reviewed` rewrites `REVIEWED` after a review. The second job builds everything with `lake build --wfail`. Check 2 belongs in `Audit.lean`, so it runs in the build job once the first release theorem exists.
+
+**Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
+
+- `Roadmap.Counts` equals the formulas of Table 2 for every parameter set;
+- at [R3.1]'s example parameters ($a = 14$, $k = 22$, $h = 64$, $q_s = 2^{64}$), the ITSR bound evaluates to about $2^{-256.01}$, as in [Notes].
+
+**Advisory report.** Every node of [node map](#node-map) carries the attribute `@[roadmap "ID"]`. A command prints the dependency edges between tagged theorems, and CI shows them next to the edges of Figure 1 for the reviewer. Differences are expected, for example where the direct finish bypasses the red nodes, so this report does not fail the build.
