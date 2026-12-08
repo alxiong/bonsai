@@ -1,0 +1,112 @@
+# Deviations from the plan
+
+Part of the [formal verification plan](../PLAN.md). Read with: the plan file each entry names.
+
+This log records where the implementation differs from the plan as written at commit `b8507c1`. Each entry gives the date, what the plan file said, what the implementation does, the reason, and whether the plan file now states the implementation. A plan file is corrected in place; this log keeps the difference for later inspection.
+
+## Specification files
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) listed ten files under `Surface/Spec/`: `Params`, `Bytes`, `Address`, `Hash`, `Digest`, `KeyGen`, `Sign`, `Verify`, `Pruning`, `Trace`.
+- **Implementation:** fourteen files. The four additions are `Wots.lean` (digits, chains, one-time public key), `Merkle.lean` (`subtree`, `foldPath`), `Signature.lean` (the structures and codec of spec section 7) and `Concrete.lean` (the entry points at BLAKE2). The concrete entry points are `Surface.Spec.Concrete.*`; `Surface.Spec.verify` and the other functions are generic in the hash.
+- **Reason:** key generation, signing and verification share the one-time and Merkle computations, and the signature codec is used by both signing and verification. The concrete functions give the vectors and the refinement theorem one name per entry point.
+- **Plan file updated:** yes, [layout.md](layout.md).
+
+## `Vectors.lean` and the Lake libraries
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) put `Vectors.lean` in the library `BonsaiSpec`.
+- **Implementation:** `Vectors.lean` is only the root of the executable `vectors`. It writes `vectors/kat.json` byte for byte as the Rust generator does, and `vectors --check FILE` compares the generated file with `FILE`. CI runs the check.
+- **Reason:** an executable's root has a `main` and belongs to no library.
+- **Plan file updated:** yes, [layout.md](layout.md) and [review-guide.md](review-guide.md#ci).
+
+## Plain Lean files, not `module` files
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) did not say whether files use the module system.
+- **Implementation:** all files are plain Lean files. `BonsaiProofs` sets `allowNonModules = true`.
+- **Reason:** a `module` file cannot import a plain one, and the proofs import the plain specification. A plain file that imports Mathlib gets a warning unless its library sets `allowNonModules`, and `--wfail` turns the warning into an error.
+- **Plan file updated:** yes, [layout.md](layout.md).
+
+## Table 2 counts are bounds
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#target-counts) said that `Roadmap.Counts` proves the counts "equal to the formulas of Table 2".
+- **Implementation:** each count is defined as the number of objects it counts and proven bounded by its formula. $q_1$, $q_2$, $q_3$, $q_4$, $q_6$ and $q_7$ are strictly below their formulas. $q_5 = 2^h$ and $q_8 = k \cdot 2^{h+a}$ exactly, so the strict $<$ that Table 2 of the notes stated for them does not hold; $\le$ does. $q_7 = k \cdot 2^{h+a}$, the count of [HK22] equation 10. $q_3$ counts $w - 1$ steps per chain.
+- **Reason:** Table 2 states bounds, not counts.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#target-counts); Table 2 (`<tab-counts>`), the assumptions table (`<tab-assumptions>`) and L7 of `fv/sphincs-roadmap.typ` now state $q_5 \le 2^h$ and $q_8 \le k \cdot 2^{h+a}$.
+
+## NUM1 value
+
+- **Date:** 2026-12-09.
+- **Plan:** [lemmas.md](lemmas.md) quoted the expected trials per layer from `docs/spec.md`: about 4,141.
+- **Implementation:** $\lvert S_{53,8,232} \rvert = 352966617337546878494264511422461867248257216$, $p = \lvert S \rvert / 2^{160}$, and $4140.62 < 1/p < 4140.63$, so $4140 < 1/p < 4141$. `docs/spec.md` rounds up.
+- **Reason:** NUM1 is the certified value.
+- **Plan file updated:** yes, [lemmas.md](lemmas.md). `docs/spec.md` is unchanged.
+
+## [R3.1] sanity check
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci) said that at [R3.1]'s example parameters the ITSR bound evaluates to about $2^{-256.01}$, the exact per-tree formula of the notes.
+- **Implementation:** `Numerics/Num2.lean` proves the $X^k$ bound of NUM2, which at those parameters equals $\mathrm{Bell}(22)/2^{308} \approx 2^{-255.999}$, and brackets its $\log_2$ in $[-256.00, -255.99]$. The exact formula is smaller.
+- **Reason:** the sanity check exercises the bound that NUM2 actually uses.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
+
+## Refinement: no axiom
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) and [rust-refinement.md](rust-refinement.md) planned exactly one axiom in `Refinement/`: the `blake2` crate equals `Surface/Blake2.lean`.
+- **Implementation:** `src/primitive.rs` holds every BLAKE2 call of the verifier and is opaque to Charon. `Refinement/Extracted/TypesExternal.lean` and `FunsExternal.lean` define its type and functions in terms of `Surface/Blake2.lean`. The package contains no `axiom`. The trusted statement is the same in content: the Rust boundary computes these definitions.
+- **Reason:** Aeneas accepts hand-written definitions for opaque functions.
+- **Plan file updated:** yes, [layout.md](layout.md), [rust-refinement.md](rust-refinement.md) and [open-items.md](open-items.md).
+
+## Refinement: same toolchain, shared packages
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) described `Refinement/` as a separate package pinned to the Aeneas toolchain, and [open-items.md](open-items.md) left the toolchain choice open.
+- **Implementation:** Aeneas at the pinned commit uses Lean v4.36.0 and the same Mathlib revision as VCVio `258e173c`. `fv/Refinement/` is on `fv/`'s toolchain and shares `fv/.lake/packages`. It stays a separate package.
+- **Reason:** the pins coincide; a separate package keeps an Aeneas update from moving `fv/`'s pins.
+- **Plan file updated:** yes, [layout.md](layout.md) and [open-items.md](open-items.md).
+
+## Refinement: source constraints
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) listed `array::from_fn` and the closure argument of `fold_path` as constructs to remove before extraction.
+- **Implementation:** both translate. The constructs that the verifier must avoid are listed in [`fv/Refinement/README.md`](../Refinement/README.md#the-verifiers-source-constraints).
+- **Reason:** checked against Aeneas `nightly-2026.12.08-0a8562f`.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [open-items.md](open-items.md).
+
+## Location of `verify_refines`
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) put the statement in `Surface/Statements.lean`, and [review-guide.md](review-guide.md#ci) put its release check in `Audit.lean`.
+- **Implementation:** the statement mentions the extracted Rust code, which `fv/` does not depend on. It is the `def` `Refinement.VerifyRefines` in `fv/Refinement/Refinement/Statement.lean`, proven in `Refinement/Verify.lean`, and its release check belongs to that package's own audit.
+- **Reason:** `fv/` stays independent of Aeneas.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [layout.md](layout.md) and [review-guide.md](review-guide.md#ci).
+
+## VCVio probability API
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md) and [open-items.md](open-items.md) left open whether VCVio has a generic identical-until-bad lemma. The plan files write probabilities as $\Pr[\cdot]$ without naming VCVio's API.
+- **Implementation:** the pinned VCVio has no `probOutput` or `Pr[= x | …]`. Probability is measure-based: `𝒟[mx]` and `Pr{let x ← mx}[p x]` in `ℝ≥0∞`. Identical-until-bad exists in several forms.
+- **Reason:** VCVio's current API.
+- **Plan file updated:** yes, [lean-components.md](lean-components.md#vcvio-map) and [open-items.md](open-items.md).
+
+## `REVIEWED` is not updated by the implementation
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci): `fv/REVIEWED` records the reviewed `Surface/` files, and updating it is the reviewer's sign-off.
+- **Implementation:** as planned. The implementation changes `Surface/` without updating `REVIEWED`, so the CI job "Plan gates (source text)" fails until a reviewer runs `python3 -I fv/scripts/ci_checks.py --update-reviewed`. A red job of that name is therefore the expected state between implementation and review, not a regression.
+- **Reason:** the gate is the review.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci) states it.
+
+## Gaps in the specification text
+
+- **Date:** 2026-12-09.
+- **Plan:** "spec section N" is the reference ([PLAN.md](../PLAN.md#notation)).
+- **Implementation:** formalizing `docs/spec.md` exposes three places where its text is less explicit than the Lean specification. `docs/spec.md` is unchanged.
+  - Spec section 5 states "Exhausting a counter ends the operation without a signature" only for the randomizer search of step 1. The Lean `sign` also returns `none` when the one-time counter search of step 3 is exhausted, as [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) says.
+  - Spec section 5 step 3 mentions the derived sibling only for the lower layers. By spec section 4 item 3, the top-layer path of a regular signer ends with the seven derived siblings at heights 9 to 15, and the Lean `sign` produces them.
+  - The decoder of ENC2 cannot read back every call: a call of the hash T whose public seed equals the message label has the BLAKE2b input of a call of the digest stage I, the overlap that spec section 3 describes. The round trip and injectivity of ENC2 are stated for the calls other than these T calls (`Bonsai/Enc.lean`), as [lemmas.md](lemmas.md) allows: in the single-key game the overlap has probability $2^{-160}$.
+- **Reason:** the plan does not change `docs/spec.md`.
+- **Plan file updated:** [open-items.md](open-items.md) holds the decision on the first two.

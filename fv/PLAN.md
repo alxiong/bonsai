@@ -72,9 +72,11 @@ Identifiers are global across all plan files. A task can name them without furth
 | [side-channels.md](plans/side-channels.md) | timing analysis of the signer | working on side channels |
 | [milestones.md](plans/milestones.md) | order of work | planning |
 | [open-items.md](plans/open-items.md) | open decisions and resolved questions | before starting a milestone |
+| [deviations.md](plans/deviations.md) | where the implementation differs from the plan as first written, and why | reviewing the implementation against the plan |
 
 ## Working with the plan files
 
 - **What to read.** Read this file, then the files the task names, then the files those list under "Read with". Each plan file starts with that line.
 - **Where to make changes.** A change to the plan goes in the one file that owns the topic. Other files link to it rather than repeating it.
+- **When the implementation deviates.** A deviation from the plan gets an entry in [deviations.md](plans/deviations.md), and the plan file that owns the topic is corrected in place to state the implementation.
 - **When the notes change.** The notes' figure and table numbers can shift when figures or tables are added. [review-guide.md](plans/review-guide.md) cites them, so update it together with the notes.
