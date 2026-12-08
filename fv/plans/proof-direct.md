@@ -23,7 +23,7 @@ All finishes use the hops of T6 with the Bonsai hops inserted. For each hop, the
 
 The direct finish bounds each event of [the game sequence](#the-game-sequence) in the ROM against the full query budget, and adds the bounds. Every event is one of four kinds:
 
-- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $(q+1)/2^{160}$ per event class. Domain separation (R1, R5) makes each query relevant to at most one honest target.
+- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $q/2^{160}$ per event class, where $q$ includes the verification of the output. Domain separation (R1, R5) makes each query relevant to at most one honest target. The class of H is proven up to R5 ([the pilot](#the-pilot-h-collisions)).
 - **Preimages of a value whose honest input is hidden:** chain values below the revealed digit, unopened FORS secrets, and the secrets behind SK.seed. These cost at most $2(q+1)/2^{160}$ per event class, because the adversary can find either the hidden input or another preimage. This step needs hidden freshness (R2): conditioned on the adversary's view, the hidden input is still a fresh random value.
 - **Key guesses** (K, SK.seed, SK.prf): $q/2^{|key|}$.
 - **FORS coverage:** [FORS coverage](proof-coverage.md).
@@ -31,3 +31,79 @@ The direct finish bounds each event of [the game sequence](#the-game-sequence) i
 The constant $c$ is the sum of the per-class constants. NUM3 computes it exactly, together with $c_0$ and $\eta$.
 
 The direct finish needs neither T1, T2, L6 nor L7, nor the bounds B4 and B5. VCVio's SLH-DSA development proves a classical-ROM bound for a related scheme, and it is the reference for how these events are organized.
+
+## Organization in Lean
+
+The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean` and `ROM/Pilot.lean`.
+
+### The instrumented experiment
+
+`ROM.instrumented mode A pre post` is `Games.experiment` over hash queries that carry an owner (`ROM.Owner`: key generation, `pre`, signing oracle, adversary, final verification, `post`), returning the transcript. Two honest phases are parameters:
+
+- `pre sk` runs after key generation and before the adversary;
+- `post t` runs after the verification of the adversary's output (a completion phase).
+
+It runs against `ROM.ownedRomImpl`, the random oracle `romImpl` with a ghost log: when a query samples a fresh answer, the point is logged with the owner of that query. The owner of a cache entry is the owner of the query that sampled it. Proven, for all `pre` and `post`:
+
+- **Projection.** The transcript has the distribution of the transcript of `Games.experiment` (`instrumented_transcript_evalDistEq`), so the advantage is the probability that it wins (`advantage_eq_prEvent_instrumented`). This uses that a computation run in advance, with its result dropped, does not change the output distribution of what follows (`ROM.run'_bind_const_evalDistEq`).
+- **Accounting.** From `Adversary.QueryBound A q qs`, at most `q` hash queries have a non-honest owner (`isQueryBoundP_instrumented`), and the signing log has at most `qs` entries (`signed_length_le_of_mem_support_instrumented`).
+- **Consistency.** A win is a forgery of the deterministic specification under every table that agrees with the final cache (`forgery_of_wins_instrumented`).
+- **Honest owners.** Every point cached at the end of `pre` has an honest owner in the final state (`exists_cache_of_natural_pre`).
+
+### From a win to an event of the final state
+
+For a winning run, fix a table $f$ that agrees with the final cache. `Bonsai.extraction_keyGen` under the hash functions of $f$ gives one event of `Bonsai.Event`. Each event is then restated on the final state (cache and log), where $f$ no longer appears, and bounded there. For a collision event `Bonsai.Collision` this takes three facts:
+
+1. the point of the forged call is cached, because `verify` evaluates it (`ROM.verifyTrace_mem_cache` gives this for every evaluation of `verify`);
+2. the point of the honest call is cached and was sampled by an honest owner;
+3. the honestly sampled points of the role have one point per tweak (R5).
+
+`ROM.hCollision_of_collision_of_pre` is this step for the H collisions, given 1 and that `pre` evaluates the honest call.
+
+### Ownership is by sampling
+
+The collision bound holds when "honest entry" means "sampled by an honest query". It fails when it means "read by an honest query": a non-honest part that queries $q$ points of one tweak, and an honest part that then reads one of two colliding ones, has one honest point per tweak and a collision with probability about $q^2/2^{160}$.
+
+So the honest structure is computed in the phase `pre`, before the adversary runs: every honest call that does not depend on a message (all calls of the roles F, G, H and T, for every position) is then sampled by an honest owner. `ROM.structureOn H k positions` is the candidate computation, built from `forsSign`, `signedNode` and `xmssSign`. A completion phase `post` alone does not give fact 2: the adversary or the verification can sample the point of an honest call before the completion evaluates it, and that event would need its own bound. The calls that depend on a message (randomizer, I, D) are in no collision class.
+
+### Generic lemmas by kind of event
+
+| Kind | Generic lemma | Status | VCVio |
+| --- | --- | --- | --- |
+| Collision at an honest point, one honest point per tweak (H, $T_k$, $T_{\mathit{len}}$, F) | `ROM.prEvent_honestCollision_le`: $q \cdot \varepsilon$ for a tweak function on points and a tag function on answers with point probabilities at most $\varepsilon$; both orders of sampling; constant 1 | proven | `OracleComp.expected_credit_of_increments` (potential argument) |
+| Collision at a designated honest target, several honest points per tweak (digit hash: one accepted counter among the rejected ones) | from a state reached by honest queries only, a run with at most $q$ hash queries samples an answer whose tag equals the target of its tweak with probability at most $q \cdot \varepsilon$ | to prove; a union bound over fresh samples | `prEvent_exists_finset_le` |
+| Key guess (K, SK.seed, SK.prf) | real game (derivations read at `enc s x`) against ideal game (independent table), loss $q \cdot \varepsilon$ over the queries at encodable points | VCVio: `SecretEncoding.prEvent_realImpl_le_add_mul`; Bonsai instances to write | `RandomOracle/HiddenSeed.lean` |
+| Preimage of a value with a hidden honest input (chain values below the digit, unopened FORS secrets) | honest values as lazily drawn labels of a graph; a query at the point of a node whose child is undrawn is a guess of a fresh label | VCVio: `CanonicalGraph`, `Defer`, `Undisclosed`, `JointPotential` (constant 2); Bonsai graph and disclosure argument to write | `RandomOracle/{Relabel,Defer,Undisclosed,JointPotential}.lean` |
+| FORS coverage | B3 ([FORS coverage](proof-coverage.md)) | to prove | `KeyedHash/Covering.lean`, `RandomOracle/ClassIndexedTape.lean` |
+
+### The pilot: H collisions
+
+`ROM/Pilot.lean` bounds the class "an H query returning an honest node" (hop G3 → G3.1). The tweak of a point is the public seed and address of the H call that evaluates it (`ROM.hTweak`, from `Bonsai.Enc.decode`), and the tag is the 20-byte answer. `ROM.HCollision S s` is the event on a final state `s`: an H call under `S` sampled by an honest owner and another H call under `S` at the same address are cached with the same answer.
+
+- `prEvent_honestUnique_and_hCollision_le`: $\Pr[\text{uniqueness} \wedge \texttt{HCollision}] \le q/2^{160}$, with no hypothesis beyond `Adversary.QueryBound A q qs`.
+- `prEvent_hCollision_le`: $\Pr[\texttt{HCollision}] \le q/2^{160}$ when uniqueness holds on every run.
+
+### Statements still to prove
+
+Collision classes (difficulty: moderate, deterministic unless noted):
+
+- **Forged calls are evaluated.** If `verifySignature (Hashes.ofCache c) pk M σ = some true` and $f$ agrees with `c`, then `c` holds the point of every forged call of `Bonsai.XmssEvent` and `Bonsai.ForsEvent` under `Hashes.ofTable f`: the H calls at `Forged.treeChildren` and `Forged.forsChildren`, the T calls at `Forged.chainEnds` and `Forged.forsRoots`, the F calls at `Forged.chainValue` and at the FORS secrets, and the G call at the forged node and counter.
+- **Honest calls are evaluated by `structureAt`.** If `structureAt (Hashes.ofCache c) k J = some ()` and $f$ agrees with `c`, then `c` holds the point of every honest call of the events on the path of `J` under `Hashes.ofTable f`.
+- **R5.** In `instrumented mode A (fun sk => structureOn Hashes.oracle sk.toSeeds positions) post`, at the end of every run the honestly sampled points have at most one H call per public seed and address (`HonestUnique Owner.honest hTweak`), and likewise for F and T. It follows from a classification of the calls of `keyGen`, `sign` and `structureAt` under a logging table, with ENC1 and `Bonsai.Enc.point_injOn_ofSeed`.
+- **Truncated tags.** For `u` uniform in 64 bytes, $\Pr[\texttt{first20}\ u = v] \le 2^{-160}$ (the classes of T).
+- **Designated targets** (the generic lemma of the table), for the digit hash. Probabilistic, easy.
+
+Key guesses (difficulty: moderate):
+
+- `SecretEncoding` instances for K (the two seed derivations, 64-byte answers, $\varepsilon = 2^{-320}$), for SK.seed (the F calls at types 5 and 6 with SK.seed as input, $\varepsilon = 2^{-160}$) and for SK.prf (randomizer and derived-sibling calls, $\varepsilon = 2^{-160}$), with injectivity from ENC2.
+- The experiment written over derivation queries, equal to `Games.experiment` after the derivations are routed to their points.
+- `first20` of a uniform 64-byte answer is uniform in 20 bytes, so SK.seed and SK.prf are uniform after the hop for K.
+
+Hidden inputs (difficulty: high, RB-R2):
+
+- A `CanonicalGraph` for Bonsai: the nodes are the honest calls of F, G, H and T, the children of a node are the honest values in its input, and `pt_inj` follows from ENC2. The graph answers in one type, so the T calls first move from 64-byte answers to 20-byte labels (`RandomOracle/AnswerRelabel.lean`).
+- The honest signer as a program over label operations, and the statement that the cells below the revealed digits of an unsigned or signed one-time key, and the unopened FORS secrets at the forgery's position, are never read. The set of hidden cells depends on the signing history, and `CanonicalGraph.stays_undisclosed` takes a fixed set.
+
+FORS coverage (difficulty: high, RB-B3):
+
+- After the hops G−1 to G2, each signing query lands at an independent uniform position and index tuple unless its randomizer or first-stage digest was queried before. Then for each query to D by the adversary, the probability that its digest is covered by the final history is at most `Numerics.Num2.avgCoveredFraction` at `n = qs`, by `coveredFraction_mono` (pad the history to `qs` signatures) and `avgCoveredFraction_custody_le` or `avgCoveredFraction_regular_le`. The total is $q \cdot 2^{-160}$.
