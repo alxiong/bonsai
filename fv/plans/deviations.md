@@ -166,3 +166,35 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the extraction lemmas and `Bonsai.extraction` hold for an arbitrary hash family `H : Hashes Id`, a function table. `ROM/Bridge.lean` connects the oracle run to them: every specification function is natural in the hashes, the final cache of a run is consistent with a table, and a winning run gives a forgery for that table (`forgery_of_wins`).
 - **Reason:** statements over `Hashes Id` are plain functional lemmas, and one bridge serves all of them.
 - **Plan file updated:** no; [lean-components.md](lean-components.md) is corrected in a later change.
+
+## The release check
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci), check 2: a release theorem's premises are only the hypotheses of `Surface/SignerHyp.lean`, and `#print axioms` lists exactly `propext`, `Classical.choice` and `Quot.sound`.
+- **Implementation:** `#release thm : Statement` in `Audit.lean` requires that `thm` has no hypotheses and no universe parameters of its own, and that its axioms are a subset of the three. The premises, `SignerHyp` included, are inside the `Surface/Statements.lean` definition.
+- **Reason:** a premise inside the reviewed definition is checked by review; a hypothesis on the theorem would escape it. An exact list would reject a theorem that does not need all three axioms.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
+
+## Axioms of decision procedures
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md) item 8 and [review-guide.md](review-guide.md#ci) named `Lean.ofReduceBool` as the axiom that `native_decide` and `bv_decide` add.
+- **Implementation:** in Lean v4.36 each use adds its own auxiliary axiom, `<decl>._native.native_decide.ax_…` or `<decl>._native.bv_decide.ax_…`. The subset check of `#release` rejects them.
+- **Reason:** the Lean version changed the mechanism.
+- **Plan file updated:** yes, [lean-components.md](lean-components.md) and [review-guide.md](review-guide.md#ci).
+
+## Identifiers COUNTS and FUNC
+
+- **Date:** 2026-12-09.
+- **Plan:** the [identifier table](../PLAN.md#identifiers) had no identifier for the target counts or the functional theorems.
+- **Implementation:** COUNTS (the bounds of `Roadmap/Counts.lean`) and FUNC (the functional theorems and `completeness`) are identifiers, used by the roadmap tags. `fv/roadmap.edges` spells T6-B and T7-B as the table does.
+- **Reason:** every tagged node needs an identifier.
+- **Plan file updated:** yes, [PLAN.md](../PLAN.md#identifiers), [lemmas.md](lemmas.md#functional-theorems) and [review-guide.md](review-guide.md#target-counts).
+
+## `completeness` is a release theorem
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci) listed `verify_refines` and the security theorems as release theorems.
+- **Implementation:** `Audit.completeness : Surface.Statements.Completeness` is the first theorem registered with `#release`.
+- **Reason:** completeness is a headline statement of `Surface/Statements.lean`, so it gets the same check.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
