@@ -246,3 +246,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** A3 signs at chosen digests through the test-only `SigningKey::sign_digest`, at the edge positions and over a sweep of positions, FORS leaves and messages derived deterministically from BLAKE2b.
 - **Reason:** the sweep is reproducible and needs no new dependency.
 - **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md).
+
+## Refinement: the statement over Aeneas slices
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) stated `verify_refines (pk m sig) : bonsai.verify.verify pk m sig = .ok (Surface.Spec.verify pk m sig)`, proven with one `@[progress]` lemma per function.
+- **Implementation:** `Refinement.VerifyRefines` quantifies over `pk m sig : Slice U8`, the Aeneas type of a Rust `&[u8]`, and compares `zpq_blake2_160.verify.verify pk m sig` with `Result.ok (Surface.Spec.Concrete.verify (ofSlice pk) (ofSlice m) (ofSlice sig))`. `ofSlice` (`Refinement/Refinement/Bytes.lean`) reads a slice as the specification's byte string. The lemmas are `@[step]` lemmas.
+- **Reason:** the Aeneas model and the specification use different byte types, so the statement needs a conversion, and `Surface.Spec.verify` is generic in the hash functions while `Surface.Spec.Concrete.verify` fixes them to BLAKE2, as the Rust code does. The crate is `zpq_blake2_160`, and the Aeneas library at the pinned commit calls the attribute and tactic `step`.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md).
+
+## Refinement: the package's release check
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci), check 2: `Audit.lean` registers each release theorem with `#release`.
+- **Implementation:** `fv/Refinement/Refinement/Audit.lean` defines `#refinement_release` and registers `verify_refines : VerifyRefines`. It requires the statement to be a `Prop` definition of `Refinement.Statement` and the theorem's type to be that constant, with no hypotheses or universe parameters, and its axioms to be among `propext`, `Classical.choice` and `Quot.sound`. It also fails if any module of the libraries `Extracted` and `Refinement` declares an `axiom`.
+- **Reason:** `#release` accepts only statements of `Surface.Statements`, and `Audit.lean` imports the whole formalization. The no-axiom check enforces the package's axiom policy, which the axioms of one theorem do not cover.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci) and [layout.md](layout.md).
+
+## Refinement: CI job
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci) gave `.github/workflows/fv.yml` two jobs, run when `fv/`, `vectors/kat.json` or the workflow changes.
+- **Implementation:** a third job, `refinement`, installs the pinned Aeneas release bundle (checked against its sha256) and Rust toolchain, runs `fv/Refinement/extract.sh --check`, and builds `fv/Refinement/` with `lake build --wfail`. The workflow also runs when `src/` or `Cargo.*` changes. The path filter is per workflow, so a change to the crate alone also runs the other two jobs.
+- **Reason:** a change to the Rust verifier must fail CI until `Extracted/` is regenerated and the proof still builds. One workflow-level filter is simpler than a per-job filter.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
