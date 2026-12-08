@@ -107,6 +107,62 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** formalizing `docs/spec.md` exposes three places where its text is less explicit than the Lean specification. `docs/spec.md` is unchanged.
   - Spec section 5 states "Exhausting a counter ends the operation without a signature" only for the randomizer search of step 1. The Lean `sign` also returns `none` when the one-time counter search of step 3 is exhausted, as [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) says.
   - Spec section 5 step 3 mentions the derived sibling only for the lower layers. By spec section 4 item 3, the top-layer path of a regular signer ends with the seven derived siblings at heights 9 to 15, and the Lean `sign` produces them.
-  - The decoder of ENC2 cannot read back every call: a call of the hash T whose public seed equals the message label has the BLAKE2b input of a call of the digest stage I, the overlap that spec section 3 describes. The round trip and injectivity of ENC2 are stated for the calls other than these T calls (`Bonsai/Enc.lean`), as [lemmas.md](lemmas.md) allows: in the single-key game the overlap has probability $2^{-160}$.
+  - The decoder of ENC2 cannot read back every call: a call of the hash T whose public seed equals the message label has the BLAKE2b input of a call of the digest stage I, the overlap that spec section 3 describes. `Bonsai/Enc.lean` proves the collision (`T_point_eq_I`), the round trip for the calls of the key with public seed S, injectivity of `Call.point` within one key with no condition on S, and injectivity across keys except for these T calls ([lemmas.md](lemmas.md)).
 - **Reason:** the plan does not change `docs/spec.md`.
 - **Plan file updated:** [open-items.md](open-items.md) holds the decision on the first two.
+
+## Signer hypotheses
+
+- **Date:** 2026-12-09.
+- **Plan:** [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) listed three fields of `Surface.SignerHyp`: the smallest qualifying counter, the signing budget, and one public seed per key.
+- **Implementation:** `Surface.SignerHyp mode qs` has one field, the budget $q_s \le 2^{21}$ (regular) or $2^{28}$ (custody). The smallest-counter rule and the per-key seed are properties of the experiment: its signer is `Surface.Spec.sign`, and it samples S uniformly and independently of K.
+- **Reason:** a property that the experiment has by construction is not a premise. A deployed signer must match the experiment: the Rust signer by refinement (RB-SIGN), the seed by deployment.
+- **Plan file updated:** yes, [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics).
+
+## The EU-CMA experiment
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md#vcvio-map) pointed to VCVio's `SignatureAlg` and `unforgeableExperiment` for the top statement.
+- **Implementation:** `Surface.Games.experiment` is written out and works on bytes: the adversary receives the 40 public-key bytes, signing queries are answered with `Option Bytes`, and the forgery is a pair of byte strings checked by the byte-level `verify`. `ROM/Bridge.lean` proves it equal to VCVio's `unforgeableExperiment` for the corresponding `SignatureAlg` (`experiment_eq_unforgeableExperiment`).
+- **Reason:** Bonsai's signer can fail, and verification takes bytes; as a `SignatureAlg` the signature type would be `Option Bytes` for forgeries too.
+- **Plan file updated:** yes, [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics).
+
+## Hash queries are counted with repetitions
+
+- **Date:** 2026-12-09.
+- **Plan:** [goals.md](goals.md) defined $q$ as the number of distinct queries to the BLAKE2 oracles.
+- **Implementation:** `Adversary.QueryBound A q qs` bounds every hash query of the adversary followed by the verification of its output, repeated queries included.
+- **Reason:** VCVio's query bounds count queries on each execution path. Counting distinct queries would need a memoization argument that is not formalized. A bound on all queries also bounds the distinct ones.
+- **Plan file updated:** yes, [goals.md](goals.md) and [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics).
+
+## Completeness is proven in `Audit.lean`
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) and [lemmas.md](lemmas.md#functional-theorems) put the functional theorems, completeness included, in `Bonsai/Functional.lean`.
+- **Implementation:** `Bonsai/Functional.lean` proves completeness for any `H : Hashes Id`, with `.run`. The release form `Surface.Statements.Completeness` is proven in `Audit.lean`.
+- **Reason:** `Surface/Statements.lean` imports the oracle declaration, and the ROM line forbids `Bonsai/` to import it.
+- **Plan file updated:** yes, [lemmas.md](lemmas.md#functional-theorems).
+
+## The oracle declaration is one dependent-range spec
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md#vcvio-map) described the four oracles as a sum of four oracle specs, with an inductive query type as the alternative.
+- **Implementation:** `Surface.Oracle.hashSpec` is one oracle spec indexed by `Point` (primitive, key where it has one, input bytes), whose answer type `p.Out` is 20 or 64 bytes. `Hashes.oracle` makes each primitive one query.
+- **Reason:** an oracle point is already the triple (primitive, key, input bytes) of [assumptions.md](assumptions.md#the-random-oracle-declaration), so one index type is the set of points.
+- **Plan file updated:** no; [lean-components.md](lean-components.md) is corrected in a later change.
+
+## The extraction events
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md) described four kinds of event, and RB-CLASS a classification of forgeries.
+- **Implementation:** `Bonsai.extraction` returns an `Event`, which is `Event.xmss` of an `XmssEvent` at one layer or `Event.fors` of a `ForsEvent`. The events include "honest counter search exhausted" (`XmssEvent.searchExhausted`), bounded by PROB2, and, for regular keys, an H preimage of a derived sibling (`XmssEvent.siblingPreimage`). Both key modes are covered.
+- **Reason:** the theorem is deterministic, so it must cover the case where the honest signer has no counter, and regular keys add the event of L3P.
+- **Plan file updated:** no; [proof-direct.md](proof-direct.md) and [roadblocks.md](roadblocks.md) are corrected in a later change.
+
+## Extraction on function tables
+
+- **Date:** 2026-12-09.
+- **Plan:** [lean-components.md](lean-components.md) item 6 described extraction over traces: compare the forged trace of `Surface/Spec/Trace.lean` with the honest one and find the first divergence.
+- **Implementation:** the extraction lemmas and `Bonsai.extraction` hold for an arbitrary hash family `H : Hashes Id`, a function table. `ROM/Bridge.lean` connects the oracle run to them: every specification function is natural in the hashes, the final cache of a run is consistent with a table, and a winning run gives a forgery for that table (`forgery_of_wins`).
+- **Reason:** statements over `Hashes Id` are plain functional lemmas, and one bridge serves all of them.
+- **Plan file updated:** no; [lean-components.md](lean-components.md) is corrected in a later change.
