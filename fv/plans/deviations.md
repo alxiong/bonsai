@@ -149,7 +149,7 @@ This log records where the implementation differs from the plan as written at co
 - **Plan:** [lean-components.md](lean-components.md#vcvio-map) described the four oracles as a sum of four oracle specs, with an inductive query type as the alternative.
 - **Implementation:** `Surface.Oracle.hashSpec` is one oracle spec indexed by `Point` (primitive, key where it has one, input bytes), whose answer type `p.Out` is 20 or 64 bytes. `Hashes.oracle` makes each primitive one query.
 - **Reason:** an oracle point is already the triple (primitive, key, input bytes) of [assumptions.md](assumptions.md#the-random-oracle-declaration), so one index type is the set of points.
-- **Plan file updated:** no; [lean-components.md](lean-components.md) is corrected in a later change.
+- **Plan file updated:** yes, [lean-components.md](lean-components.md#vcvio-map).
 
 ## The extraction events
 
@@ -222,3 +222,4 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `ROM.instrumented mode A pre post` has an honest phase `pre` before the adversary and an honest phase `post` after the verification. Both leave the distribution of the transcript unchanged (`ROM.instrumented_transcript_evalDistEq`, with `ROM.run'_bind_const_evalDistEq` for `pre`). The direct finish computes the honest structure of all positions in `pre` (`ROM.structureOn`), so that every honest call of F, G, H and T is sampled by an honest owner (`ROM.exists_cache_of_natural_pre`).
 - **Reason:** with a completion phase alone, the adversary or the verification can sample the point of an honest call first, and the entry then has a non-honest owner.
 - **Plan file updated:** yes, [proof-direct.md](proof-direct.md#organization-in-lean) and [layout.md](layout.md).
+
