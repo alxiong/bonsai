@@ -17,7 +17,7 @@ Each item ends with its status in brackets: **done**, **proven** (the Lean state
      - PROB2; [**not started**]
      - the per-event bounds of [direct finish](proof-direct.md#direct-finish); [**in progress**: the generic collision lemma (`ROM.prEvent_honestCollision_le`), the instrumented experiment with its projection and query accounting, and the H class up to R5 are **proven**; the other classes are **not started**]
      - NUM3, giving the release theorem with its explicit $c$. [**not started**]
-4. **Signer invariants.** RB-SIGN steps 1 and 2: the smallest-counter search and the signed node in Rust, with the exhaustion semantics of [refinement with Aeneas](rust-refinement.md#refinement-with-aeneas). Step 1 is part of milestone 3. [step 1 **proven** (`Bonsai.Ots`); step 2 **not started**]
+4. **Signer invariants.** RB-SIGN steps 1 and 2: the smallest-counter search and the signed node in Rust, with the exhaustion semantics of [refinement with Aeneas](rust-refinement.md#refinement-with-aeneas). Step 1 is part of milestone 3. [step 1 **proven** (`Bonsai.Ots`); step 2 **not started**; the address checks A1 to A3 of [address uniqueness](address-uniqueness.md) are **done**, A4 **not started**]
 5. **Regular mode.** L3P, PROB1, PROB3 and the regular numerics, giving the regular release theorem. [**in progress**: L3P, regular-mode extraction and the regular value of NUM2 are **proven**]
 6. **Research target.** The shared-budget accounting (R3, R4) toward $c \le 2$. [**not started**]
 7. **Compositional finish (optional).** T1, T2, T8, L6, L7 (RB-T2, RB-L7, RB-T8), B1, B2, B4, B5, T6-B and the compositional NUM3. [**not started**]
