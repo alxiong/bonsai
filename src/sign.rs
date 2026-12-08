@@ -210,11 +210,23 @@ impl SigningKey {
         let (randomizer, digest, tries) = self.randomizer(message);
         trace.randomizer_ns = stopwatch.lap();
         trace.randomizer_tries = tries;
+        self.sign_found(&randomizer, &digest, sum_ok, stopwatch, trace)
+    }
+
+    /// [`Self::sign_choosing`] after the randomizer search found `randomizer` and its `digest`.
+    fn sign_found(
+        &self,
+        randomizer: &Node,
+        digest: &MessageDigest,
+        sum_ok: impl Fn(usize, bool, u32) -> bool,
+        stopwatch: &mut Stopwatch,
+        trace: &mut SignTrace,
+    ) -> [u8; SIGNATURE_BYTES] {
         let mut candidate = Zeroizing::new(vec![0; SIGNATURE_BYTES]);
         let mut out = candidate.as_mut_slice();
-        append(&mut out, &randomizer);
+        append(&mut out, randomizer);
 
-        let mut signed = self.fors_sign(&digest, &mut out);
+        let mut signed = self.fors_sign(digest, &mut out);
         trace.fors_ns = stopwatch.lap();
         let mut index = digest.index;
         for layer in 0..HEIGHTS.len() {
