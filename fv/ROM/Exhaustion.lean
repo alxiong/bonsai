@@ -724,7 +724,8 @@ def searchCount : ℕ := 2 ^ 32 * (3 * 2 ^ 160)
 /-- There are `searchCount` pairs of a one-time key on a path and a node. -/
 theorem card_searches : Fintype.card (UInt32 × Fin 3 × Node) = searchCount := by
   rw [searchCount, Fintype.card_prod, Fintype.card_prod, Fintype.card_fin,
-    ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt32, ← Nat.card_eq_fintype_card, card_node]
+    ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt32, ← Nat.card_eq_fintype_card,
+    L1WotsC.natCard_node]
 
 /-- **PROB2 for all one-time counter searches, by a union over all nodes.** In the instrumented
 experiment with any adversary and any honest phases, the probability that the final cache shows,

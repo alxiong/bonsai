@@ -88,6 +88,7 @@ def nodeEquivFun : Node ≃ (Fin 20 → UInt8) where
   left_inv v := by ext i hi; simp
   right_inv f := by funext i; simp
 
+/-- There are `2^160` nodes. -/
 theorem natCard_node : Nat.card Node = 2 ^ 160 := by
   rw [Nat.card_congr nodeEquivFun, Nat.card_eq_fintype_card, Fintype.card_fun,
     ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt8, Fintype.card_fin, ← pow_mul]

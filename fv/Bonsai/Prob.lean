@@ -50,12 +50,6 @@ theorem prEvent_uniformSample_natCard {α : Type} [SampleableType α] (p : α �
   rw [SampleableType.prEvent_uniformSample, Nat.card_eq_fintype_card, Nat.card_eq_fintype_card,
     Fintype.card_subtype]
 
-/-- There are `2^160` nodes. -/
-theorem card_node : Nat.card Node = 2 ^ 160 := by
-  have h8 : Nat.card UInt8 = 2 ^ 8 := by
-    rw [Nat.card_eq_fintype_card, ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt8]
-  rw [Nat.card_arrayVector, h8, ← pow_mul]
-
 /-! ## PROB4: the acceptance probability of WOTS+C -/
 
 /-- **PROB4.** A uniform digit hash qualifies with probability `|S_{53,8,232}| / 2^160`. -/
@@ -63,7 +57,8 @@ theorem card_node : Nat.card Node = 2 ^ 160 := by
 theorem prEvent_qualifies :
     Pr{let G ← ($ᵗ Node : ProbComp Node)}[qualifies G = true] =
       (352966617337546878494264511422461867248257216 : ℝ≥0∞) / 2 ^ 160 := by
-  rw [prEvent_uniformSample_natCard, L1WotsC.card_qualifies, Num1.card_slice_bonsai, card_node]
+  rw [prEvent_uniformSample_natCard, L1WotsC.card_qualifies, Num1.card_slice_bonsai,
+    L1WotsC.natCard_node]
   norm_cast
 
 /-- **PROB4.** The probability that a uniform digit hash qualifies is the number
