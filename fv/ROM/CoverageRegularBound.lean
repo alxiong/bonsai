@@ -1,5 +1,5 @@
 import ROM.CoverageRegularGuess
-import ROM.CoverageRegularLemma
+import ROM.CoverageIdeal
 
 /-!
 # FORS coverage in the adaptive game, regular keys (B3)

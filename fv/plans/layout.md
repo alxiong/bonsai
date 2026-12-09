@@ -101,9 +101,8 @@ fv/
     Presample.lean           -- sampling the random oracle in advance
     Target.lean              -- fresh samples that hit targets designated after a first phase: `prEvent_bind_targetHit_le`
     Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point
-    CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history: `prEvent_coveredHit_le`
+    CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history that keeps some honest answers: `prEvent_keptHit_le`, and `prEvent_coveredHit_le` for a history that keeps all
     CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`
-    CoverageRegularLemma.lean  -- coverage by a history that keeps only the live honest digests: `prEvent_keptHit_le`; NUM2 with live positions
     -- the experiment
     Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
@@ -127,7 +126,7 @@ fv/
     Disclosure.lean          -- hidden cells are not named in the masked game
     HiddenBound.lean         -- RB-R2: `hiddenChainBound`, `unrevealedQueryBound` and the joint bounds
     -- FORS coverage (RB-B3)
-    CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
+    CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2, with live positions: `avgCov₂_le_of_live`
     CoverageCalls.lean       -- a cache that settles `sign` holds the randomizer, I and D points of counter 0
     CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
     CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`

@@ -1,12 +1,13 @@
 import ROM.CoverageLemma
 import Bonsai.Revealed
+import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# The ideal coverage under a uniform law is the average of NUM2
+# The ideal coverage under uniform laws is the average of NUM2
 
-The coverage of the ideal experiment of `ROM/CoverageLemma.lean` (`ROM.avgCov`), for a law that
-gives every signature the same probability, is the expected covered fraction of
-`Numerics/Num2.lean` (`Numerics.Num2.avgCoveredFraction`) with every position live.
+The coverage of the ideal experiment of `ROM/CoverageLemma.lean` (`ROM.avgCov₂`), for candidates
+uniform on the signatures of NUM2 and a history uniform on the signatures at live positions, is
+the expected covered fraction of `Numerics/Num2.lean` (`Numerics.Num2.avgCoveredFraction`).
 
 Plan: `fv/plans/proof-coverage.md` (NUM2 to B3).
 
@@ -14,19 +15,20 @@ The declarations of this file are in the namespace `ROM.Coverage`.
 
 - `expDraw_uniform`: the expectation under a uniform law on a finite type is the sum over the
   type divided by its cardinality.
-- `covProb_uniform`: under a uniform law, `ROM.covProb draw covered r h a` is the number of
-  tuples of `r` tags whose extension of the history `h` covers `a`, over the number of tuples.
-- `avgCov_uniform`: under a uniform law, `ROM.avgCov draw covered n []` is the number of pairs of
-  a tuple of `n` tags and a tag covered by the tuple, over the number of pairs.
-- `avgCov_eq_of_uniform`, `avgCov_le_of_uniform`: for a uniform law on the signatures of NUM2,
-  `ROM.avgCov draw Covered n []` is `avgCoveredFraction` with every position live, and a rational
-  bound on the latter is a bound on the former.
+- `embDraw emb` is the uniform law on a nonempty finite type, pushed forward along `emb`.
+  `expDraw_embDraw` and `prEvent_embDraw` give its expectations and point probabilities, and
+  `covProb_embDraw` says that `ROM.covProb (embDraw emb) covered r h a` is the number of tuples of
+  `r` elements whose extension of the history `h` covers `a`, over the number of tuples.
+- `avgCov₂_le_of_live`: for candidates uniform on the signatures of NUM2 and a history uniform on
+  the signatures at the positions of an embedding `e` (`liveSig e`), a rational bound on
+  `avgCoveredFraction e` is a bound on `ROM.avgCov₂`. Regular keys use it with the live positions.
 - `digestDraw` is the law of the position and FORS indices of a uniform 64-byte digest, and
   `avgCov_digestDraw_le` is the bound `2^-163` of NUM2 for custody keys in the form of
-  `ROM.avgCov`, given that this law is uniform.
+  `ROM.avgCov`, given that this law is uniform: the case of `avgCov₂_le_of_live` in which every
+  position is live.
 -/
 
-open OracleComp ENNReal Numerics.Num2
+open OracleSpec OracleComp ENNReal Numerics.Num2
 
 namespace ROM.Coverage
 
@@ -59,69 +61,77 @@ theorem card_filter_ofFn_succ (P : List S → Prop) [DecidablePred P] (r : ℕ) 
     simp [Fin.snocEquiv]
   simp only [key]
 
+end Uniform
+
+/-! ## The uniform law on the image of a finite type -/
+
+section Live
+
+variable {S Λ : Type} [Fintype Λ]
+
+/-- The uniform law on a nonempty finite type, pushed forward along `emb`. -/
+noncomputable def embDraw [Nonempty Λ] (emb : Λ → S) : ProbComp S :=
+  have : NeZero (Fintype.card Λ) := ⟨Fintype.card_ne_zero⟩
+  (fun i => emb ((Fintype.equivFin Λ).symm i)) <$>
+    ($ᵗ Fin (Fintype.card Λ) : ProbComp (Fin (Fintype.card Λ)))
+
+/-- The expectation under `embDraw emb` is the average over the finite type. -/
+theorem expDraw_embDraw [Nonempty Λ] (emb : Λ → S) (φ : S → ℝ≥0∞) :
+    expDraw (embDraw emb) φ = (∑ b, φ (emb b)) / (Fintype.card Λ : ℝ≥0∞) := by
+  have : NeZero (Fintype.card Λ) := ⟨Fintype.card_ne_zero⟩
+  rw [expDraw, embDraw, tsum_prEvent_map_mul, tsum_fintype]
+  have h : ∀ i : Fin (Fintype.card Λ),
+      Pr{let y ← ($ᵗ Fin (Fintype.card Λ) : ProbComp (Fin (Fintype.card Λ)))}[y = i] =
+        (Fintype.card Λ : ℝ≥0∞)⁻¹ := fun i => by
+    rw [SampleableType.prEvent_uniformSample]
+    simp [Finset.filter_eq']
+  simp_rw [h]
+  rw [← Finset.mul_sum, ENNReal.div_eq_inv_mul]
+  congr 1
+  exact Fintype.sum_equiv (Fintype.equivFin Λ).symm _ _ fun _ => rfl
+
+/-- The probability of one value under `embDraw emb`, for an injective `emb`. -/
+theorem prEvent_embDraw [Nonempty Λ] {emb : Λ → S} (hemb : Function.Injective emb) (b : Λ) :
+    Pr{let y ← embDraw emb}[y = emb b] = 1 / (Fintype.card Λ : ℝ≥0∞) := by
+  classical
+  have h := expDraw_embDraw emb fun a => if a = emb b then 1 else 0
+  rw [expDraw, tsum_eq_single (emb b) fun a ha => by simp [ha]] at h
+  simpa [hemb.eq_iff] using h
+
+/-- A value outside the range of `emb` has probability zero under `embDraw emb`. -/
+theorem prEvent_embDraw_of_not_mem [Nonempty Λ] {emb : Λ → S} {a : S} (ha : ∀ b, emb b ≠ a) :
+    Pr{let y ← embDraw emb}[y = a] = 0 := by
+  classical
+  have h := expDraw_embDraw emb fun a' => if a' = a then 1 else 0
+  rw [expDraw, tsum_eq_single a fun a' ha' => by simp [ha']] at h
+  simpa [ha] using h
+
 variable (covered : List S → S → Prop) [∀ h, DecidablePred (covered h)]
 
-/-- Under a uniform law, the probability that the history `h` extended by `r` draws covers the
-tag `a` is the number of tuples of `r` tags whose extension of `h` covers `a`, over the number of
-tuples. -/
-theorem covProb_uniform (draw : ProbComp S)
-    (hdraw : ∀ a, Pr{let b ← draw}[b = a] = 1 / (Fintype.card S : ℝ≥0∞)) (r : ℕ) (h : List S)
-    (a : S) :
-    covProb draw covered r h a =
-      ((Finset.univ.filter fun ω : Fin r → S => covered (List.ofFn ω ++ h) a).card : ℝ≥0∞) /
-        (Fintype.card S : ℝ≥0∞) ^ r := by
+theorem covProb_embDraw [Nonempty Λ] (emb : Λ → S) (r : ℕ) (h : List Λ) (a : S) :
+    covProb (embDraw emb) covered r (h.map emb) a =
+      ((Finset.univ.filter fun ω : Fin r → Λ =>
+          covered ((List.ofFn ω ++ h).map emb) a).card : ℝ≥0∞) /
+        (Fintype.card Λ : ℝ≥0∞) ^ r := by
   induction r generalizing h with
   | zero =>
     rw [covProb_zero]
-    by_cases hc : covered h a <;> simp [hc]
+    by_cases hc : covered (h.map emb) a <;> simp [hc]
   | succ r ih =>
-    rw [covProb_succ, expDraw_uniform draw hdraw]
-    simp_rw [ih]
-    rw [card_filter_ofFn_succ (fun l => covered l a), Nat.cast_sum]
+    rw [covProb_succ, expDraw_embDraw]
+    simp_rw [← List.map_cons, ih]
+    rw [card_filter_ofFn_succ (fun l => covered (l.map emb) a), Nat.cast_sum]
     simp_rw [div_eq_mul_inv]
     rw [← Finset.sum_mul, mul_assoc, pow_succ,
       ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _)) (Or.inl (by finiteness))]
 
-/-- Under a uniform law, the coverage of the ideal experiment with `n` draws is the number of
-pairs of a tuple of `n` tags and a tag covered by the tuple, over the number of pairs. -/
-theorem avgCov_uniform (draw : ProbComp S)
-    (hdraw : ∀ a, Pr{let b ← draw}[b = a] = 1 / (Fintype.card S : ℝ≥0∞)) (n : ℕ) :
-    avgCov draw covered n [] =
-      ((∑ ω : Fin n → S, (Finset.univ.filter fun a => covered (List.ofFn ω) a).card : ℕ) : ℝ≥0∞) /
-        ((Fintype.card S ^ n * Fintype.card S : ℕ) : ℝ≥0∞) := by
-  have hcomm : ∑ a, (Finset.univ.filter fun ω : Fin n → S => covered (List.ofFn ω) a).card =
-      ∑ ω : Fin n → S, (Finset.univ.filter fun a => covered (List.ofFn ω) a).card := by
-    simp only [Finset.card_filter]
-    exact Finset.sum_comm
-  rw [avgCov, expDraw_uniform draw hdraw]
-  simp_rw [covProb_uniform covered draw hdraw, List.append_nil]
-  rw [← hcomm, Nat.cast_sum, Nat.cast_mul, Nat.cast_pow]
-  simp_rw [div_eq_mul_inv]
-  rw [← Finset.sum_mul, mul_assoc,
-    ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _)) (Or.inl (by finiteness))]
-
-end Uniform
+end Live
 
 /-! ## The signatures of NUM2 -/
 
 section Num2
 
-variable {Pos : Type} [Fintype Pos] [DecidableEq Pos] {k m : ℕ}
-
-/-- The average of NUM2 with every position live is the number of pairs of a tuple of `n`
-signatures and a signature covered by the tuple, over the number of pairs. -/
-theorem avgCoveredFraction_refl (n : ℕ) :
-    avgCoveredFraction (Function.Embedding.refl Pos) k m n =
-      ((∑ ω : Fin n → Sig Pos k m,
-          (Finset.univ.filter fun a => Covered (List.ofFn ω) a).card : ℕ) : ℚ) /
-        ((Fintype.card (Sig Pos k m) ^ n * Fintype.card (Sig Pos k m) : ℕ) : ℚ) := by
-  have hH : ∀ ω : Fin n → Sig Pos k m,
-      toHistory (Function.Embedding.refl Pos) ω = List.ofFn ω := fun _ => rfl
-  rw [avgCoveredFraction]
-  simp_rw [hH, coveredFraction]
-  rw [← Finset.sum_div, div_div, Fintype.card_fun, Fintype.card_fin]
-  push_cast
-  rw [mul_comm]
+variable {Pos Live : Type} {k m : ℕ}
 
 /-- A bound by a ratio of natural numbers on a ratio of natural numbers with a positive
 denominator, moved from the rationals to the extended nonnegative reals. -/
@@ -136,36 +146,68 @@ theorem natCast_div_le_of_rat {A B N D : ℕ} (hB : 0 < B) (hD : 0 < D)
   rw [mul_comm N B] at hnat
   exact_mod_cast hnat
 
-/-- For a law that gives every signature the same probability, the coverage of the ideal experiment
-of `ROM.avgCov` with `n` draws is the average of NUM2 with every position live. -/
-theorem avgCov_le_of_uniform (draw : ProbComp (Sig Pos k m))
-    (hdraw : ∀ a, Pr{let b ← draw}[b = a] = 1 / (Fintype.card (Sig Pos k m) : ℝ≥0∞))
-    (n : ℕ) {N D : ℕ} (hD : 0 < D)
-    (hle : avgCoveredFraction (Function.Embedding.refl Pos) k m n ≤ (N : ℚ) / D) :
-    avgCov draw Covered n [] ≤ (N : ℝ≥0∞) / D := by
-  rcases Nat.eq_zero_or_pos (Fintype.card (Sig Pos k m)) with h0 | hpos
-  · have : IsEmpty (Sig Pos k m) := Fintype.card_eq_zero_iff.mp h0
-    rw [avgCov, expDraw, tsum_empty]
-    exact zero_le
-  · rw [avgCov_uniform Covered draw hdraw]
-    rw [avgCoveredFraction_refl] at hle
-    exact natCast_div_le_of_rat (Nat.mul_pos (Nat.pow_pos hpos) hpos) hD hle
+/-- A signature at a live position, as a signature. -/
+def liveSig (e : Live ↪ Pos) (b : Live × (Fin k → Fin m)) : Sig Pos k m := (e b.1, b.2)
 
-/-- For a law that gives every signature the same probability, the coverage of the ideal experiment
-of `ROM.avgCov` with `n` draws equals the average of NUM2 with every position live. -/
-theorem avgCov_eq_of_uniform (draw : ProbComp (Sig Pos k m))
-    (hdraw : ∀ a, Pr{let b ← draw}[b = a] = 1 / (Fintype.card (Sig Pos k m) : ℝ≥0∞)) (n : ℕ) :
-    avgCov draw Covered n [] =
-      ENNReal.ofReal ((avgCoveredFraction (Function.Embedding.refl Pos) k m n : ℚ) : ℝ) := by
-  rcases Nat.eq_zero_or_pos (Fintype.card (Sig Pos k m)) with h0 | hpos
-  · have : IsEmpty (Sig Pos k m) := Fintype.card_eq_zero_iff.mp h0
-    rw [avgCov, expDraw, tsum_empty, avgCoveredFraction_refl, h0]
-    simp
-  · have hB : 0 < Fintype.card (Sig Pos k m) ^ n * Fintype.card (Sig Pos k m) :=
-      Nat.mul_pos (Nat.pow_pos hpos) hpos
-    rw [avgCov_uniform Covered draw hdraw, avgCoveredFraction_refl, Rat.cast_div, Rat.cast_natCast,
-      Rat.cast_natCast, ENNReal.ofReal_div_of_pos (by exact_mod_cast hB), ENNReal.ofReal_natCast,
-      ENNReal.ofReal_natCast]
+/-- With every position live, a signature is itself. -/
+theorem liveSig_refl (b : Sig Pos k m) : liveSig (Function.Embedding.refl Pos) b = b := rfl
+
+theorem liveSig_injective (e : Live ↪ Pos) :
+    Function.Injective (liveSig e : Live × (Fin k → Fin m) → Sig Pos k m) := by
+  rintro ⟨a, b⟩ ⟨a', b'⟩ h
+  obtain ⟨h1, h2⟩ := Prod.mk.inj h
+  exact Prod.ext (e.injective h1) h2
+
+/-- **NUM2 with live positions as the ideal coverage.** For candidates uniform on all signatures
+and a history uniform on the signatures at live positions, a rational bound on
+`avgCoveredFraction` is a bound on the ideal coverage. -/
+theorem avgCov₂_le_of_live [Fintype Pos] [DecidableEq Pos] [Fintype Live]
+    [Nonempty (Live × (Fin k → Fin m))] (e : Live ↪ Pos)
+    (drawC : ProbComp (Sig Pos k m))
+    (hdraw : ∀ a, Pr{let b ← drawC}[b = a] = 1 / (Fintype.card (Sig Pos k m) : ℝ≥0∞))
+    (n : ℕ) {N D : ℕ} (hD : 0 < D) (hle : avgCoveredFraction e k m n ≤ (N : ℚ) / D) :
+    avgCov₂ drawC (embDraw (liveSig e)) Covered n [] ≤ (N : ℝ≥0∞) / D := by
+  have hΛ : 0 < Fintype.card (Live × (Fin k → Fin m)) := Fintype.card_pos
+  have hS : 0 < Fintype.card (Sig Pos k m) :=
+    Fintype.card_pos_iff.mpr ⟨liveSig e (Classical.arbitrary _)⟩
+  have hcomm : ∑ a : Sig Pos k m, (Finset.univ.filter fun ω : Fin n → Live × (Fin k → Fin m) =>
+        Covered ((List.ofFn ω).map (liveSig e)) a).card =
+      ∑ ω : Fin n → Live × (Fin k → Fin m), (Finset.univ.filter fun a : Sig Pos k m =>
+        Covered ((List.ofFn ω).map (liveSig e)) a).card := by
+    simp only [Finset.card_filter]
+    exact Finset.sum_comm
+  have hcov : ∀ a : Sig Pos k m, covProb (embDraw (liveSig e)) Covered n [] a =
+      ((Finset.univ.filter fun ω : Fin n → Live × (Fin k → Fin m) =>
+        Covered ((List.ofFn ω).map (liveSig e)) a).card : ℝ≥0∞) /
+        (Fintype.card (Live × (Fin k → Fin m)) : ℝ≥0∞) ^ n := fun a => by
+    simpa using covProb_embDraw Covered (liveSig e) n [] a
+  have hleft : avgCov₂ drawC (embDraw (liveSig e)) Covered n [] =
+      ((∑ ω : Fin n → Live × (Fin k → Fin m), (Finset.univ.filter fun a : Sig Pos k m =>
+        Covered ((List.ofFn ω).map (liveSig e)) a).card : ℕ) : ℝ≥0∞) /
+        ((Fintype.card (Live × (Fin k → Fin m)) ^ n * Fintype.card (Sig Pos k m) : ℕ) :
+          ℝ≥0∞) := by
+    rw [avgCov₂, expDraw_uniform drawC hdraw]
+    simp_rw [hcov]
+    rw [← hcomm, Nat.cast_sum, Nat.cast_mul, Nat.cast_pow]
+    simp_rw [div_eq_mul_inv]
+    rw [← Finset.sum_mul, mul_assoc,
+      ENNReal.mul_inv (Or.inr (ENNReal.natCast_ne_top _)) (Or.inl (by finiteness))]
+  have hH : ∀ ω : Fin n → Live × (Fin k → Fin m),
+      toHistory e ω = (List.ofFn ω).map (liveSig e) := fun ω => by
+    rw [List.map_ofFn]
+    rfl
+  have hright : avgCoveredFraction e k m n =
+      ((∑ ω : Fin n → Live × (Fin k → Fin m), (Finset.univ.filter fun a : Sig Pos k m =>
+        Covered ((List.ofFn ω).map (liveSig e)) a).card : ℕ) : ℚ) /
+        ((Fintype.card (Live × (Fin k → Fin m)) ^ n * Fintype.card (Sig Pos k m) : ℕ) : ℚ) := by
+    rw [avgCoveredFraction]
+    simp_rw [hH, coveredFraction]
+    rw [← Finset.sum_div, div_div, Fintype.card_fun, Fintype.card_fin]
+    push_cast
+    rw [mul_comm]
+  rw [hleft]
+  rw [hright] at hle
+  exact natCast_div_le_of_rat (Nat.mul_pos (Nat.pow_pos hΛ) hS) hD hle
 
 end Num2
 
@@ -189,18 +231,25 @@ theorem avgCov_digestDraw_le
         1 / 2 ^ 212)
     {n : ℕ} (hn : n ≤ 2 ^ 28) :
     avgCov digestDraw Covered n [] ≤ 1 / 2 ^ 163 := by
-  have hcard : (Fintype.card (Sig (Fin (2 ^ 32)) 18 (2 ^ Surface.Spec.forsHeight)) : ℝ≥0∞) =
-      2 ^ 212 := by
-    rw [card_sig_digest, Nat.cast_pow, Nat.cast_ofNat]
   have hdraw : ∀ a, Pr{let b ← digestDraw}[b = a] =
       1 / (Fintype.card (Sig (Fin (2 ^ 32)) 18 (2 ^ Surface.Spec.forsHeight)) : ℝ≥0∞) := by
     intro a
-    rw [hcard, ← hunif a, digestDraw, prEvent_map]
+    rw [card_sig_digest, Nat.cast_pow, Nat.cast_ofNat, ← hunif a, digestDraw, prEvent_map]
+  -- every position is live: the history has the law of the candidates
+  have hsame : ∀ a, Pr{let b ← digestDraw}[b = a] =
+      Pr{let b ← embDraw (liveSig (Function.Embedding.refl (Fin (2 ^ 32)))
+        (k := 18) (m := 2 ^ Surface.Spec.forsHeight))}[b = a] := fun a => by
+    have h := prEvent_embDraw (liveSig_injective (Function.Embedding.refl (Fin (2 ^ 32)))
+      (k := 18) (m := 2 ^ Surface.Spec.forsHeight)) a
+    rw [liveSig_refl] at h
+    rw [hdraw a, h]
   have hnum : avgCoveredFraction (Function.Embedding.refl (Fin (2 ^ 32))) 18
       (2 ^ Surface.Spec.forsHeight) n ≤ ((1 : ℕ) : ℚ) / ((2 ^ 163 : ℕ) : ℚ) := by
     rw [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat]
     exact avgCoveredFraction_custody_le_sharp _ (Fintype.card_fin _) (Fintype.card_fin _) hn
-  have h := avgCov_le_of_uniform digestDraw hdraw n (Nat.pow_pos (by norm_num)) hnum
-  rwa [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat] at h
+  have h := avgCov₂_le_of_live (Function.Embedding.refl (Fin (2 ^ 32))) digestDraw hdraw n
+    (Nat.pow_pos (by norm_num)) hnum
+  rw [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat] at h
+  refine le_of_eq_of_le (expDraw_congr fun a => covProb_congr hsame n [] a) h
 
 end ROM.Coverage
