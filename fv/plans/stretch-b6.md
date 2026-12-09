@@ -7,16 +7,93 @@ The idealized B6 treats each BLAKE2 call as one random function, whatever the nu
 - BLAKE2s-256 is used only where a call is one compression after the precomputed seed block (F and H).
 - Calls over more blocks use BLAKE2b-512 (T over 18 and 53 nodes, the digest stages, and the keyed derivations).
 
-None of this is checked by the security theorems against the idealized B6.
+The digit hash G is the exception: a BLAKE2s-256 call of two compressions whose first block is not the seed block. [The digit hash G](#the-digit-hash-g-rb-b6) shows that it needs no change.
 
-**The concrete B6 (B6-C).**
+## The concrete B6 (B6-C)
 
-- **Model.** The four oracles of [the random-oracle declaration](assumptions.md#the-random-oracle-declaration) are replaced by two ideal compression functions: random functions of (chaining value, block, counter, flags) for BLAKE2s and BLAKE2b. Keyed BLAKE2b differs only in its parameter block.
+- **Model.** The four oracles of [the random-oracle declaration](assumptions.md#the-random-oracle-declaration) are replaced by two ideal compression functions: random functions of (chaining value, message block, counter, final flag) for BLAKE2s and BLAKE2b. The counter is the $2w$-bit offset counter of RFC 7693 section 3.2, which is the byte offset modulo $2^{2w}$. Every call starts from the initial state of `Surface/Blake2.lean` (`initState`: the IV with the parameter block folded into `h[0]`), so keyed BLAKE2b differs from unkeyed BLAKE2b only in its parameter block and its first block. The hash of a call is the chain of compressions of `Surface/Blake2.lean` (`blocks`, `compressBlocks`) with each compression a query to the ideal function.
 - **Statement.** One lemma per role: the role, composed from compressions exactly as `Surface/Blake2.lean` composes them, is a random oracle up to a stated loss.
   - **F and H:** no loss. Each is one compression over a chaining value that does not depend on the input, and the map from input to block is injective (ENC3).
-  - **T and the BLAKE2b stages:** a loss of about $q^2/2^{513}$.
-  - **Digit hash G:** a separate argument (RB-B6).
+  - **D:** no loss. Its input is exactly 128 bytes, one final BLAKE2b block over the initial state.
+  - **G:** a loss of $N_S (N_S - 1)/2^{257} < 2^{-160}$, independent of the number of queries ([the digit hash G](#the-digit-hash-g-rb-b6)).
+  - **T and the other BLAKE2b stages:** a loss of at most $(q_b^2 + 2 q_b)/2^{512}$, for $q_b$ BLAKE2b compressions in the run ([BLAKE2b](#blake2b)).
+- **Transfer.** The release bound holds in the compression experiment with these losses added ([the transfer](#the-transfer)).
 
 With B6-C, the hash rule of spec section 3 becomes a checked hypothesis of the security theorem rather than a remark. This is the one place where the choice between BLAKE2s and BLAKE2b is verified.
 
-B6-C starts only after the custody and regular theorems are proven against the idealized B6. It changes `Surface/Oracle.lean` and the proofs below the ROM line, and nothing above it.
+## The simulator
+
+The per-role lemmas and the transfer share one construction. A simulator answers the compression queries of an adversary with the four random oracles of the idealized B6 and randomness of its own:
+
+- a final compression whose chaining value is the end of a known chain of compressions from an initial state, and whose block and counter are those of a message, is answered with the random oracle at that message (**rerouted**). The 20-byte answer of the BLAKE2s oracle is completed with 12 bytes of the simulator's own randomness;
+- every other query is answered with the simulator's own lazily sampled randomness.
+
+The simulation is exact as long as the map from rerouted queries to oracle points is a function that is injective and does not change over the run: no chaining value is the end of two known chains, and no query answered with the simulator's own randomness becomes a rerouted query later. The losses below bound the probability that this fails. A query is rerouted only if its counter is the length of its message and its block carries the message's zero padding, so distinct messages give distinct rerouted queries (the counter separates lengths, the final flag separates the last block from the others, and the initial state separates the key lengths).
+
+For the BLAKE2s roles of the key, the known chaining values are fixed before the adversary runs ([F and H](#f-and-h), [the digit hash G](#the-digit-hash-g-rb-b6)), so they are sampled first. For BLAKE2b the simulator follows the chains as the adversary builds them ([BLAKE2b](#blake2b)). The simulator is given the public key, so it knows S, but not K or SK.prf: keyed BLAKE2b is rerouted for every key.
+
+## F and H
+
+F and H start with the seed block $S \,\|\, 0^{44}$, compressed over the initial state with counter 64. Its output, the chaining value $h_S$, is one value per key. The second block is final, with counter 106 (F) or 126 (H). It holds the address and the nodes, padded with zeros, and its first 42 or 62 bytes are the rest of the input, so the input determines the block and the block determines the input.
+
+The simulator samples $h_S$ before the adversary runs. A final compression at $h_S$ with counter 106 or 126 and zero padding is rerouted to the F or H input; nothing else at $h_S$ is. The rerouted queries are fixed from the start and the map is injective, so the simulation is exact: no loss. A chaining value that the adversary reaches from another first block and that equals $h_S$ changes nothing, since the rerouting depends on the chaining value only.
+
+## The digit hash G (RB-B6)
+
+G is the one BLAKE2s-256 call over two blocks whose first block is not the seed block. Its 86-byte input (`Call.point` of `Call.G S A V c`) splits as follows:
+
+| Bytes | Block 1 (counter 64, not final) | Fixed by |
+| --- | --- | --- |
+| 0–19 | digit label | the specification |
+| 20–39 | S | the key |
+| 40 | layer | the position |
+| 41–48 | tree, big-endian | the position |
+| 49 | type 0 | the specification |
+| 50–53 | a = leaf | the position |
+| 54–61 | b = 0, c = 0 | the specification |
+| 62–63 | bytes 0 and 1 of the signed node V | the signer or the forger |
+
+| Bytes | Block 2 (counter 86, final) | Fixed by |
+| --- | --- | --- |
+| 64–81 | bytes 2 to 19 of V | the signer or the forger |
+| 82–85 | the counter c, big-endian | the signer or the forger |
+| 86–127 | zero padding | the specification |
+
+Key generation, signing and verification evaluate G only at a position of the hypertree: at layer 0 a tree below $2^{24}$ and a leaf below $2^8$, at layer 1 a tree below $2^{16}$ and a leaf below $2^8$, at layer 2 tree 0 and a leaf below $2^{16}$ (spec section 3, **Position**, with the 32-bit index J). A forger chooses J only among these. So the first block of every G evaluation of the experiment lies in the set
+
+$$B_S = \{\text{digit label} \,\|\, S \,\|\, A \,\|\, v : A \text{ an address of a position}, v \in \{0,1\}^{16}\},$$
+
+which S fixes, of size $N_S = 2^{16} (2^{32} + 2^{24} + 2^{16}) = 2^{48} + 2^{40} + 2^{32} \approx 2^{48.006}$. At a given address an attacker controls 16 bits of the first block.
+
+**The argument.** After S is drawn, the simulator samples the chaining values $h_b$ of all $b \in B_S$ (the compression over the initial state with counter 64) before the adversary runs. A final compression at a chaining value $h_b$ with counter 86 and zero padding is rerouted to the G input $b \,\|\, m$, where $m$ is the first 22 bytes of the block. The rerouted queries are fixed from the start, so no query changes status during the run. The map is a function and injective exactly when $b \mapsto h_b$ is injective on $B_S$. The $h_b$ are $N_S$ independent uniform 256-bit values, so
+
+$$\Pr[\,b \mapsto h_b \text{ is not injective on } B_S\,] \le \binom{N_S}{2} 2^{-256} = \frac{N_S (N_S - 1)}{2^{257}} < 2^{-160.98}.$$
+
+That is the loss of G. It does not grow with the number of queries: the adversary's own first blocks, inside $B_S$ or not, are answered by the same sampled values or by fresh ones, and a chaining value of its own that equals some $h_b$ is rerouted as G at $b$, which is what the composed hash computes. G shares the chaining values of no other role at its counter: F and H finish with counters 106 and 126, so an equality between $h_S$ and some $h_b$ reroutes nothing twice.
+
+**What the argument uses.** Only the ideal-compression model: $N_S + 1$ values of the BLAKE2s compression at fixed inputs are uniform and independent. It needs the single-key experiment (one S, [assumptions](assumptions.md#hypotheses-on-signers-and-game-semantics)); for $u$ keys the term is $\binom{u N_S}{2} 2^{-256}$, about $2^{-161} u^2$. Presampling $N_S$ values costs the simulator no hash queries in the cost model of [goals.md](goals.md). A simulator that samples the $h_b$ lazily instead pays a further $q N_S/2^{256} \le q/2^{207}$ for a chaining value that the adversary queries before its block.
+
+**No specification change.** The argument holds, so neither fallback of RB-B6 is needed. For the record:
+
+- a seed-block layout, $S \,\|\, 0^{44} \,\|\, A \,\|\, V \,\|\, c$ (110 bytes, one final block after the seed block), would remove the loss but changes every digit hash, the digit vectors and the test vectors, and drops the label that separates G from F at the address of chain step 0;
+- BLAKE2b-512 over the 86 bytes is one final block over the initial state, also without loss, but it moves the most frequent call of signing, the counter search, to the slower hash.
+
+The present layout costs less than $2^{-160}$ in the lower-order term $\eta$.
+
+## BLAKE2b
+
+T, I, the parameter hash and the keyed derivations span several blocks, and their later blocks hold bytes that a forger chooses: the chain ends and FORS roots of a forged signature, the message. The simulator follows chains: a nonfinal compression at a known chaining value, with the counter of the next block of a message, makes its answer a known chaining value. The simulation fails when a fresh nonfinal answer equals an initial state (three: key lengths 0, 20 and 40), an earlier nonfinal answer, or the chaining value of an earlier query. At the $i$-th compression there are at most $2i + 1$ such values, so for $q_b$ BLAKE2b compressions in the run (adversary, key generation, signing and verification)
+
+$$\Pr[\text{fail}] \le \sum_{i=1}^{q_b} \frac{2i + 1}{2^{512}} = \frac{q_b^2 + 2 q_b}{2^{512}}.$$
+
+D is one block and needs none of this. For $q_b \le 2^{170}$ the term is below $2^{-171}$.
+
+## The transfer
+
+A compression adversary $A$ with the simulator between it and the oracles is a ROM adversary $A'$. Key generation, signing and the final verification of the compression experiment, run through the simulator, are those of the ROM experiment: that is the per-role lemmas. So
+
+$$\mathrm{Adv}^{\text{comp}}(A) \le \mathrm{Adv}^{\text{ROM}}(A') + \frac{N_S (N_S - 1)}{2^{257}} + \frac{q_b^2 + 2 q_b}{2^{512}}.$$
+
+Each compression query of $A$ makes at most one oracle query of $A'$, and verification makes one oracle query per hash where the composed verification makes at least one compression, so $A'$ has cost at most that of $A$, counted in compressions. With the release theorems, the compression experiment has the bounds of the release theorems with the two losses added to $\eta$.
+
+B6-C starts only after the custody and regular theorems are proven against the idealized B6. It adds the compression experiment and the proofs below the ROM line; `Surface/Oracle.lean` and the release theorems stay.

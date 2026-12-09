@@ -7,11 +7,11 @@ Part of the [formal verification plan](../PLAN.md). Read with: the file each ite
 - Decide how the specification's "160-bit" claim reads, and record it in `docs/security.md`. The proven figures, for a single key in the classical ROM with $c_0 = 0$: $c = \tfrac{17}{8} + 2/2^{160}$, a security level of about 158.91 bits, for custody keys up to $2^{28}$ signatures (`custody_release_shared_prf`); $c = \tfrac{45}{16} + 2/2^{160}$, about 158.51 bits, for regular keys up to $2^{21}$ signatures (`regular_release_shared_prf`). The direct finish has $\tfrac{41}{8} + 2/2^{160}$, about 157.64 bits (`custody_release`), and $\tfrac{109}{16} + 2/2^{160}$, about 157.23 bits (`regular_release`). They are upper bounds on the advantage, not attacks.
 - Obtain [BHK+19] for Claim 23 (RB-L7), if the compositional finish is pursued.
 - Decide RB-T8, if the compositional finish is pursued: restate the collection notions, or give the digit hash its own address type.
-- RB-B6: write down the two-block argument for the digit hash before B6-C starts. If it needs a specification change, it is cheaper to make before the parameter block is frozen.
 - Decide whether spec section 5 states two rules explicitly that the Lean specification already follows: exhausting the one-time counter search of step 3 ends signing without a signature, as for the randomizer search of step 1; and the top-layer path of a regular signer ends with the seven derived siblings of spec section 4 item 3, as step 3 says for the lower layers ([deviations](deviations.md)).
 
 Resolved:
 
+- RB-B6: the two-block argument for the digit hash holds without a specification change. The first blocks of the experiment's G evaluations form a set of $2^{48} + 2^{40} + 2^{32}$ blocks that the public seed fixes, and the loss is the probability of a collision among their chaining values, below $2^{-160}$ for any number of queries ([the digit hash G](stretch-b6.md#the-digit-hash-g-rb-b6)).
 - VCVio has a generic identical-until-bad lemma: `QueryImpl.AgreeUntilBad` with `prEvent_simulateQ_run_le_add_bad_left` and its companions, for stateful handlers in `StateT σ ProbComp` (`VCVio/OracleComp/SimSemantics/StateT/UntilBad.lean`), and total-variation and coupling forms in `VCVio/ProgramLogic/Relational/SimulateQ/`. It also has the hidden-seed, relabelling and deferred-sampling games that VCVio's SLH-DSA proof uses for unrevealed secrets. [VCVio map](lean-components.md#vcvio-map).
 - [HK22] theorem numbers, checked against ePrint 2022/346:
   - WOTS-TW: Theorems 1 and 2;
