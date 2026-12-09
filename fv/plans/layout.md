@@ -51,6 +51,11 @@ fv/
     SpecLemmas.lean          -- counter search, Merkle trees and chains of Surface/Spec at `Hashes Id`
     Honest.lean              -- the honest structure: the values an honest signer computes, per position
     Extraction.lean          -- a verifying signature shows one of the extraction events
+    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`; traces
+    Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
+    HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events
+    ForgedTrace.lean         -- verification evaluates the forged calls of the collision events
+    EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
     Sizes.lean               -- sizes and the offset table of spec section 7
     L1_wotsC.lean  L3P.lean  Prob.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
@@ -59,9 +64,11 @@ fv/
     Presample.lean           -- sampling the random oracle in advance (generic)
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
     Pilot.lean               -- the pilot: H collisions at honest points (G3 → G3.1)
+    Collisions.lean          -- joint tweak of F, H and T; provenance of the honestly sampled points
+    CollisionBound.lean      -- R5 on the run; the collision classes of F, H and T (custody)
     R.lean                   -- R1 to R5
     Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md
-    Direct.lean              -- direct finish: the custody and regular release theorems
+    Direct.lean              -- direct finish: extraction on the run, `Pending`, `direct_bound`; later the release theorems
     SharedBudget.lean        -- research target
     B1.lean … B5.lean  T7B.lean   -- compositional finish
     B6C.lean                 -- stretch goal (stretch-b6.md)

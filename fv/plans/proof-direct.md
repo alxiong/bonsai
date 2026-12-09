@@ -23,7 +23,7 @@ All finishes use the hops of T6 with the Bonsai hops inserted. For each hop, the
 
 The direct finish bounds each event of [the game sequence](#the-game-sequence) in the ROM against the full query budget, and adds the bounds. Every event is one of four kinds:
 
-- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $q/2^{160}$ per event class, where $q$ includes the verification of the output. Domain separation (R1, R5) makes each query relevant to at most one honest target. The class of H is proven up to R5 ([the pilot](#the-pilot-h-collisions)).
+- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $q/2^{160}$ per event class, where $q$ includes the verification of the output. Domain separation (R1, R5) makes each query relevant to at most one honest target. The classes of F, H and T share one bound $q/2^{160}$, proven for custody keys ([the collision classes of F, H and T](#the-collision-classes-of-f-h-and-t)); the digit hash is a class of its own.
 - **Preimages of a value whose honest input is hidden:** chain values below the revealed digit, unopened FORS secrets, and the secrets behind SK.seed. These cost at most $2(q+1)/2^{160}$ per event class, because the adversary can find either the hidden input or another preimage. This step needs hidden freshness (R2): conditioned on the adversary's view, the hidden input is still a fresh random value.
 - **Key guesses** (K, SK.seed, SK.prf): $q/2^{|key|}$.
 - **FORS coverage:** [FORS coverage](proof-coverage.md).
@@ -34,7 +34,7 @@ The direct finish needs neither T1, T2, L6 nor L7, nor the bounds B4 and B5. VCV
 
 ## Organization in Lean
 
-The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean` and `ROM/Pilot.lean`.
+The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Pilot.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean` and `ROM/Direct.lean`, with the deterministic statements in `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean` and `Bonsai/EventSplit.lean`.
 
 ### The instrumented experiment
 
@@ -64,13 +64,13 @@ For a winning run, fix a table $f$ that agrees with the final cache. `Bonsai.ext
 
 The collision bound holds when "honest entry" means "sampled by an honest query". It fails when it means "read by an honest query": a non-honest part that queries $q$ points of one tweak, and an honest part that then reads one of two colliding ones, has one honest point per tweak and a collision with probability about $q^2/2^{160}$.
 
-So the honest structure is computed in the phase `pre`, before the adversary runs: every honest call that does not depend on a message (all calls of the roles F, G, H and T, for every position) is then sampled by an honest owner. `ROM.structureOn H k positions` is the candidate computation, built from `forsSign`, `signedNode` and `xmssSign`. A completion phase `post` alone does not give fact 2: the adversary or the verification can sample the point of an honest call before the completion evaluates it, and that event would need its own bound. The calls that depend on a message (randomizer, I, D) are in no collision class.
+So the honest structure is computed in the phase `pre`, before the adversary runs: every honest call that does not depend on a message (all calls of the roles F, G, H and T, for every position) is then sampled by an honest owner. `ROM.honestStructure sk` is this computation in both key modes: `Bonsai.structureAt` at each of the $2^{32}$ positions, built from `forsSign`, `xmssTree`, `signedNode` and `otsCounter`. A completion phase `post` alone does not give fact 2: the adversary or the verification can sample the point of an honest call before the completion evaluates it, and that event would need its own bound. The calls that depend on a message (randomizer, I, D) are in no collision class.
 
 ### Generic lemmas by kind of event
 
 | Kind | Generic lemma | Status | VCVio |
 | --- | --- | --- | --- |
-| Collision at an honest point, one honest point per tweak (H, $T_k$, $T_{\mathit{len}}$, F) | `ROM.prEvent_honestCollision_le`: $q \cdot \varepsilon$ for a tweak function on points and a tag function on answers with point probabilities at most $\varepsilon$; both orders of sampling; constant 1 | proven | `OracleComp.expected_credit_of_increments` (potential argument) |
+| Collision at an honest point, one honest point per tweak (H, $T_k$, $T_{\mathit{len}}$, F) | `ROM.prEvent_honestCollision_le`: $q \cdot \varepsilon$ for a tweak function on points and a tag function on answers with point probabilities at most $\varepsilon$; both orders of sampling; constant 1 | proven; applied to F, H and T together for custody keys | `OracleComp.expected_credit_of_increments` (potential argument) |
 | Collision at a designated honest target, several honest points per tweak (digit hash: one accepted counter among the rejected ones) | from a state reached by honest queries only, a run with at most $q$ hash queries samples an answer whose tag equals the target of its tweak with probability at most $q \cdot \varepsilon$ | to prove; a union bound over fresh samples | `prEvent_exists_finset_le` |
 | Key guess (K, SK.seed, SK.prf) | real game (derivations read at `enc s x`) against ideal game (independent table), loss $q \cdot \varepsilon$ over the queries at encodable points | VCVio: `SecretEncoding.prEvent_realImpl_le_add_mul`; Bonsai instances to write | `RandomOracle/HiddenSeed.lean` |
 | Preimage of a value with a hidden honest input (chain values below the digit, unopened FORS secrets) | honest values as lazily drawn labels of a graph; a query at the point of a node whose child is undrawn is a guess of a fresh label | VCVio: `CanonicalGraph`, `Defer`, `Undisclosed`, `JointPotential` (constant 2); Bonsai graph and disclosure argument to write | `RandomOracle/{Relabel,Defer,Undisclosed,JointPotential}.lean` |
@@ -83,15 +83,30 @@ So the honest structure is computed in the phase `pre`, before the adversary run
 - `prEvent_honestUnique_and_hCollision_le`: $\Pr[\text{uniqueness} \wedge \texttt{HCollision}] \le q/2^{160}$, with no hypothesis beyond `Adversary.QueryBound A q qs`.
 - `prEvent_hCollision_le`: $\Pr[\texttt{HCollision}] \le q/2^{160}$ when uniqueness holds on every run.
 
+### The collision classes of F, H and T
+
+`ROM/CollisionBound.lean` bounds the six collision events of `Bonsai.Event` for the roles F, H and T together, for custody keys, with one application of `ROM.prEvent_honestCollision_le`:
+
+- `ROM.CollisionWin z`: under some table that agrees with the final cache, the adversary's signature verifies and shows `Bonsai.CollisionEvent`, a collision between an honest call on the path of its position (`Bonsai.PathCall`) and a call that verification makes (`Bonsai.ForgedCall`).
+- `ROM.prEvent_collisionWin_le`: for `Adversary.QueryBound A q qs`, $\Pr[\texttt{CollisionWin}] \le q/2^{160}$ in the custody experiment with `pre := honestStructure` and no completion phase. The constant is 1 for the three roles together.
+
+The proof has four parts:
+
+- **Tweak.** `ROM.callTweak S` is the role and address of the call of F, H or T under the public seed `S` that evaluates a point (`Bonsai.Enc.decode S`). It depends on `S`, so the generic lemma is applied after the sampling of `K` and `S` (`ROM.prEvent_le_of_fhtCollision`). The tag is the 20-byte node, with `ROM.prEvent_first20_le` for the 64-byte answers of T.
+- **R5** (`ROM.honestUnique_instrumented`, both key modes). Every point with an honest owner is an evaluation, under a table that agrees with the final cache, of key generation, of the honest structure or of `sign` (`ROM.honest_point_mem_trace`). Every such evaluation of role F, H or T is an honest call (`Bonsai.classified_keyGen`, `classified_sign`, `classified_structureOn`), and honest calls with one role and address are equal (`Bonsai.HonestCall.eq_of_tweak_eq`).
+- **Honest calls** (`Bonsai.path_evaluated`, custody). `structureAt` evaluates every call of `PathCall`, so its point is cached at the end of `pre` and has an honest owner.
+- **Forged calls** (`Bonsai.forged_evaluated`, both key modes). `verifySignature` evaluates every call of `ForgedCall` of a signature it accepts, so its point is in the final cache.
+
+### The assembly
+
+`ROM/Direct.lean` reads a winning run under the table that extends its final cache with zeros. `Bonsai.extraction_keyGen` and `Bonsai.Event.collision_or_residual` give `CollisionWin` or a residual event of one of five kinds (`Bonsai.ResidualKind`: `digitCollision`, `searchExhausted`, `hiddenChainValue`, `secretsHonest`, `siblingPreimage`). `ROM.Pending mode b` collects the unproven bounds `b kind q qs` on $\Pr[\texttt{ResidualWin kind}]$, and for regular keys the bound of the collision classes. `ROM.direct_bound` gives `Statements.Bound mode 1 0 η` with $\eta(q, q_s) = \sum_{\text{kind}} b(\text{kind}, q, q_s)$, and `ROM.direct_bound_linear` moves the multiples of $q/2^{160}$ in the pending bounds into the constant. In custody mode `siblingPreimage` has probability zero and needs no bound. The key guesses and the FORS coverage enter inside the bounds of `hiddenChainValue` and `secretsHonest`.
+
 ### Statements still to prove
 
-Collision classes (difficulty: moderate, deterministic unless noted):
+Collision classes:
 
-- **Forged calls are evaluated.** If `verifySignature (Hashes.ofCache c) pk M σ = some true` and $f$ agrees with `c`, then `c` holds the point of every forged call of `Bonsai.XmssEvent` and `Bonsai.ForsEvent` under `Hashes.ofTable f`: the H calls at `Forged.treeChildren` and `Forged.forsChildren`, the T calls at `Forged.chainEnds` and `Forged.forsRoots`, the F calls at `Forged.chainValue` and at the FORS secrets, and the G call at the forged node and counter.
-- **Honest calls are evaluated by `structureAt`.** If `structureAt (Hashes.ofCache c) k J = some ()` and $f$ agrees with `c`, then `c` holds the point of every honest call of the events on the path of `J` under `Hashes.ofTable f`.
-- **R5.** In `instrumented mode A (fun sk => structureOn Hashes.oracle sk.toSeeds positions) post`, at the end of every run the honestly sampled points have at most one H call per public seed and address (`HonestUnique Owner.honest hTweak`), and likewise for F and T. It follows from a classification of the calls of `keyGen`, `sign` and `structureAt` under a logging table, with ENC1 and `Bonsai.Enc.point_injOn_ofSeed`.
-- **Truncated tags.** For `u` uniform in 64 bytes, $\Pr[\texttt{first20}\ u = v] \le 2^{-160}$ (the classes of T).
-- **Designated targets** (the generic lemma of the table), for the digit hash. Probabilistic, easy.
+- **Regular keys.** `Bonsai.path_evaluated_of_built` covers the positions whose path leaves are in the built slices. At a leaf outside the slice, `structureAt` does not evaluate the one-time key, its chains, or the tree nodes below the live height, which `Bonsai.Honest.treeNode` defines there as the nodes of the full tree. The bound for regular keys needs a phase before the adversary that also evaluates these subtrees, and the classification of its calls (`Bonsai.HonestCall` already contains them). Difficulty: moderate, deterministic.
+- **Designated targets** (the generic lemma of the table), for the digit hash. `ROM.honest_owner_of_evaluated` with `Bonsai.digit_evaluated`, and `ROM.cached_of_verify_evaluated` with `Bonsai.forged_digit_evaluated`, give the two points of the event on the run. Probabilistic, easy.
 
 Key guesses (difficulty: moderate):
 
