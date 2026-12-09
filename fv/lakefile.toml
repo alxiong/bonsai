@@ -34,3 +34,8 @@ globs = [
 [[lean_exe]]
 name = "vectors"
 root = "Vectors"
+
+# Prints every hash call of key generation and signing, for the address check A4.
+[[lean_exe]]
+name = "tracedump"
+root = "TraceDump"
