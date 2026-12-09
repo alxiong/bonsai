@@ -24,6 +24,7 @@ import ROM.Direct
 import ROM.Exhaustion
 import ROM.Digit
 import ROM.CoverageBound
+import ROM.CoverageRegularBound
 import ROM.HiddenBound
 import Pending
 
