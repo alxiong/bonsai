@@ -2,6 +2,8 @@
 --   charon cargo --preset=aeneas \
 --     --start-from 'zpq_blake2_160::verify::verify' \
 --     --start-from 'zpq_blake2_160::sign::sign_honest' \
+--     --start-from 'zpq_blake2_160::sign::with_seeds' \
+--     --start-from 'zpq_blake2_160::sign::prepare_top' \
 --     --opaque 'zpq_blake2_160::primitive' --dest-file bonsai.llbc \
 --     -- --no-default-features --features sign --lib
 --   aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted -no-progress-bar -abort-on-error -dest . bonsai.llbc
@@ -1579,6 +1581,87 @@ def sign.tree
   let (i, stopwatch3) ← traceLapsInst.lap stopwatch2
   ok ((levels1, { leaves_ns, merkle_ns, pruned_ns := i }), stopwatch3)
 
+/-- [zpq_blake2_160::sign::boxed]:
+    Source: 'src/sign.rs', lines 689:0-693:1 -/
+def sign.boxed
+  (secret : Array Std.U8 20#usize) : Result (Array Std.U8 20#usize) := do
+  let a := Array.repeat 20#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let s1 ← lift (Array.to_slice secret)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  ok (to_slice_mut_back s2)
+
+/-- [zpq_blake2_160::sign::with_seeds]:
+    Source: 'src/sign.rs', lines 507:0-518:1 -/
+def sign.with_seeds
+  (mode : sign.KeyMode) (seed : Array Std.U8 20#usize)
+  (prf : Array Std.U8 20#usize) (pk_seed : Array Std.U8 20#usize) :
+  Result sign.SigningKey
+  := do
+  let public_key := Array.repeat 40#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) public_key
+      { «end» := params.N }
+  let s1 ← lift (Array.to_slice pk_seed)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let h ← hash.Hashes.new pk_seed
+  let a ← sign.boxed seed
+  let a1 ← sign.boxed prf
+  let public_key1 := index_mut_back s2
+  ok
+    {
+      mode,
+      sk_seed := a,
+      sk_prf := a1,
+      public_key := public_key1,
+      hashes := h,
+      top := (alloc.vec.Vec.new (alloc.vec.Vec (Array Std.U8 20#usize)))
+    }
+
+/-- [zpq_blake2_160::sign::root]:
+    Source: 'src/sign.rs', lines 739:0-741:1 -/
+def sign.root
+  (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) :
+  Result (Array Std.U8 20#usize)
+  := do
+  let i := alloc.vec.Vec.len levels
+  let i1 ← i - 1#usize
+  let v ←
+    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+      (Array Std.U8 20#usize))) levels i1
+  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+    20#usize)) v 0#usize
+
+/-- [zpq_blake2_160::sign::prepare_top]:
+    Source: 'src/sign.rs', lines 522:0-532:1 -/
+def sign.prepare_top
+  {T0 : Type _} (traceLapsInst : trace.Laps T0) (key : sign.SigningKey)
+  (workers : Std.Usize) (stopwatch : T0) :
+  Result (trace.TreeTrace × sign.SigningKey × T0)
+  := do
+  let (km, b) ←
+    match key.mode with
+    | sign.KeyMode.Regular => ok (sign.KeyMode.Regular, false)
+    | sign.KeyMode.Custody => ok (sign.KeyMode.Custody, true)
+  let workers1 ← if b
+                   then ok workers
+                   else ok 1#usize
+  let i ← sign.TOP_LAYER
+  let p ← hash.Position.new i 0#u32
+  let ((levels, timings), stopwatch1) ←
+    sign.tree traceLapsInst { key with mode := km } p workers1 stopwatch
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) key.public_key
+      { start := params.N }
+  let a ← sign.root levels
+  let s1 ← lift (Array.to_slice a)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let a1 := index_mut_back s2
+  ok (timings, { key with mode := km, public_key := a1, top := levels },
+    stopwatch1)
+
 /-- [zpq_blake2_160::trace::{impl zpq_blake2_160::trace::Laps for zpq_blake2_160::trace::Untimed}::lap]:
     Source: 'src/trace.rs', lines 239:4-241:5 -/
 def trace.Untimed.Insts.Zpq_blake2_160TraceLaps.lap
@@ -1982,20 +2065,6 @@ def sign.Honest.Insts.Zpq_blake2_160SignCounterRule : sign.CounterRule
   sign.Honest := {
   counter := sign.Honest.Insts.Zpq_blake2_160SignCounterRule.counter
 }
-
-/-- [zpq_blake2_160::sign::root]:
-    Source: 'src/sign.rs', lines 739:0-741:1 -/
-def sign.root
-  (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) :
-  Result (Array Std.U8 20#usize)
-  := do
-  let i := alloc.vec.Vec.len levels
-  let i1 ← i - 1#usize
-  let v ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
-      (Array Std.U8 20#usize))) levels i1
-  alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
-    20#usize)) v 0#usize
 
 /-- [zpq_blake2_160::sign::write_path]: loop body 0:
     Source: 'src/sign.rs', lines 620:4-624:5 -/

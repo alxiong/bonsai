@@ -2,6 +2,8 @@
 --   charon cargo --preset=aeneas \
 --     --start-from 'zpq_blake2_160::verify::verify' \
 --     --start-from 'zpq_blake2_160::sign::sign_honest' \
+--     --start-from 'zpq_blake2_160::sign::with_seeds' \
+--     --start-from 'zpq_blake2_160::sign::prepare_top' \
 --     --opaque 'zpq_blake2_160::primitive' --dest-file bonsai.llbc \
 --     -- --no-default-features --features sign --lib
 --   aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted -no-progress-bar -abort-on-error -dest . bonsai.llbc

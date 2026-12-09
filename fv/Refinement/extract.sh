@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the Aeneas output in fv/Refinement/Extracted/ from the crate in src/: the verifier
-# and the honest, untraced signer (START_FROM).
+# Regenerates the Aeneas output in fv/Refinement/Extracted/ from the crate in src/: the verifier,
+# the honest, untraced signer and the assembly of a signing key (START_FROM).
 #
 #   AENEAS_BIN=/path/to/aeneas-bin fv/Refinement/extract.sh           # rewrite the generated files
 #   AENEAS_BIN=/path/to/aeneas-bin fv/Refinement/extract.sh --check   # fail if they are out of date
@@ -15,12 +15,14 @@ AENEAS_RELEASE="nightly-2026.12.08-0a8562f"
 CHARON_VERSION="0.1.338"
 RUST_TOOLCHAIN="nightly-2026-11-25"
 GENERATED=(Types.lean Funs.lean TypesExternal_Template.lean FunsExternal_Template.lean)
-# The roots of the translation: the verifier, and the function that writes the signature of
-# SigningKey::sign. Charon takes only free functions as roots; each one brings the functions it
-# calls.
+# The roots of the translation: the verifier, the function that writes the signature of
+# SigningKey::sign, and the two functions with which SigningKey::build assembles a key. Charon
+# takes only free functions as roots; each one brings the functions it calls.
 START_FROM=(
   'zpq_blake2_160::verify::verify'
   'zpq_blake2_160::sign::sign_honest'
+  'zpq_blake2_160::sign::with_seeds'
+  'zpq_blake2_160::sign::prepare_top'
 )
 
 usage() {
