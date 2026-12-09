@@ -30,7 +30,8 @@ counts of disjoint sets of queries of the adversary:
   `#D` is the number of digest points with a non-honest owner (`ROM.Coverage.otherDigests`).
 - `prEvent_badAt_le_tsum`: hence the probability of the event is at most the expectation of
   `w/2^9 · #D` at the end of the stage, and at the end of the run
-  (`prEvent_suffix_badAt_le_tsum`).
+  (`prEvent_suffix_badAt_le_tsum`; `badAt_stage_of_final` moves the event from the end of the
+  run to the end of the stage).
 - `ROM.Credit.prEvent_le` with `ROM.credit_freshHit` gives the expectation of `2^-160` times the
   number of charged samples for the target hits.
 
@@ -131,6 +132,18 @@ attribute [local irreducible] allPositions
 variable {A : Adversary} {q qs : ℕ}
   {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
 
+/-- **The event at the end of the run is the event at the end of the adversary's stage.** If a
+state extends a state of the adversary's stage, is not dirty and has a signed message whose
+accepted digest point has a non-honest owner, then so does the state of the stage. -/
+theorem badAt_stage_of_final {sk : SecretKey} {signed : List Bytes}
+    {s s' : OwnedCache Owner hashSpec} (hinv : RegInv sk signed s) (hs' : Sound s')
+    (hlog : s.log <:+ s'.log) (hle : s.cache ≤ s'.cache)
+    (hE : ¬ Dirty sk s' ∧ ∃ M ∈ signed, BadAt sk s' M) :
+    ¬ Dirty sk s ∧ ∃ M ∈ signed, BadAt sk s M := by
+  obtain ⟨hclean, M, hM, hbad⟩ := hE
+  obtain ⟨r, hr⟩ := hinv.settled M hM
+  exact ⟨fun hd => hclean (hd.mono hlog hle), M, hM, hbad.of_le hr hinv.sound hs' hlog hle⟩
+
 /-- **The accepted randomizers on the rest of the run, with the count of the digest queries.**
 From a state at the end of the phase before the adversary of a regular key: the probability that
 the run ends in a state that is not dirty, with a signed message whose accepted digest point has
@@ -164,9 +177,7 @@ theorem prEvent_suffix_badAt_le_tsum (hA : A.QueryBound q qs) {m : ℕ} (hm0 : m
     simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hb'
     obtain ⟨_, -, hb'⟩ := hb'
     rw [hb'] at hE
-    obtain ⟨hclean, M, hM, hbad⟩ := hE
-    obtain ⟨r, hr⟩ := hinva.settled M hM
-    exact ⟨fun hd => hclean (hd.mono hlog hle), M, hM, hbad.of_le hr hinva.sound hsb hlog hle⟩
+    exact badAt_stage_of_final hinva hsb hlog hle hE
   -- the count of the digest queries grows over the final verification
   refine (prEvent_badAt_le_tsum hmode (A.main y.1.2.2.publicKey.encode)
     (isQueryBoundP_main hA _) hm0 hN hinv hcount hpairs).trans ?_
