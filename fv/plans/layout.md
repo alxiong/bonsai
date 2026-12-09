@@ -166,7 +166,7 @@ fv/
       Bytes.lean             -- conversions between Aeneas and Surface byte types
       Values.lean            -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface/Spec
       Statement.lean         -- the statement VerifyRefines, with no proof
-      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines and KeyBuildRefines, with no proof
+      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes and KeyBuildRefines, with no proof
       Convert.lean           -- relations of positions and hashes; lemmas about Surface/Spec
       Hash.lean  Wots.lean  Fors.lean   -- one lemma per extracted function of src/hash.rs, src/wots.rs, src/fors.rs
       Verify.lean            -- src/verify.rs and the theorem verify_refines
@@ -181,8 +181,9 @@ fv/
       Randomizer.lean        -- src/sign.rs: the randomizer search and findRandomizer
       SignLayers.lean        -- src/sign.rs: the loop of sign_found over the three layers
       Sign.lean              -- src/sign.rs: sign_found, sign_message, sign_honest; sign_refines (RB-SIGN step 3)
+      Encode.lean            -- a byte string that decodes to a signature is its encoding; sign_encodes
       KeyBuild.lean          -- src/sign.rs: with_seeds, prepare_top; key_build_refines
-      Audit.lean             -- #refinement_release: the release check of the six theorems and the no-axiom check (review-guide.md, CI)
+      Audit.lean             -- #refinement_release: the release check of the seven theorems and the no-axiom check (review-guide.md, CI)
 ```
 
 Lake libraries:

@@ -23,7 +23,7 @@ fv/Refinement/
     Bytes.lean                   -- conversions between Aeneas and Surface byte types, with lemmas
     Values.lean                  -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface.Spec
     Statement.lean               -- the statement VerifyRefines, with no proof
-    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, KeyBuildRefines
+    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes, KeyBuildRefines
     Convert.lean                 -- relations of positions and hashes; lemmas about Surface.Spec
     Hash.lean                    -- src/hash.rs: reader, bits, addresses, F, H, T, fold_path, digest
     Wots.lean                    -- src/wots.rs: chains, digits, one-time public key
@@ -40,8 +40,9 @@ fv/Refinement/
     Randomizer.lean              -- src/sign.rs: the randomizer search
     SignLayers.lean              -- src/sign.rs: the loop of sign_found over the three layers
     Sign.lean                    -- src/sign.rs: sign_found, sign_message, sign_honest; sign_refines
+    Encode.lean                  -- a byte string that decodes to a signature is its encoding; sign_encodes
     KeyBuild.lean                -- src/sign.rs: with_seeds, prepare_top; key_build_refines
-    Audit.lean                   -- the release check of the six theorems; no axiom in the package
+    Audit.lean                   -- the release check of the seven theorems; no axiom in the package
 ```
 
 Lake libraries:
@@ -169,7 +170,7 @@ cd fv/Refinement && lake build --wfail
 ```
 
 The build has no warnings. `#print axioms zpq_blake2_160.verify.verify` and
-`#print axioms` of the six theorems below list `propext`, `Classical.choice`
+`#print axioms` of the seven theorems below list `propext`, `Classical.choice`
 and `Quot.sound`. The package contains no `axiom`, no `sorry`, no
 `native_decide` and no `bv_decide`. `Popcount.lean` decides one claim on the
 256 values of a byte with `decide +kernel`, which is kernel reduction and adds
@@ -188,7 +189,7 @@ or universe parameters, its axioms are among `propext`, `Classical.choice` and
 `Quot.sound`, and no module of `Extracted` or `Refinement` declares an `axiom`.
 On success it logs one info line that lists the axioms and the modules checked.
 It registers `verify_refines`, `counter_refines`, `digit_sum_refines`,
-`signed_node_refines`, `sign_refines` and `key_build_refines`.
+`signed_node_refines`, `sign_refines`, `sign_encodes` and `key_build_refines`.
 
 The CI job `refinement` of `.github/workflows/fv.yml` runs `extract.sh --check`
 with the pinned release bundle and then `lake build --wfail` in this directory.
@@ -378,6 +379,27 @@ assertion when the specification returns `none`: the model is the panic of an
 exhausted randomizer search or one-time counter search. It never overflows or
 diverges, and it fails in no other way.
 
+`Refinement/Encode.lean` proves that the bytes are the encoding of that
+signature:
+
+```lean
+def SignEncodes : Prop :=
+  ∀ (signer : sign.SigningKey) (message : Slice U8) (timings : trace.SignTrace)
+    (out : Array U8 7812#usize) (secret : Array U8 20#usize) (σ : Signature),
+    KeyBuilt signer →
+    Surface.Spec.Concrete.sign (secretKeyOf signer) (ofSlice message) = some σ →
+    ∃ timings' out' secret',
+      sign.sign_honest signer message timings out secret =
+        Result.ok (timings', out', secret') ∧
+      ofArray out' = σ.encode
+
+theorem sign_encodes : SignEncodes
+```
+
+It follows from `sign_refines` and `encode_of_decode`: a byte string that
+decodes to a signature is the encoding of that signature, because the fields
+that `Signature.decode` reads cover the 7,812 bytes.
+
 `KeyBuilt` is what `SigningKey::build` establishes: the hashes are
 `Hashes::new` of the public seed, the public key starts with that seed, and
 the field `top` holds the levels of `sign::tree` for the top tree.
@@ -419,7 +441,7 @@ the last 20 bytes of the public key.
 | one iteration of the loop of `sign_found` | `sign_found_body_spec`, `sign_found_body_fail`, `sign_found_body_done`, `sign_found_layer` | `XmssSig.read` of the layer of `xmssSign` at the offset of the layer, and its root; a failed assertion when `xmssSign` returns `none` |
 | the loop of `sign_found` | `sign_found_loop_unfold`, `sign_found_loop_spec` | the three layers of `signDetail` (`signLayers`) |
 | `sign::sign_found` | `sign_found_spec` (`ReturnsOrAsserts`) | `Signature.decode` of the buffer: the randomizer, the proofs of `forsSign` (`forsTree_path`) and the three layers |
-| `sign::sign_message`, `sign_honest` | `sign_run`, `sign_refines` | `Surface.Spec.Concrete.sign` |
+| `sign::sign_message`, `sign_honest` | `sign_run`, `sign_refines`; `encode_of_decode`, `sign_encodes` | `Surface.Spec.Concrete.sign`; `Signature.encode` of its signature |
 | `sign::boxed`, `with_seeds` | `boxed_spec`, `with_seeds_spec` | the seeds, `Hashes::new` of the public seed |
 | `sign::prepare_top` | `prepare_top_spec`, `levels_unique`, `key_build_refines` | `xmssRoot` of tree 0 of layer 2 as `PK.root`; `Surface.Spec.Concrete.keyGen` (`keyGen_run`) |
 

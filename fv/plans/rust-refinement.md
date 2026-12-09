@@ -83,12 +83,13 @@ The extraction of the verifier also translates three roots of the signer, each w
 
 The three theorems cover the functions that compute the counter and the signed node. `sign_refines` (step 3) covers their use in `sign_found`: it passes the node of `fors_sign`, or the root of `tree`, to `smallest_counter` at the position of the next one-time key, and it writes the counter and the digits that `smallest_counter` returns.
 
-For step 3, `SignerStatement.lean` states `SignRefines` and `KeyBuildRefines`, and `Audit.lean` checks their theorems with the same gate [**proven**] ([README](../Refinement/README.md#the-full-signer)):
+For step 3, `SignerStatement.lean` states `SignRefines`, `SignEncodes` and `KeyBuildRefines`, and `Audit.lean` checks their theorems with the same gate [**proven**] ([README](../Refinement/README.md#the-full-signer)):
 
 - `sign_refines : SignRefines` (`Sign.lean`). For every signing key that satisfies `KeyBuilt`, every message and every content of the buffers, `sign::sign_honest` returns bytes whose `Signature.decode` is the signature of `Surface.Spec.Concrete.sign` for the key `secretKeyOf signer`, and it fails an assertion when the specification returns `none`. `KeyBuilt` says what `SigningKey::build` establishes: the hashes are `Hashes::new` of the public seed, the public key starts with it, and the field `top` holds the levels of `sign::tree` for the top tree.
+- `sign_encodes : SignEncodes` (`Encode.lean`). If the specification returns the signature σ, the bytes that `sign::sign_honest` returns are `Signature.encode σ`. It follows from `sign_refines`: a byte string that decodes to a signature is the encoding of that signature (`encode_of_decode`).
 - `key_build_refines : KeyBuildRefines` (`KeyBuild.lean`). For every mode, pair of seeds, public seed and number of workers, `sign::with_seeds` and then `sign::prepare_top` return a key that satisfies `KeyBuilt`. If the seeds are those of `deriveSeeds` for a secret `K`, `secretKeyOf` of this key is `Surface.Spec.Concrete.keyGen K` for the public seed and the mode.
 
-Both theorems depend on `propext`, `Classical.choice` and `Quot.sound`. The proof of `sign_refines` has a lemma for each part of a signature:
+The three theorems depend on `propext`, `Classical.choice` and `Quot.sound`. The proof of `sign_refines` has a lemma for each part of a signature:
 
 - `randomizer_spec` (`Randomizer.lean`): `SigningKey::randomizer` returns the randomizer and the digest of `findRandomizer`, and it fails with the assertion of the last counter when `findRandomizer` returns `none`;
 - `fors_sign_spec` (`SignFors.lean`): `sign::fors_sign` writes, for each tree, the secret of the opened leaf and its ten siblings;
