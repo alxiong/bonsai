@@ -82,21 +82,12 @@ def signedAt (d : SignDetail) : Fin 3 → Node
   | 1 => d.layerRoots[0]
   | 2 => d.layerRoots[1]
 
-/-- The one-time counter of layer `layer` of a signature. -/
-def counterAt (sig : Signature) (layer : Fin 3) : UInt32 := sig.counters[layer]
-
-/-- The 53 chain values of layer `layer` of a signature. -/
-def chainsAt (sig : Signature) : Fin 3 → Vector Node 53
-  | 0 => sig.layer0.chains
-  | 1 => sig.layer1.chains
-  | 2 => sig.layer2.chains
-
 /-- Each layer of an honest signature holds the one-time signature, by the key at the position
 of that layer, of the node that the layer signs. -/
 theorem signDetail_otsSign (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
     (otsSign H sk.toSeeds (pathPos d.J layer) (signedAt d layer)).run =
-      some (counterAt d.signature layer, chainsAt d.signature layer) := by
+      some ((sigLayer d.signature layer).counter, (sigLayer d.signature layer).chains) := by
   obtain ⟨D, -, -, -, -, h0, h1, h2⟩ := signDetail_eq_some H sk M d h
   revert layer
   exact forall_fin3.mpr
@@ -194,7 +185,7 @@ the position of that layer. -/
 theorem signDetail_release (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
     otsRelease H sk.toSeeds (pathPos d.J layer) =
-      some (counterAt d.signature layer, chainsAt d.signature layer) := by
+      some ((sigLayer d.signature layer).counter, (sigLayer d.signature layer).chains) := by
   unfold otsRelease
   rw [← signDetail_signedAt H sk M d h layer]
   exact signDetail_otsSign H sk M d h layer
@@ -207,8 +198,8 @@ theorem signDetail_release_unique (sk : SecretKey) (M₁ M₂ : Bytes) (d₁ d�
     (h₁ : (signDetail H sk M₁).run = some d₁) (h₂ : (signDetail H sk M₂).run = some d₂)
     (layer : Fin 3) (hp : pathPos d₁.J layer = pathPos d₂.J layer) :
     signedAt d₁ layer = signedAt d₂ layer ∧
-      counterAt d₁.signature layer = counterAt d₂.signature layer ∧
-      chainsAt d₁.signature layer = chainsAt d₂.signature layer := by
+      (sigLayer d₁.signature layer).counter = (sigLayer d₂.signature layer).counter ∧
+      (sigLayer d₁.signature layer).chains = (sigLayer d₂.signature layer).chains := by
   have r₁ := signDetail_release H sk M₁ d₁ h₁ layer
   have r₂ := signDetail_release H sk M₂ d₂ h₂ layer
   rw [hp, r₂] at r₁
