@@ -229,9 +229,7 @@ theorem hidEvent_congr {t : Transcript} {c c' : hashSpec.QueryCache} {l : List P
 `q / 2^160 + q / 2^320`. -/
 theorem prEvent_hidEvent_directRunL_le (hA : A.QueryBound q qs) (mode : Mode) :
     Pr{let z ← directRunL mode A}[HidEvent z.1 z.2.1 z.2.2] ≤ q / 2 ^ 160 + q / 2 ^ 320 := by
-  have hbody : ∀ K S, Pr{let z ← (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, [])}[HidEvent z.1 z.2.1 z.2.2] ≤
+  have hbody : ∀ K S, Pr{let z ← (simulateQ logImplQ (directBody mode A K S)).run (∅, [])}[HidEvent z.1 z.2.1 z.2.2] ≤
       q / 2 ^ 160 +
         Pr{let z ← (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, [])}[
           SecretQueried key40Class K z.2.2.2] := by
@@ -249,18 +247,14 @@ theorem prEvent_hidEvent_directRunL_le (hA : A.QueryBound q qs) (mode : Mode) :
       (ite_eq_right_of_eq_false _ _ (eq_false hsec))
   -- add the draws of `S` and `K`
   have hS : ∀ K, Pr{let S ← ($ᵗ Node : ProbComp Node)
-                    let z ← (simulateQ logImplQ (instrumentedBody mode A
-                      (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-                      (fun _ => pure ()) K S)).run (∅, [])}[HidEvent z.1 z.2.1 z.2.2] ≤
+                    let z ← (simulateQ logImplQ (directBody mode A K S)).run (∅, [])}[HidEvent z.1 z.2.1 z.2.2] ≤
       q / 2 ^ 160 +
         Pr{let S ← ($ᵗ Node : ProbComp Node)
            let z ← (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, [])}[
           SecretQueried key40Class K z.2.2.2] := fun K =>
     prEvent_bind_le_const_add _ _ _ _ _ (hbody K)
   have hK := prEvent_bind_le_const_add ($ᵗ Vector UInt8 40 : ProbComp (Vector UInt8 40))
-    (fun K => ($ᵗ Node : ProbComp Node) >>= fun S => (simulateQ logImplQ (instrumentedBody mode A
-      (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-      (fun _ => pure ()) K S)).run (∅, []))
+    (fun K => ($ᵗ Node : ProbComp Node) >>= fun S => (simulateQ logImplQ (directBody mode A K S)).run (∅, []))
     (fun K => ($ᵗ Node : ProbComp Node) >>= fun S =>
       (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, []))
     (fun _ z => HidEvent z.1 z.2.1 z.2.2) (fun K z => SecretQueried key40Class K z.2.2.2)

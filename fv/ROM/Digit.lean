@@ -23,9 +23,9 @@ not unique per address and the collision lemma `ROM.prEvent_honestCollision_le` 
 The proof uses the designated-target lemma of `ROM/Target.lean` instead.
 
 1. **Split.** The run is the experiment up to the end of the phase before the adversary
-   (`instrumentedPrefix`), followed by the rest (`instrumentedSuffix`). The phase evaluates the
+   (`ROM.directPrefix`), followed by the rest (`ROM.directSuffix`). The phase evaluates the
    honest structure of every position, so the cache at its end settles the counter search of
-   every one-time key (`directPrefix_facts`, `searchSettled_of_structureAt`).
+   every one-time key (`ROM.directPrefix_facts`, `searchSettled_of_structureAt`).
 2. **Targets.** `digitTweak` is the tweak of a digit-hash point: its public seed and address.
    `digitTarget` designates, from the cache at the end of the phase, at most one target per
    tweak: the digit hash of the accepted counter of the one-time key with that digit-hash address
@@ -39,8 +39,8 @@ The proof uses the designated-target lemma of `ROM/Target.lean` instead.
    an honest counter search (`DigitOk`); among those of one address only the accepted counter
    qualifies, and the forged call differs from it. So it was sampled after the phase by the
    adversary or the final verification.
-4. **Bound.** `ROM.prEvent_bind_targetHit_le` with the 20-byte answers of BLAKE2s points,
-   `ε = 2^-160`.
+4. **Bound.** `ROM.prEvent_directRun_targetHit_le`, the designated-target lemma on the run, with
+   the 20-byte answers of BLAKE2s points, `ε = 2^-160`.
 
 **The digit-hash evaluations of the honest computations** (`Bonsai.Digit.digitOk_structureOn`,
 `digitOk_sign`, `not_digit_keyGen`) are in `Bonsai/DigitCalls.lean`, for an arbitrary hash family.
@@ -101,40 +101,6 @@ theorem digitTarget_apply (H : Hashes Id) (k : Seeds) (p : Position) :
 
 variable {mode : Mode} {A : Adversary} {q qs : ℕ}
 
-/-- The phase before the adversary of the direct finish. -/
-abbrev directPre (sk : SecretKey) : OracleComp gameSpec Unit :=
-  honestStructure sk (OracleComp gameSpec) Hashes.oracle
-
-/-- At the end of the phase before the adversary of the direct finish: every logged point is
-cached and has an honest owner, every cached point is logged, and the cache settles the honest
-structure of the key. -/
-theorem directPrefix_facts {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
-    (hy : y ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedPrefix mode directPre)).run OwnedCache.empty)) :
-    y.2.Logged ∧ y.2.Covered ∧ (∀ e ∈ y.2.log, e.1.honest = true) ∧
-      honestStructure y.1.2.2 Option (Hashes.ofCache y.2.cache) = some () := by
-  refine ⟨logged_of_mem_support_run _ logged_empty hy,
-    covered_of_mem_support_run _ covered_empty hy,
-    honest_of_otherCount_eq_zero Owner.honest (Nat.le_zero.mp
-      (otherCount_le_of_mem_support_run Owner.honest
-        (isQueryBoundP_instrumentedPrefix mode directPre) OwnedCache.empty hy)), ?_⟩
-  unfold instrumentedPrefix at hy
-  simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff, ownedRomImpl_run_liftM, support_map,
-    Set.mem_image] at hy
-  obtain ⟨_, ⟨K, -, rfl⟩, _, ⟨S, -, rfl⟩, ⟨sk, s₁⟩, -, ⟨_, s₁'⟩, hp, rfl⟩ := hy
-  exact (natural_honestStructure sk).ofCache_of_mem_support_run (tagged_run _ _ hp).1
-
-/-- From the adversary on, the instrumented experiment makes at most `q` hash queries with
-non-honest owners. -/
-theorem isQueryBoundP_instrumentedSuffix (hA : A.QueryBound q qs)
-    (post : Transcript → OracleComp gameSpec Unit) (x : Vector UInt8 40 × Node × SecretKey) :
-    IsQueryBoundP (instrumentedSuffix A post x) (IsOtherQuery Owner.honest) q := by
-  unfold instrumentedSuffix
-  exact isQueryBoundP_adversary_verify (hA.hash _) x.2.2 _ fun z valid =>
-    isQueryBoundP_zero_bind (isQueryBoundP_tagged_of_honest _ rfl _) fun _ =>
-      isQueryBoundP_pure _ _ _
-
 /-- The content of a collision of two digit-hash calls. -/
 theorem collision_digit {H : Hashes Id} {c₁ c₂ : Call} (h : Collision H c₁ c₂) {S S' : Node}
     {A A' : Address} {V V' : Node} {c c' : UInt32} (h₁ : c₁ = .G S A V c)
@@ -156,42 +122,20 @@ after `y.2` by a query with a non-honest owner has, as its answer, the target of
 the cache of `y.2` designates. -/
 theorem targetHit_of_residualWin
     {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
-    (hy : y ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedPrefix mode directPre)).run OwnedCache.empty))
-    {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedSuffix A (fun _ => pure ()) y.1)).run y.2))
-    (hres : ResidualWin .digitCollision z) :
+    (hy : y ∈ support (directPrefix mode)) {z : Transcript × OwnedCache Owner hashSpec}
+    (hz : z ∈ support (directSuffix A y)) (hres : ResidualWin .digitCollision z) :
     TargetHit Owner.honest digitTweak nodeTag
       (digitTarget (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds) y.2 z.2 := by
-  have hzd : z ∈ support (directRun mode A) := by
-    unfold directRun
-    rw [instrumented_eq_prefix_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff]
-    exact ⟨y, hy, hz⟩
-  obtain ⟨-, hcov, hhon, hstruct⟩ := directPrefix_facts hy
-  have hsk : z.1.sk = y.1.2.2 := by
-    have h := mem_support_of_mem_support_simulateQ_run _ _ _ hz
-    simp only [instrumentedSuffix, mem_support_bind_iff, support_pure,
-      Set.mem_singleton_iff] at h
-    obtain ⟨_, -, _, -, _, -, h⟩ := h
-    rw [h]
-  rw [← hsk] at hstruct ⊢
-  have hle : y.2.cache ≤ z.2.cache := (le_of_mem_support_run _ hz).2
+  have hzd := mem_support_directRun hy hz
+  have hstruct := (directPrefix_facts hy).settled
+  rw [← sk_of_mem_support_directSuffix hz] at hstruct ⊢
   have hf := tableOf_agrees z.2.cache
   have hf₁ := tableOf_agrees y.2.cache
-  have hf' : y.2.cache.AgreesWithFn (tableOf z.2.cache) := agreesWithFn_of_le hle hf
+  have hf' : y.2.cache.AgreesWithFn (tableOf z.2.cache) :=
+    agreesWithFn_of_le (directSuffix_le hz).2 hf
   obtain ⟨hwin, σ, hσ, hev⟩ := hres
   -- the verification of the forgery under the table of the final cache
-  have hver : (verifySignature (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.publicKey z.1.M
-      σ).run = true := by
-    have hk := keyGen_tableOf hzd
-    obtain ⟨hver, -⟩ := forgery_of_wins_instrumented hzd hwin hf
-    obtain ⟨pk, σ', hpk, hσ', hvs⟩ := verify_run_true _ _ _ _ hver
-    obtain rfl : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run.publicKey =
-        pk := Option.some.inj ((Bonsai.SpecLemmas.PublicKey.decode_encode _).symm.trans hpk)
-    obtain rfl : σ = σ' := Option.some.inj (hσ.symm.trans hσ')
-    rw [hk] at hvs
-    exact hvs
+  have hver := verifySignature_of_wins hzd hwin hf hσ
   -- the forged digit-hash calls are cached
   have hforged : ∀ ℓ : Fin 3, (z.2.cache (Call.G z.1.sk.S
       (pathPos (positionJ (messageDigest (Hashes.ofTable (tableOf z.2.cache)) σ.R
@@ -214,7 +158,7 @@ theorem targetHit_of_residualWin
     subst hH
     -- the phase before the adversary settles the search at the position of the event
     obtain ⟨V, r, hV, hr⟩ :=
-      searchSettled_of_structureAt (forM_option_mem hstruct (mem_allPositions J)) ℓ
+      searchSettled_of_structureAt (hstruct J) ℓ
     have hVf : Honest.signedNode (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.toSeeds
         (pathPos J ℓ) = V :=
       (natural_signedNode _ _).ofTable_of_ofCache hV hf'
@@ -237,36 +181,35 @@ theorem targetHit_of_residualWin
       unfold otsAttempt at hatt
       obtain ⟨g, hg, -⟩ := Option.bind_eq_some_iff.mp hatt
       exact ⟨g, hg⟩
-    have hga : tableOf z.2.cache (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point = g :=
-      hf' hg
-    have hga₁ : tableOf y.2.cache (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point = g :=
-      hf₁ hg
+    -- under a table that agrees with that cache, it is the node of the cached answer
+    have hG : ∀ {f : QueryImpl hashSpec Id}, y.2.cache.AgreesWithFn f →
+        ((Hashes.ofTable f).G z.1.sk.S (pathPos J ℓ).digitHash V c).run = nodeTag _ g :=
+      fun hf => by rw [ofTable_G, hf hg]
     have htgt : digitTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
-        (z.1.sk.S, (pathPos J ℓ).digitHash) = some g := by
+        (z.1.sk.S, (pathPos J ℓ).digitHash) = some (nodeTag _ g) := by
       rw [digitTarget_apply, hrf₁, Option.map_some, hVf₁]
-      exact congrArg some hga₁
-    have hga' : tableOf z.2.cache (Call.G z.1.sk.S (pathPos J ℓ).digitHash
+      exact congrArg some (hG hf₁)
+    have hGz : ((Hashes.ofTable (tableOf z.2.cache)).G z.1.sk.S (pathPos J ℓ).digitHash
         (Honest.signedNode (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.toSeeds (pathPos J ℓ))
-        c).point = g := hVf.symm ▸ hga
-    have hqual : qualifies g = true :=
-      hga' ▸ ((Bonsai.Ots.otsCounter_eq_some _ _ _ _ _ _).mp counter).1
+        c).run = nodeTag _ g := by
+      rw [hVf]
+      exact hG hf'
+    have hqual : qualifies (nodeTag _ g) = true := by
+      rw [← hGz]
+      exact ((Bonsai.Ots.otsCounter_eq_some _ _ _ _ _ _).mp counter).1
     obtain ⟨ne, eq⟩ := collision_digit collision rfl rfl
-    · -- the forged digit hash is cached, with the accepted answer
+    · -- the forged digit hash is cached, and its node is that of the accepted answer
       have hcached := hforged ℓ
       obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp hcached
-      have heq : tableOf z.2.cache (Call.G z.1.sk.S (pathPos J ℓ).digitHash
+      have heq : ((Hashes.ofTable (tableOf z.2.cache)).G z.1.sk.S (pathPos J ℓ).digitHash
           (Forged.signed (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S J indices σ ℓ)
-          (sigLayer σ ℓ).counter).point = g := Eq.trans eq hga'
-      obtain rfl : u = g := (hf hu).symm.trans heq
-      obtain ⟨o, ho⟩ := covered_of_mem_support_run _ hcov hz _ hcached
+          (sigLayer σ ℓ).counter).run = nodeTag _ g := (congrArg Id.run eq).trans hGz
+      have hu' : nodeTag _ u = nodeTag _ g := by rw [← heq, ofTable_G, hf hu]
+      obtain ⟨o, ho, hfresh⟩ := logged_after_prefix hy hz hcached
       cases hoh : o.honest with
       | false =>
-        refine ⟨(o, _), ho, hoh, ?_, u, hu, (z.1.sk.S, (pathPos J ℓ).digitHash),
-          digitTweak_point _ _ _ _, htgt⟩
-        exact (mem_log_of_mem_support_run _ hz _ ho).resolve_left fun hmem => by
-          have := hhon _ hmem
-          rw [hoh] at this
-          cases this
+        exact ⟨(o, _), ho, hoh, hfresh hoh, u, hu, (z.1.sk.S, (pathPos J ℓ).digitHash),
+          digitTweak_point _ _ _ _, htgt.trans (congrArg some hu'.symm)⟩
       | true =>
         exfalso
         -- an honestly sampled digit-hash point is a search evaluation
@@ -292,7 +235,7 @@ theorem targetHit_of_residualWin
           rw [counter] at hd'
           have hc : c = cnt := (Prod.mk.inj (Option.some.inj hd')).1
           exact ne (by rw [hV', hc', hc])
-        rcases honest_point_mem_trace natural_honestStructure hzd hf ho hoh with
+        rcases honest_point_mem_trace hzd hf ho hoh with
           ⟨q, hq, hp⟩ | ⟨q, hq, hp⟩ | ⟨M, q, hq, hp⟩
         · have := not_digit_keyGen _ _ _ _ q hq
           rw [hp, isDigitPoint_G] at this
@@ -313,12 +256,8 @@ modes, and the constant of this class is 1. -/
 theorem prEvent_residualWin_digitCollision_le {mode : Mode} {A : Adversary} {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     Pr{let z ← directRun mode A}[ResidualWin .digitCollision z] ≤ q / 2 ^ 160 := by
-  unfold directRun
-  rw [instrumented_eq_prefix_bind]
-  have h := prEvent_bind_targetHit_le (honest := Owner.honest) (tw := Digit.digitTweak)
-    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v)
-    (instrumentedPrefix mode Digit.directPre) (instrumentedSuffix A fun _ => pure ()) (q := q)
-    (Digit.isQueryBoundP_instrumentedSuffix hA _) logged_empty
+  have h := prEvent_directRun_targetHit_le (mode := mode) (tw := Digit.digitTweak)
+    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v) hA
     (fun x s₁ => Digit.digitTarget (Hashes.ofTable (tableOf s₁.cache)) x.2.2.toSeeds)
     (fun z => ResidualWin .digitCollision z)
     (fun y hy z hz hres => Digit.targetHit_of_residualWin hy hz hres)

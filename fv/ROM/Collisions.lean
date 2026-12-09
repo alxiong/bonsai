@@ -22,9 +22,7 @@ Plan: `fv/plans/proof-direct.md` (organization in Lean); `fv/plans/lemmas.md` (R
 - **Provenance.** `Natural.sampled_mem_trace`: the points that a run of a specification function
   samples are evaluations of the function under every table that agrees with the final cache.
   `tagged_run` and `adversary_stage` describe the log after a phase with one owner and after the
-  adversary's stage. `honest_point_mem_trace`: every point with an honest owner in the final log
-  is an evaluation of key generation, of the phase before the adversary, or of `sign` on some
-  message.
+  adversary's stage.
 - **The bound.** The tweak depends on the public seed, which the experiment samples, so the
   generic lemma is applied after the sampling of `K` and `S` (`instrumentedBody`).
   `prEvent_le_of_fhtCollision`: an event that implies uniqueness and `FHTCollision` on every run
@@ -70,6 +68,13 @@ def nodeTag : (point : Point) → point.Out → Node
   | .blake2b _, out => first20 out
   | .blake2bKey40 _ _, out => first20 out
   | .blake2bKey20 _ _, out => first20 out
+
+/-- The digit hash under a table is the node of the answer at the point of its call. A proof
+states the values of two digit-hash calls as nodes through this lemma: answers at two points have
+types that are equal only after the points are evaluated. -/
+theorem ofTable_G (f : QueryImpl hashSpec Id) (S : Node) (A : Address) (V : Node) (c : UInt32) :
+    ((Hashes.ofTable f).G S A V c).run =
+      nodeTag (Call.G S A V c).point (f (Call.G S A V c).point) := rfl
 
 set_option maxRecDepth 8192 in
 /-- `first20` of 64 uniform bytes takes each value with probability at most `2^-160`. -/
@@ -369,68 +374,6 @@ theorem adversary_stage (sk : SecretKey) {α : Type} (oa : OracleComp (gameSpec 
 theorem trace_map {α β : Type} (φ : α → β) (x : StateT (Array Query) Id α) :
     trace (φ <$> x) = trace x := by
   simp [trace]
-
-variable {mode : Mode} {A : Adversary}
-
-/-- **Every honestly sampled point is an evaluation of an honest phase.** Take a run of the
-instrumented experiment whose phase `pre` is a specification-style computation `g sk` and which
-has no completion phase, and a table `f` that agrees with the final cache. Every point that the
-log gives an honest owner is an evaluation, with the logging hash functions of `f`, of key
-generation, of `g sk`, or of `sign` on some message. -/
-theorem honest_point_mem_trace
-    {g : SecretKey → (m : Type → Type) → [Monad m] → Hashes m → m Unit}
-    (hg : ∀ sk, Natural (g sk)) {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumented mode A (fun sk => g sk (OracleComp gameSpec) Hashes.oracle)
-        fun _ => pure ())).run OwnedCache.empty))
-    {f : QueryImpl hashSpec Id} (hf : z.2.cache.AgreesWithFn f) {o : Owner} {point : Point}
-    (hmem : (o, point) ∈ z.2.log) (ho : o.honest = true) :
-    (∃ q ∈ trace (keyGen (Hashes.ofTable f).logging z.1.K z.1.S mode), q.point = point) ∨
-    (∃ q ∈ trace (g z.1.sk (StateT (Array Query) Id) (Hashes.ofTable f).logging),
-      q.point = point) ∨
-    ∃ M, ∃ q ∈ trace (sign (Hashes.ofTable f).logging z.1.sk M), q.point = point := by
-  unfold instrumented at hz
-  simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff, ownedRomImpl_run_liftM, support_map,
-    Set.mem_image, tagged_pure] at hz
-  obtain ⟨_, ⟨K, -, rfl⟩, _, ⟨S, -, rfl⟩, ⟨sk, s₁⟩, hk, ⟨_, s₁'⟩, hp, ⟨⟨⟨M, sig⟩, signed⟩, s₂⟩,
-    ha, ⟨valid, s₃⟩, hv, _, rfl, rfl⟩ := hz
-  dsimp only at hk hp ha hv
-  obtain ⟨hkrun, extk, hextk, hownk⟩ := tagged_run _ _ hk
-  obtain ⟨hprun, extp, hextp, hownp⟩ := tagged_run _ _ hp
-  have hl₁ : s₁.Logged := logged_of_mem_support_run _ logged_empty hk
-  have hl₁' : s₁'.Logged := logged_of_mem_support_run _ hl₁ hp
-  obtain ⟨exta, hexta, howna⟩ := adversary_stage sk _ hl₁' ha
-  obtain ⟨-, extv, hextv, hownv⟩ := tagged_run _ _ hv
-  have h12 : s₁.cache ≤ s₁'.cache := (le_of_mem_support_run _ hp).2
-  have h23 : s₁'.cache ≤ s₂.cache := (le_of_mem_support_run _ ha).2
-  have h34 : s₂.cache ≤ s₃.cache := (le_of_mem_support_run _ hv).2
-  change (o, point) ∈ s₃.log at hmem
-  change s₃.cache.AgreesWithFn f at hf
-  rw [hextv, hexta, hextp, hextk] at hmem
-  simp only [List.mem_append] at hmem
-  rcases hmem with hm | hm | hm | hm | hm
-  · have h1 : o = Owner.verify := (hownv _ hm).1
-    rw [h1] at ho
-    cases ho
-  · rcases howna _ hm with h | ⟨-, M', ca, cb, r, hrun, hn, hsome, hle⟩
-    · rw [show o = Owner.adversary from h] at ho
-      cases ho
-    · have hsign : signingOracle sk M' =
-          (·.map Signature.encode) <$> sign Hashes.oracle sk M' := by
-        simp [signingOracle]
-      rw [hsign] at hrun
-      obtain ⟨q, hq, hqp⟩ := (natural_signingOracle sk M').sampled_mem_trace hrun
-        (agreesWithFn_of_le (hle.trans h34) hf) hn hsome
-      rw [trace_map] at hq
-      exact .inr (.inr ⟨M', q, hq, hqp⟩)
-  · exact .inr (.inl ((hg sk).sampled_mem_trace hprun
-      (agreesWithFn_of_le (h23.trans h34) hf) (hownp _ hm).2
-      (hl₁' _ (by rw [hextp]; exact List.mem_append_left _ hm))))
-  · exact .inl ((natural_keyGen K S mode).sampled_mem_trace hkrun
-      (agreesWithFn_of_le (h12.trans (h23.trans h34)) hf) (hownk _ hm).2
-      (hl₁ _ (by rw [hextk]; exact List.mem_append_left _ hm)))
-  · simp [OwnedCache.empty] at hm
 
 end Provenance
 

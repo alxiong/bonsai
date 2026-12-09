@@ -34,7 +34,7 @@ The direct finish needs neither T1, T2, L6 nor L7, nor the bounds B4 and B5. VCV
 
 ## Organization in Lean
 
-The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean`, `ROM/Direct.lean`, `ROM/Target.lean`, `ROM/Exhaustion.lean`, `ROM/Digit.lean`, `ROM/Sibling.lean`, `ROM/Oblivious.lean`, `ROM/KeyClasses.lean`, `ROM/KeyHops.lean`, `ROM/SecretsSplit.lean`, `ROM/HiddenQueries.lean`, `ROM/Labels.lean`, `ROM/LabelGames.lean`, `ROM/Deferred.lean`, `ROM/LabelCells.lean`, `ROM/Disclosure.lean` and `ROM/HiddenBound.lean`, with the deterministic statements in `Bonsai/Natural.lean`, `Bonsai/Logged.lean`, `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/Quiet.lean`, `Bonsai/DigitCalls.lean`, `Bonsai/MsgCalls.lean`, `Bonsai/SiblingCalls.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean`, `Bonsai/EventSplit.lean`, `Bonsai/Prob.lean`, `Bonsai/Sim.lean`, `Bonsai/Revealed.lean`, `Bonsai/SecretCalls.lean`, `Bonsai/Cells.lean`, `Bonsai/CellsSim.lean`, `Bonsai/CellReads.lean` and `Bonsai/CellsNatural.lean`. [layout.md](layout.md) says what each file holds.
+The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Collisions.lean`, `ROM/DirectRun.lean`, `ROM/CollisionBound.lean`, `ROM/Direct.lean`, `ROM/Target.lean`, `ROM/Exhaustion.lean`, `ROM/Digit.lean`, `ROM/Sibling.lean`, `ROM/Oblivious.lean`, `ROM/KeyClasses.lean`, `ROM/KeyHops.lean`, `ROM/SecretsSplit.lean`, `ROM/HiddenQueries.lean`, `ROM/Labels.lean`, `ROM/LabelGames.lean`, `ROM/Deferred.lean`, `ROM/LabelCells.lean`, `ROM/Disclosure.lean` and `ROM/HiddenBound.lean`, with the deterministic statements in `Bonsai/Natural.lean`, `Bonsai/Logged.lean`, `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/Quiet.lean`, `Bonsai/DigitCalls.lean`, `Bonsai/MsgCalls.lean`, `Bonsai/SiblingCalls.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean`, `Bonsai/EventSplit.lean`, `Bonsai/Prob.lean`, `Bonsai/Sim.lean`, `Bonsai/Revealed.lean`, `Bonsai/SecretCalls.lean`, `Bonsai/Cells.lean`, `Bonsai/CellsSim.lean`, `Bonsai/CellReads.lean` and `Bonsai/CellsNatural.lean`. [layout.md](layout.md) says what each file holds.
 
 ### The instrumented experiment
 
@@ -48,7 +48,17 @@ It runs against `ROM.ownedRomImpl`, the random oracle `romImpl` with a ghost log
 - **Projection.** The transcript has the distribution of the transcript of `Games.experiment` (`instrumented_transcript_evalDistEq`), so the advantage is the probability that it wins (`advantage_eq_prEvent_instrumented`). This uses that a computation run in advance, with its result dropped, does not change the output distribution of what follows (`ROM.run'_bind_const_evalDistEq`).
 - **Accounting.** From `Adversary.QueryBound A q qs`, at most `q` hash queries have a non-honest owner (`isQueryBoundP_instrumented`), and the signing log has at most `qs` entries (`signed_length_le_of_mem_support_instrumented`).
 - **Consistency.** A win is a forgery of the deterministic specification under every table that agrees with the final cache (`forgery_of_wins_instrumented`).
-- **Honest owners.** Every point cached at the end of `pre` has an honest owner in the final state (`exists_cache_of_natural_pre`).
+- **Prefix and suffix.** The experiment is its part up to the end of `pre` (`instrumentedPrefix`) followed by the rest (`instrumentedSuffix`). The first part makes no hash query with a non-honest owner, and the rest at most `q`.
+
+### The run of the direct finish
+
+`ROM/DirectRun.lean` defines the run and is the one place that reads its stages off the experiment. `ROM.directRun mode A` is the instrumented experiment with the phase `ROM.directPre`, the honest structure of all positions, and no completion phase, run from the empty cache. It is `ROM.directPrefix mode`, the run up to the end of the phase, followed by `ROM.directSuffix A y` (`ROM.directRun_eq_prefix_bind`). Every event bound takes its facts about the run from there:
+
+- **The end of the phase** (`ROM.PrefixFacts`, `ROM.directPrefix_facts`). Every logged point is cached and every cached point is logged, every owner is key generation or the phase, the cache settles the honest structure at every position, a table that agrees with the cache gives the key, and every logged point is an evaluation of key generation or of the honest structure under such a table.
+- **The rest** (`ROM.directSuffix_run`). It is the adversary's stage `ROM.advRun` followed by the final verification, which extends the log by entries of its own.
+- **Honest owners.** Every point cached at the end of the phase has an honest owner in the final state (`ROM.exists_cache_of_pre`, `ROM.honest_owner_of_evaluated`), every point with an honest owner is an evaluation of key generation, of the honest structure or of `sign` (`ROM.honest_point_mem_trace`), and a point with a non-honest owner is sampled after the phase (`ROM.logged_after_prefix`).
+- **The final verification.** Its calls are cached (`ROM.cached_of_verify_evaluated`), and in a winning run it accepts the adversary's signature under every table that agrees with the final cache (`ROM.verifySignature_of_wins`).
+- **Transfers.** `ROM.prEvent_directRun_targetHit_le` is the designated-target lemma with the targets fixed at the end of the phase, and `ROM.prEvent_directRun_le_of_body` moves a bound that holds after the sampling of `K` and `S` (`ROM.directBody`) to the run.
 
 ### From a win to an event of the final state
 
@@ -81,7 +91,7 @@ So the honest structure is computed in the phase `pre`, before the adversary run
 `ROM/CollisionBound.lean` bounds the six collision events of `Bonsai.Event` for the roles F, H and T together, in both key modes, with one application of `ROM.prEvent_honestCollision_le`:
 
 - `ROM.CollisionWin z`: under some table that agrees with the final cache, the adversary's signature verifies and shows `Bonsai.CollisionEvent`, a collision between an honest call on the path of its position (`Bonsai.PathCall`) and a call that verification makes (`Bonsai.ForgedCall`).
-- `ROM.prEvent_collisionWin_le` (DIRECT-COLL): for `Adversary.QueryBound A q qs`, $\Pr[\texttt{CollisionWin}] \le q/2^{160}$ in the experiment of either key mode with `pre := honestStructure` and no completion phase. The constant is 1 for the three roles together.
+- `ROM.prEvent_collisionWin_le` (DIRECT-COLL): for `Adversary.QueryBound A q qs`, $\Pr[\texttt{CollisionWin}] \le q/2^{160}$ on `ROM.directRun` in either key mode. The constant is 1 for the three roles together.
 
 The proof has four parts:
 
@@ -134,7 +144,7 @@ The hop for K adds $q/2^{320}$. The bounds, for both key modes:
 
 ### The assembly
 
-`ROM/Direct.lean` reads a winning run under the table that extends its final cache with zeros. `Bonsai.extraction_keyGen` and `Bonsai.Event.collision_or_residual` give `CollisionWin` or a residual event of one of five kinds (`Bonsai.ResidualKind`: `digitCollision`, `searchExhausted`, `hiddenChainValue`, `secretsHonest`, `siblingPreimage`), as `ROM.collisionWin_or_residualWin`. The kind `secretsHonest` is `ROM.CoveredWin` or `ROM.UnrevealedWin` (`ROM.coveredWin_or_unrevealedWin`).
+`ROM/Direct.lean` reads a winning run under `ROM.tableOf`, the table that extends its final cache with zeros. `Bonsai.extraction_keyGen` and `Bonsai.Event.collision_or_residual` give `CollisionWin` or a residual event of one of five kinds (`Bonsai.ResidualKind`: `digitCollision`, `searchExhausted`, `hiddenChainValue`, `secretsHonest`, `siblingPreimage`), as `ROM.collisionWin_or_residualWin`. The kind `secretsHonest` is `ROM.CoveredWin` or `ROM.UnrevealedWin` (`ROM.coveredWin_or_unrevealedWin`).
 
 `ROM/Assembly.lean` groups these events into six (`ROM.win_cases`) and adds their bounds:
 

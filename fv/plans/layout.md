@@ -107,11 +107,12 @@ fv/
     Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
     Collisions.lean          -- joint tweak of F, H and T; the node of an answer (`nodeTag`); provenance of the honestly sampled points
-    CollisionBound.lean      -- `honestStructure`; R5 on the run; DIRECT-COLL: the collision classes of F, H and T, in both key modes
-    Direct.lean              -- the run `directRun`; `tableOf`; `ResidualWin`; the extraction theorem on the run
+    DirectRun.lean           -- `honestStructure`; the run `directRun`, its prefix `directPrefix` up to the end of the phase before the adversary and its suffix `directSuffix`; `PrefixFacts`; `tableOf`; the facts on the run that the event bounds use
+    CollisionBound.lean      -- R5 on the run; DIRECT-COLL: the collision classes of F, H and T, in both key modes
+    Direct.lean              -- `ResidualWin`; the extraction theorem on the run
     -- the residual events
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
-    Digit.lean               -- the digit-hash target: the residual event `digitCollision`; the split of the run at the end of `pre`
+    Digit.lean               -- the digit-hash target: the residual event `digitCollision`
     Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`
     SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2); `CoverageBound`
     -- the key hops

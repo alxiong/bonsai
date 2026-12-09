@@ -679,9 +679,9 @@ key of the structure: the phase before the adversary evaluates it. -/
 theorem searchSettled_directRun {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directRun mode A)) (J : UInt32) (ℓ : Fin 3) :
     SearchSettled z.1.sk.toSeeds (pathPos J ℓ) z.2.cache := by
-  obtain ⟨c₀, hle, hgc, -⟩ := exists_cache_of_natural_pre natural_honestStructure hz
+  obtain ⟨c₀, hle, hgc, -⟩ := exists_cache_of_pre hz
   obtain ⟨V, r, hV, hr⟩ :=
-    searchSettled_of_structureAt (forM_option_mem hgc (mem_allPositions J)) ℓ
+    searchSettled_of_structureAt (hgc J) ℓ
   exact ⟨V, r, (natural_signedNode _ _).ofCache_mono hle hV,
     (natural_otsCounter _ _ _).ofCache_mono hle hr⟩
 
@@ -737,19 +737,6 @@ def exhaustionBits : ℕ := Numerics.Num3.otsExhaustionBits - 194
 theorem searchCount_mul_otsMiss_pow_le :
     (searchCount : ℝ≥0∞) * otsMiss ^ 2 ^ 32 ≤ 1 / 2 ^ exhaustionBits :=
   card_mul_otsMiss_pow_le searchCount_le (by norm_num [Numerics.Num3.otsExhaustionBits])
-
-/-- The public seed of the key of a transcript is the sampled seed, and its mode is the mode of
-the experiment. -/
-theorem sk_S_mode_of_mem_support {pre : SecretKey → OracleComp gameSpec Unit}
-    {post : Transcript → OracleComp gameSpec Unit} {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumented mode A pre post)).run OwnedCache.empty)) :
-    z.1.sk.S = z.1.S ∧ z.1.sk.mode = mode := by
-  have hk : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run = z.1.sk :=
-    (natural_keyGen _ _ _).ofTable_of_ofCache
-      (transcriptWith_reads_cache (mem_support_run_transcriptWith hz)).1 (tableOf_agrees _)
-  rw [← hk]
-  exact ⟨rfl, rfl⟩
 
 /-- In the run of the direct finish, a win by the residual event `searchExhausted` shows an
 exhausted counter search in the final cache: the phase before the adversary settles the search of

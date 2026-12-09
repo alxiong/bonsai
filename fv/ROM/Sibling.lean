@@ -17,7 +17,7 @@ residual event `Bonsai.ResidualKind.siblingPreimage` is at most `q / 2^160`. It 
 key modes; for a custody key the event is empty.
 
 The proof uses the designated-target lemma of `ROM/Target.lean`, with the split of the run of
-`ROM/Digit.lean` at the end of the phase before the adversary.
+`ROM/DirectRun.lean` at the end of the phase before the adversary.
 
 1. **Targets.** The tweak of an H point is its public seed and address (`Sibling.hTweak`). The target
    at the address `A` is the derived sibling `first20(BLAKE2b-512(key = SK.prf, S || label || A))`
@@ -30,7 +30,7 @@ The proof uses the designated-target lemma of `ROM/Target.lean`, with the split 
    No honest computation evaluates H at the address of a derived sibling
    (`Bonsai.offSibling_keyGen`, `offSibling_structureOn`, `offSibling_sign`), so its owner is the
    adversary or the final verification, and it was sampled after the phase.
-4. **Bound.** `ROM.prEvent_bind_targetHit_le` with `ε = 2^-160`.
+4. **Bound.** `ROM.prEvent_directRun_targetHit_le` with `ε = 2^-160`.
 
 The sibling need not be unpredictable: signatures show it, and the bound holds for an adversary
 that knows every sibling. So the proof does not use the hop for SK.prf.
@@ -80,7 +80,7 @@ theorem ne_siblingCall_of_honest {z : Transcript × OwnedCache Owner hashSpec}
     (hb : builtHeight z.1.sk.mode p.layer ≤ h) (hh : h < height p.layer) :
     point ≠ (Call.H z.1.sk.S (p.treeNode h 1) L R).point := by
   obtain ⟨hS, hmode⟩ := sk_S_mode_of_mem_support hz
-  rcases honest_point_mem_trace natural_honestStructure hz (tableOf_agrees z.2.cache) hmem ho with
+  rcases honest_point_mem_trace hz (tableOf_agrees z.2.cache) hmem ho with
     ⟨q, hq, rfl⟩ | ⟨q, hq, rfl⟩ | ⟨M, q, hq, rfl⟩
   · rw [hmode] at hb
     rw [hS]
@@ -95,42 +95,20 @@ after `y.2` by a query with a non-honest owner has, as its answer, the target of
 the cache of `y.2` designates. -/
 theorem targetHit_of_residualWin
     {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
-    (hy : y ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedPrefix mode Digit.directPre)).run OwnedCache.empty))
-    {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedSuffix A (fun _ => pure ()) y.1)).run y.2))
-    (hres : ResidualWin .siblingPreimage z) :
+    (hy : y ∈ support (directPrefix mode)) {z : Transcript × OwnedCache Owner hashSpec}
+    (hz : z ∈ support (directSuffix A y)) (hres : ResidualWin .siblingPreimage z) :
     TargetHit Owner.honest hTweak nodeTag
       (siblingTarget (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds) y.2 z.2 := by
-  have hzd : z ∈ support (directRun mode A) := by
-    unfold directRun
-    rw [instrumented_eq_prefix_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff]
-    exact ⟨y, hy, hz⟩
-  obtain ⟨-, hcov, hhon, hstruct⟩ := Digit.directPrefix_facts hy
-  have hsk : z.1.sk = y.1.2.2 := by
-    have h := mem_support_of_mem_support_simulateQ_run _ _ _ hz
-    simp only [instrumentedSuffix, mem_support_bind_iff, support_pure,
-      Set.mem_singleton_iff] at h
-    obtain ⟨_, -, _, -, _, -, h⟩ := h
-    rw [h]
-  rw [← hsk] at hstruct ⊢
+  have hzd := mem_support_directRun hy hz
+  have hstruct := (directPrefix_facts hy).settled
+  rw [← sk_of_mem_support_directSuffix hz] at hstruct ⊢
   have hf := tableOf_agrees z.2.cache
   have hf₁ := tableOf_agrees y.2.cache
   have hf' : y.2.cache.AgreesWithFn (tableOf z.2.cache) :=
-    agreesWithFn_of_le (le_of_mem_support_run _ hz).2 hf
+    agreesWithFn_of_le (directSuffix_le hz).2 hf
   obtain ⟨hwin, σ, hσ, hev⟩ := hres
   -- the verification of the forgery under the table of the final cache
-  have hver : (verifySignature (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.publicKey z.1.M
-      σ).run = true := by
-    have hk := keyGen_tableOf hzd
-    obtain ⟨hver, -⟩ := forgery_of_wins_instrumented hzd hwin hf
-    obtain ⟨pk, σ', hpk, hσ', hvs⟩ := verify_run_true _ _ _ _ hver
-    obtain rfl : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run.publicKey =
-        pk := Option.some.inj ((Bonsai.SpecLemmas.PublicKey.decode_encode _).symm.trans hpk)
-    obtain rfl : σ = σ' := Option.some.inj (hσ.symm.trans hσ')
-    rw [hk] at hvs
-    exact hvs
+  have hver := verifySignature_of_wins hzd hwin hf hσ
   -- the forged calls are cached
   have hforged := fun c hc => cached_of_verify_evaluated hzd hf hσ
     (forged_evaluated (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.publicKey z.1.M σ hver
@@ -163,8 +141,7 @@ theorem targetHit_of_residualWin
       rw [pathPos_layer]
       exact below
     -- the phase before the adversary samples the derived sibling
-    obtain ⟨v, hv⟩ := derivedSibling_of_structureAt
-      (forM_option_mem hstruct (mem_allPositions J)) ℓ (h := j + 1)
+    obtain ⟨v, hv⟩ := derivedSibling_of_structureAt (hstruct J) ℓ (h := j + 1)
       (by rw [pathPos_layer] at hb; exact hb) below
     have hvf : (derivedSibling (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S z.1.sk.skPrf
         (pathPos J ℓ) (j + 1)).run = v :=
@@ -179,14 +156,9 @@ theorem targetHit_of_residualWin
     -- the forged call is cached, with the value of the sibling as its answer
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp hcached
     obtain rfl : u = v := (hf hu).symm.trans (Eq.trans preimage hvf)
-    obtain ⟨o, ho⟩ := covered_of_mem_support_run _ hcov hz _ hcached
+    obtain ⟨o, ho, hfresh⟩ := logged_after_prefix hy hz hcached
     cases hoh : o.honest with
-    | false =>
-      refine ⟨(o, _), ho, hoh, ?_, u, hu, _, hTweak_point _ _ _ _, htgt⟩
-      exact (mem_log_of_mem_support_run _ hz _ ho).resolve_left fun hmem => by
-        have := hhon _ hmem
-        rw [hoh] at this
-        cases this
+    | false => exact ⟨(o, _), ho, hoh, hfresh hoh, u, hu, _, hTweak_point _ _ _ _, htgt⟩
     | true => exact absurd rfl (ne_siblingCall_of_honest hzd ho hoh (pathPos J ℓ) L R hb hh)
 
 end Sibling
@@ -200,12 +172,8 @@ wins by an H output equal to a derived sibling, at the address of that sibling, 
 theorem prEvent_residualWin_siblingPreimage_le {mode : Mode} {A : Adversary} {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     Pr{let z ← directRun mode A}[ResidualWin .siblingPreimage z] ≤ q / 2 ^ 160 := by
-  unfold directRun
-  rw [instrumented_eq_prefix_bind]
-  have h := prEvent_bind_targetHit_le (honest := Owner.honest) (tw := Sibling.hTweak)
-    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v)
-    (instrumentedPrefix mode Digit.directPre) (instrumentedSuffix A fun _ => pure ()) (q := q)
-    (Digit.isQueryBoundP_instrumentedSuffix hA _) logged_empty
+  have h := prEvent_directRun_targetHit_le (mode := mode) (tw := Sibling.hTweak)
+    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v) hA
     (fun x s₁ => Sibling.siblingTarget (Hashes.ofTable (tableOf s₁.cache)) x.2.2.toSeeds)
     (fun z => ResidualWin .siblingPreimage z)
     (fun y hy z hz hres => Sibling.targetHit_of_residualWin hy hz hres)

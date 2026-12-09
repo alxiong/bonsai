@@ -131,7 +131,7 @@ theorem exists_verify_stage {z : Transcript × OwnedCache Owner hashSpec × List
     ∃ s₂ : OwnedCache Owner hashSpec × List Point,
       (z.1.valid, z.2) ∈ support ((simulateQ ownedQlogImpl
         (tagged Owner.verify (verify Hashes.oracle z.1.pk z.1.M z.1.sig))).run s₂) := by
-  unfold directRunQ instrumented at hz
+  unfold directRunQ directExp instrumented at hz
   simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
     StateT.run_pure, support_pure, Set.mem_singleton_iff, tagged_pure] at hz
   obtain ⟨_, -, _, -, ⟨sk, s₁⟩, -, _, -, ⟨⟨⟨M, sig⟩, signed⟩, s₂⟩, -, ⟨valid, s₃⟩, hv, _, rfl,
@@ -212,19 +212,6 @@ theorem mem_support_directRun_of_directRunQ
   rw [directRun, ← map_directRunQ, support_map]
   exact ⟨z, hz, rfl⟩
 
-/-- In a winning run, the adversary's signature verifies under the table of the final cache. -/
-theorem verifySignature_of_wins {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support (directRun mode A)) (hwin : z.1.wins = true) {σ : Signature}
-    (hσ : Signature.decode z.1.sig = some σ) :
-    (verifySignature (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.publicKey z.1.M σ).run = true := by
-  have hk := keyGen_tableOf hz
-  obtain ⟨hver, -⟩ := forgery_of_wins_instrumented hz hwin (tableOf_agrees z.2.cache)
-  obtain ⟨pk, σ', hpk, hσ', hvs⟩ := verify_run_true _ _ _ _ hver
-  obtain rfl : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run.publicKey = pk :=
-    Option.some.inj ((Bonsai.SpecLemmas.PublicKey.decode_encode _).symm.trans hpk)
-  obtain rfl : σ' = σ := Option.some.inj (hσ'.symm.trans hσ)
-  rwa [hk] at hvs
-
 /-- **The residual event `hiddenChainValue` is a query for a hidden chain value.** In a run of
 the direct finish with a query log, if the adversary wins by a hidden chain value, then the final
 verification queried F at the point of an honest chain step below the honest digit. -/
@@ -233,7 +220,8 @@ theorem hiddenChainQueried_of_residualWin
     (hz : z ∈ support (directRunQ mode A))
     (h : ResidualWin .hiddenChainValue (z.1, z.2.1)) : HiddenChainQueried z := by
   obtain ⟨hwin, σ, hσ, hres⟩ := h
-  have hvs := verifySignature_of_wins (mem_support_directRun_of_directRunQ hz) hwin hσ
+  have hvs := verifySignature_of_wins (mem_support_directRun_of_directRunQ hz) hwin
+    (tableOf_agrees _) hσ
   cases hres with
   | hiddenChainValue ℓ live c d counter i below value =>
     have hd := ((Ots.otsCounter_eq_some _ _ _ _ c d).mp counter).2.1
@@ -275,7 +263,8 @@ theorem unrevealedSecretQueried_of_unrevealedWin
     (hz : z ∈ support (directRunQ mode A)) (h : UnrevealedWin (z.1, z.2.1)) :
     UnrevealedSecretQueried z := by
   obtain ⟨hwin, σ, hσ, t, hnot, hsec⟩ := h
-  have hvs := verifySignature_of_wins (mem_support_directRun_of_directRunQ hz) hwin hσ
+  have hvs := verifySignature_of_wins (mem_support_directRun_of_directRunQ hz) hwin
+    (tableOf_agrees _) hσ
   have hev := forged_evaluated _ z.1.sk.publicKey z.1.M σ hvs (.forsLeaf t)
   have hmem := verify_evaluated_mem_qlog hz (tableOf_agrees _) hσ hev
   rw [hsec] at hmem

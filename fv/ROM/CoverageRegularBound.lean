@@ -256,46 +256,14 @@ variable {A : Adversary} {q qs : ℕ}
 
 /-- **The state before the adversary**: no message-dependent point, and only honest entries. -/
 theorem regInv_prefix {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
-    (hy : y ∈ support ((simulateQ (ownedRomImpl Owner hashSpec) (instrumentedPrefix .regular
-      fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)).run OwnedCache.empty)) :
+    (hy : y ∈ support (directPrefix .regular)) :
     y.1.2.2.mode = .regular ∧ y.1.2.2.S = y.1.2.1 ∧ RegInv y.1.2.2 [] y.2 ∧
       otherCount Owner.honest y.2 = 0 ∧ pairs y.1.2.2 (· ∉ []) y.2 = 0 := by
-  have hcount : otherCount Owner.honest y.2 = 0 := Nat.le_zero.mp
-    (otherCount_le_of_mem_support_run Owner.honest (isQueryBoundP_instrumentedPrefix .regular _)
-      OwnedCache.empty hy)
+  have hp := directPrefix_facts hy
   have hsound : Sound y.2 := sound_of_mem_support_run _ sound_empty hy
-  unfold instrumentedPrefix at hy
-  simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff, ownedRomImpl_run_liftM, support_map,
-    Set.mem_image] at hy
-  obtain ⟨_, ⟨K, -, rfl⟩, _, ⟨S, -, rfl⟩, ⟨sk, s₁⟩, hk, ⟨_, s₁'⟩, hp, rfl⟩ := hy
-  dsimp only at hk hp hcount hsound ⊢
-  obtain ⟨hkrun, extk, hextk, hownk⟩ := tagged_run _ _ hk
-  obtain ⟨hprun, extp, hextp, hownp⟩ := tagged_run _ _ hp
-  have hs₁ : Sound s₁ := sound_of_mem_support_run _ sound_empty hk
-  have hf := tableOf_agrees s₁'.cache
-  have hle : s₁.cache ≤ s₁'.cache := (le_of_mem_support_run _ hp).2
-  have hsk : (keyGen (Hashes.ofTable (tableOf s₁'.cache)) K S .regular).run = sk :=
-    (natural_keyGen _ _ _).ofTable_of_mem_support_run hkrun (agreesWithFn_of_le hle hf)
-  have hS : sk.S = S := by rw [← hsk]; rfl
-  have hmode : sk.mode = .regular := by rw [← hsk]; rfl
-  have hno : ∀ e ∈ s₁'.log, isMsgPoint sk.S e.2 = false := by
-    intro e he
-    have he' := he
-    rw [hextp, hextk] at he
-    simp only [List.mem_append] at he
-    rcases he with h | h | h
-    · obtain ⟨t, ht, htp⟩ := (natural_honestStructure sk).sampled_mem_trace hprun hf
-        (hownp _ h).2 (hsound.logged _ he')
-      have := not_msg_structureOn (Hashes.ofTable (tableOf s₁'.cache)) sk.toSeeds allPositions t ht
-      rwa [htp] at this
-    · obtain ⟨t, ht, htp⟩ := (natural_keyGen K S .regular).sampled_mem_trace hkrun
-        (agreesWithFn_of_le hle hf) (hownk _ h).2
-        (hs₁.logged _ (by rw [hextk]; exact List.mem_append_left _ h))
-      have := not_msg_keyGen (Hashes.ofTable (tableOf s₁'.cache)) K S .regular t ht
-      rwa [htp, ← hS] at this
-    · simp [OwnedCache.empty] at h
-  refine ⟨hmode, hS, ⟨hsound, fun o p hmem _ hm => ?_, by simp, fun p hmem hm => ?_⟩, hcount, ?_⟩
+  have hno := prefix_not_msg hy
+  refine ⟨hp.S_mode.2, hp.S_mode.1, ⟨hsound, fun o p hmem _ hm => ?_, by simp,
+    fun p hmem hm => ?_⟩, hp.count, ?_⟩
   · rw [hno _ hmem] at hm
     cases hm
   · rw [hno _ hmem] at hm
@@ -314,22 +282,6 @@ theorem isQueryBoundP_main (hA : A.QueryBound q qs) (pk : Bytes) :
   have h := isQueryBoundP_bind_mono_right (g := pure) (hA.hash pk)
     fun _ _ m _ => isQueryBoundP_pure _ _ _
   rwa [bind_pure] at h
-
-/-- The stage of the adversary, in the suffix of the instrumented experiment. -/
-theorem suffix_run {x : Vector UInt8 40 × Node × SecretKey} {s₀ : OwnedCache Owner hashSpec}
-    {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedSuffix A (fun _ => pure ()) x)).run s₀)) :
-    ∃ a ∈ support (advRun x.2.2 (A.main x.2.2.publicKey.encode) s₀), z.1.sk = x.2.2 ∧
-      z.1.S = x.2.1 ∧ z.1.signed = a.1.2 ∧ ∃ ext, z.2.log = ext ++ a.2.log ∧
-        (∀ e ∈ ext, e.1 = Owner.verify) ∧ a.2.cache ≤ z.2.cache := by
-  unfold instrumentedSuffix at hz
-  simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff, tagged_pure] at hz
-  obtain ⟨a, ha, ⟨valid, s₃⟩, hv, _, rfl, rfl⟩ := hz
-  obtain ⟨-, ext, hext, hown⟩ := tagged_run _ _ hv
-  exact ⟨a, ha, rfl, rfl, rfl, ext, hext, fun e he => (hown e he).1,
-    (le_of_mem_support_run _ hv).2⟩
 
 /-- **The adversary's stage keeps the invariant.** -/
 theorem regInv_advRun {sk : SecretKey} (hmode : sk.mode = .regular) {α : Type}
@@ -372,26 +324,15 @@ theorem regInv_advRun {sk : SecretKey} (hmode : sk.mode = .regular) {α : Type}
       have := ih _ (regInv_sign hmode h M h₁) z' hz'
       simpa using this
 
-/-- The run of the direct finish of a regular key, as its part before the adversary and the
-rest. -/
-theorem directRun_eq_prefix (A : Adversary) :
-    directRun .regular A = (simulateQ (ownedRomImpl Owner hashSpec) (instrumentedPrefix .regular
-      fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)).run OwnedCache.empty >>=
-        fun y => (simulateQ (ownedRomImpl Owner hashSpec)
-          (instrumentedSuffix A (fun _ => pure ()) y.1)).run y.2 := by
-  unfold directRun
-  rw [instrumented_eq_prefix_bind, simulateQ_bind, StateT.run_bind]
-
 /-- **The run of the direct finish of a regular key** ends in a state that satisfies the
 invariant for the messages of its signing log. -/
 theorem regInv_directRun {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directRun .regular A)) :
     RegInv z.1.sk (z.1.signed.map (·.1)) z.2 := by
   have hs : Sound z.2 := sound_of_mem_support_run _ sound_empty hz
-  rw [directRun_eq_prefix, mem_support_bind_iff] at hz
-  obtain ⟨y, hy, hz⟩ := hz
+  obtain ⟨y, hy, hz⟩ := exists_prefix_of_mem_support hz
   obtain ⟨hmode, -, hinv, -, -⟩ := regInv_prefix hy
-  obtain ⟨a, ha, hsk, -, hsigned, ext, hext, hown, hle⟩ := suffix_run hz
+  obtain ⟨a, ha, -, -, hsk, hsigned, ext, hext, hown, hle⟩ := directSuffix_run hz
   rw [hsk, hsigned]
   have := regInv_advRun hmode _ hinv a ha
   rw [List.nil_append] at this
@@ -402,20 +343,19 @@ not dirty, with a signed message whose accepted digest point has a non-honest ow
 theorem prEvent_directRun_badAt_le (hA : A.QueryBound q qs) (hlt : q + 2 ^ 32 < 2 ^ 160) :
     Pr{let z ← directRun .regular A}[
         ¬ Dirty z.1.sk z.2 ∧ ∃ M ∈ z.1.signed.map (·.1), BadAt z.1.sk z.2 M] ≤ guessBound q := by
-  rw [directRun_eq_prefix]
+  rw [directRun_eq_prefix_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun y hy => ?_
   obtain ⟨hmode, -, hinv, hcount, hpairs⟩ := regInv_prefix hy
   refine le_trans ?_ (prEvent_badAt_le hmode (A.main y.1.2.2.publicKey.encode)
     (isQueryBoundP_main hA _) hlt hinv hcount hpairs)
-  have hsplit : (simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumentedSuffix A (fun _ => pure ()) y.1)).run y.2 =
+  have hsplit : directSuffix A y =
       advRun y.1.2.2 (A.main y.1.2.2.publicKey.encode) y.2 >>= fun a =>
         (simulateQ (ownedRomImpl Owner hashSpec) (do
           let valid ← tagged .verify
             (verify Hashes.oracle y.1.2.2.publicKey.encode a.1.1.1 a.1.1.2)
           return ({ K := y.1.1, S := y.1.2.1, sk := y.1.2.2, M := a.1.1.1, sig := a.1.1.2,
                     signed := a.1.2, valid } : Transcript))).run a.2 := by
-    unfold instrumentedSuffix advRun
+    unfold directSuffix instrumentedSuffix advRun
     simp [simulateQ_bind, StateT.run_bind]
   rw [hsplit]
   refine prEvent_bind_le_prefix _ _ _ _ fun a ha b hb hE => ?_
@@ -546,19 +486,16 @@ variable {A : Adversary} {q qs : ℕ}
 /-- The two 512-bit events and the covered digests, after the sampling of `K` and `S`. -/
 theorem prEvent_regular_body_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 21)
     (K : Vector UInt8 40) (S : Node) :
-    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec) (instrumentedBody .regular A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) (fun _ => pure ())
-        K S)).run OwnedCache.empty}[
+    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
+        (directBody .regular A K S)).run OwnedCache.empty}[
         ((liveHist S z.2).length ≤ qs ∧
           ∃ a ∈ otherTags Owner.honest (isRole S .D) digestTag z.2, Covered (liveHist S z.2) a) ∨
         PairHit (linkID S) (hitP S) z.2 ∨ PairHit (linkC S) hitC z.2] ≤
       q / 2 ^ 162 + (((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
         ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513) := by
-  have hq := isQueryBoundP_instrumentedBody hA .regular
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) (fun _ => pure ()) K S
-  have hfacts : ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec) (instrumentedBody
-      .regular A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-      (fun _ => pure ()) K S)).run OwnedCache.empty), ∀ r : Enc.Role, r = .I ∨ r = .D →
+  have hq := isQueryBoundP_instrumentedBody hA .regular directPre (fun _ => pure ()) K S
+  have hfacts : ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
+      (directBody .regular A K S)).run OwnedCache.empty), ∀ r : Enc.Role, r = .I ∨ r = .D →
       z.2.log.countP (fun e => isRole S r e.2) ≤ q + qs * 2 ^ 32 := by
     intro z hz r hr
     obtain ⟨hzD, hS⟩ := mem_support_run_instrumented_of_body hz
@@ -635,16 +572,12 @@ theorem coverageBound_regular_sharp :
         ∃ a ∈ otherTags Owner.honest (isRole z.1.S .D) digestTag z.2,
           Covered (liveHist z.1.S z.2) a) ∨
       PairHit (linkID z.1.S) (hitP z.1.S) z.2 ∨ PairHit (linkC z.1.S) hitC z.2] ≤
-      q / 2 ^ 162 + regularCoverEta q qs := by
-    unfold directRun
-    rw [instrumented_eq_body]
-    simp only [simulateQ_bind, StateT.run_bind, ownedRomImpl_run_liftM, bind_map_left]
-    refine prEvent_bind_le_of_forall_le _ _ _ fun K =>
-      prEvent_bind_le_of_forall_le _ _ _ fun S => ?_
-    refine (prEvent_mono_of_support _ _ _ fun z hz h => ?_).trans
-      (prEvent_regular_body_le hA hqs K S)
-    rw [(mem_support_run_instrumented_of_body hz).2] at h
-    exact h
+      q / 2 ^ 162 + regularCoverEta q qs :=
+    prEvent_directRun_le_of_body
+      (P := fun S z => ((liveHist S z.2).length ≤ qs ∧
+        ∃ a ∈ otherTags Owner.honest (isRole S .D) digestTag z.2, Covered (liveHist S z.2) a) ∨
+        PairHit (linkID S) (hitP S) z.2 ∨ PairHit (linkC S) hitC z.2)
+      fun K S => prEvent_regular_body_le hA hqs K S
   have hguess := prEvent_directRun_badAt_le hA hlt
   rw [prEvent_directRun_eq] at hbody hguess ⊢
   refine (prEvent_mono_of_support _ _ (fun z =>

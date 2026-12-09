@@ -189,8 +189,7 @@ def bodyH (H : Owner → Hashes (OracleComp ownedGameSpec))
 /-- The body of the instrumented experiment of the direct finish is `bodyH` with the hash
 functions of the owners. -/
 theorem instrumentedBody_eq_bodyH (mode : Mode) (A : Adversary) (K : Vector UInt8 40) (S : Node) :
-    instrumentedBody mode A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S =
+    directBody mode A K S =
       bodyH ownedHashes (keyGen (ownedHashes .keyGen) K S mode) A K S := by
   have hs : ∀ sk, ownedSigningOracle sk =
       ⟨fun M => (·.map Signature.encode) <$> sign (ownedHashes .sign) sk M⟩ := fun sk => by
@@ -587,9 +586,7 @@ theorem isQueryBoundP_oblBody (hA : A.QueryBound q qs) (mode : Mode) (Kl : Vecto
 /-- The run of the experiment for the key `K` and the oblivious run log a query keyed by `K`
 with the same probability. -/
 theorem prEvent_key40_body_eq (mode : Mode) (A : Adversary) (K : Vector UInt8 40) (S : Node) :
-    Pr{let z ← (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, [])}[SecretQueried key40Class z.1.K z.2.2] =
+    Pr{let z ← (simulateQ logImplQ (directBody mode A K S)).run (∅, [])}[SecretQueried key40Class z.1.K z.2.2] =
       Pr{let z ← (simulateQ (oblImpl key40Class) (oblBody mode A zeroKey S)).run (∅, ∅, [])}[
         SecretQueried key40Class K z.2.2.2] := by
   rw [instrumentedBody_eq_bodyH]
@@ -609,8 +606,7 @@ theorem prEvent_key40_body_eq (mode : Mode) (A : Adversary) (K : Vector UInt8 40
 log: the transcript, the final cache, and the points of the hash queries of the adversary and of
 the final verification. -/
 def directRunL (mode : Mode) (A : Adversary) : ProbComp (Transcript × LogState) :=
-  (simulateQ logImplQ (instrumented mode A
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) fun _ => pure ())).run
+  (simulateQ logImplQ (directExp mode A)).run
     (∅, [])
 
 /-- `directRunL` samples `K` and `S` and runs the body of the experiment. -/
@@ -618,10 +614,8 @@ theorem directRunL_eq (mode : Mode) (A : Adversary) :
     directRunL mode A = (do
       let K ← $ᵗ Vector UInt8 40
       let S ← $ᵗ Node
-      (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, [])) := by
-  rw [directRunL, instrumented_eq_body]
+      (simulateQ logImplQ (directBody mode A K S)).run (∅, [])) := by
+  rw [directRunL, directExp_eq_body]
   simp only [simulateQ_bind, StateT.run_bind, logImplQ_run_liftM, bind_map_left]
 
 /-- **The key `K` is not queried** (hop G−1 → G0). For an adversary of cost at most `q`, in
@@ -632,17 +626,13 @@ theorem prEvent_key40_directRunL_le (hA : A.QueryBound q qs) (mode : Mode) :
   rw [directRunL_eq]
   have hcongr := prEvent_bind_congr_of_forall ($ᵗ Vector UInt8 40 : ProbComp _)
     (fun K => ($ᵗ Node : ProbComp Node) >>= fun S =>
-      (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, []))
+      (simulateQ logImplQ (directBody mode A K S)).run (∅, []))
     (fun _ => ($ᵗ Node : ProbComp Node) >>= fun S =>
       (simulateQ (oblImpl key40Class) (oblBody mode A zeroKey S)).run (∅, ∅, []))
     (fun _ z => SecretQueried key40Class z.1.K z.2.2)
     (fun K z => SecretQueried key40Class K z.2.2.2) fun K => by
       have h := prEvent_bind_congr_of_forall ($ᵗ Node : ProbComp Node)
-        (fun S => (simulateQ logImplQ (instrumentedBody mode A
-          (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-          (fun _ => pure ()) K S)).run (∅, []))
+        (fun S => (simulateQ logImplQ (directBody mode A K S)).run (∅, []))
         (fun S => (simulateQ (oblImpl key40Class) (oblBody mode A zeroKey S)).run (∅, ∅, []))
         (fun _ z => SecretQueried key40Class z.1.K z.2.2)
         (fun _ z => SecretQueried key40Class K z.2.2.2)
@@ -1120,9 +1110,7 @@ theorem prEvent_directRunL_le_obl_add (hA : A.QueryBound q qs) (mode : Mode)
          let S ← ($ᵗ Node : ProbComp Node)
          let z ← (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, [])}[
           P z.1 z.2.2.2] + q / 2 ^ 320 := by
-  have hbody : ∀ K S, Pr{let z ← (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, [])}[P z.1 z.2.2] ≤
+  have hbody : ∀ K S, Pr{let z ← (simulateQ logImplQ (directBody mode A K S)).run (∅, [])}[P z.1 z.2.2] ≤
       Pr{let z ← (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, [])}[
           P z.1 z.2.2.2] +
         Pr{let z ← (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, [])}[
@@ -1133,9 +1121,7 @@ theorem prEvent_directRunL_le_obl_add (hA : A.QueryBound q qs) (mode : Mode)
       fun z => P z.1 z.2.2
   have hsum := prEvent_bind_le_add_of_forall_le' ($ᵗ Vector UInt8 40 : ProbComp _)
     (fun K => ($ᵗ Node : ProbComp Node) >>= fun S =>
-      (simulateQ logImplQ (instrumentedBody mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        (fun _ => pure ()) K S)).run (∅, []))
+      (simulateQ logImplQ (directBody mode A K S)).run (∅, []))
     (fun K => ($ᵗ Node : ProbComp Node) >>= fun S =>
       (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, []))
     (fun K => ($ᵗ Node : ProbComp Node) >>= fun S =>
@@ -1143,9 +1129,7 @@ theorem prEvent_directRunL_le_obl_add (hA : A.QueryBound q qs) (mode : Mode)
     (fun _ z => P z.1 z.2.2) (fun _ z => P z.1 z.2.2.2)
     (fun K z => SecretQueried key40Class K z.2.2.2) fun K => by
       have h := prEvent_bind_le_add_of_forall_le' ($ᵗ Node : ProbComp Node)
-        (fun S => (simulateQ logImplQ (instrumentedBody mode A
-          (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-          (fun _ => pure ()) K S)).run (∅, []))
+        (fun S => (simulateQ logImplQ (directBody mode A K S)).run (∅, []))
         (fun S => (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, []))
         (fun S => (simulateQ (oblImpl key40Class) (oblBody mode A K S)).run (∅, ∅, []))
         (fun _ z => P z.1 z.2.2) (fun _ z => P z.1 z.2.2.2)
@@ -1242,16 +1226,13 @@ adversary and of the final verification logged, newest first. Its transcript and
 without the log are the run of `ROM.directRun`. -/
 def directRunQ (mode : Mode) (A : Adversary) :
     ProbComp (Transcript × OwnedCache Owner hashSpec × List Point) :=
-  (simulateQ ownedQlogImpl (instrumented mode A
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) fun _ => pure ())).run
+  (simulateQ ownedQlogImpl (directExp mode A)).run
     (OwnedCache.empty, [])
 
 /-- Dropping the query log gives the run of the direct finish. -/
 theorem map_directRunQ (mode : Mode) (A : Adversary) :
     Prod.map id Prod.fst <$> directRunQ mode A =
-      (simulateQ (ownedRomImpl Owner hashSpec) (instrumented mode A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-        fun _ => pure ())).run OwnedCache.empty :=
+      (simulateQ (ownedRomImpl Owner hashSpec) (directExp mode A)).run OwnedCache.empty :=
   map_run_ownedQlogImpl _ _ _
 
 /-- Dropping the log of owners gives the run against `logImplQ`. -/

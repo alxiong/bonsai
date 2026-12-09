@@ -32,10 +32,13 @@ Plan: `fv/plans/lean-components.md` (item 3, ghost-instrumented games);
 - **Accounting.** From `Adversary.QueryBound A q qs`: the instrumented experiment makes at most
   `q` hash queries with non-honest owners (`isQueryBoundP_instrumented`), and the signing log has
   at most `qs` entries (`signed_length_le_of_mem_support_instrumented`).
-- **Honest owners.** Every point cached at the end of the phase `pre` has an honest owner in the
-  final state (`exists_cache_after_pre`, `exists_cache_of_natural_pre`). A point that is first
-  evaluated in the phase `post` has an honest owner only if no query of the adversary or of the
-  verification sampled it before.
+- **The phase before the adversary.** The experiment is its part up to the end of the phase
+  `pre` (`instrumentedPrefix`) followed by the rest (`instrumentedSuffix`,
+  `instrumented_eq_prefix_bind`). Up to the end of `pre` no hash query has a non-honest owner
+  (`isQueryBoundP_instrumentedPrefix`), and the rest makes at most `q`
+  (`isQueryBoundP_instrumentedSuffix`). So a point sampled in the phase `pre` has an honest owner.
+  A point that is first evaluated in the phase `post` has an honest owner only if no query of the
+  adversary or of the verification sampled it before.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -574,62 +577,15 @@ theorem isQueryBoundP_instrumentedPrefix (mode : Mode)
   exact isQueryBoundP_zero_bind (isQueryBoundP_tagged_of_honest _ rfl _) fun _ =>
     isQueryBoundP_pure _ _ _
 
-variable {mode : Mode} {A : Adversary} {pre : SecretKey → OracleComp gameSpec Unit}
-  {post : Transcript → OracleComp gameSpec Unit}
-
-/-- **Points sampled before the adversary runs have honest owners.** For a run of the
-instrumented experiment with transcript `z.1` and final state `z.2`, let `c` be the cache at the
-end of the phase `pre`. The phase `pre` for the key of the transcript ran to `c` from an earlier
-cache, `c` is part of the final cache, and every point of `c` is logged in the final state with
-an honest owner. -/
-theorem exists_cache_after_pre {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumented mode A pre post)).run OwnedCache.empty)) :
-    ∃ c c₁ : hashSpec.QueryCache,
-      ((), c) ∈ support ((simulateQ hashSpec.romImpl (pre z.1.sk)).run c₁) ∧ c ≤ z.2.cache ∧
-        ∀ point, (c point).isSome = true → ∃ o : Owner, o.honest = true ∧ (o, point) ∈ z.2.log := by
-  rw [instrumented_eq_prefix_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
-  obtain ⟨⟨x, s₁⟩, h₁, h₂⟩ := hz
-  have hsk : z.1.sk = x.2.2 := by
-    have h := mem_support_of_mem_support_simulateQ_run _ _ _ h₂
-    simp only [instrumentedSuffix, mem_support_bind_iff, support_pure,
-      Set.mem_singleton_iff] at h
-    obtain ⟨_, -, _, -, _, -, h⟩ := h
-    rw [h]
-  have hcov : s₁.Covered := covered_of_mem_support_run _ covered_empty h₁
-  have hhon := honest_of_otherCount_eq_zero Owner.honest (Nat.le_zero.mp
-    (otherCount_le_of_mem_support_run Owner.honest (isQueryBoundP_instrumentedPrefix mode pre)
-      OwnedCache.empty h₁))
-  obtain ⟨hlog, hcache⟩ := le_of_mem_support_run _ h₂
-  have hplain : (x, s₁.cache) ∈ support
-      ((simulateQ hashSpec.romImpl (erase (instrumentedPrefix mode pre))).run ∅) := by
-    rw [← show (OwnedCache.empty : OwnedCache Owner hashSpec).cache = ∅ from rfl,
-      ← map_run_simulateQ_ownedRomImpl, support_map]
-    exact ⟨(x, s₁), h₁, rfl⟩
-  simp only [instrumentedPrefix, erase_bind, erase_liftM, erase_tagged, erase_pure,
-    simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure, StateT.run_pure,
-    support_pure, Set.mem_singleton_iff, Prod.mk.injEq] at hplain
-  obtain ⟨_, -, _, -, ⟨sk, c₁⟩, -, ⟨_, c⟩, hpre, ⟨-, -, rfl⟩, rfl⟩ := hplain
-  rw [hsk]
-  exact ⟨_, c₁, hpre, hcache, fun point hp =>
-    let ⟨o, ho⟩ := hcov point hp
-    ⟨o, hhon _ ho, hlog.subset ho⟩⟩
-
-/-- **A phase before the adversary that evaluates the honest structure gives it honest owners.**
-Let the phase `pre` be a specification-style computation `g sk`, natural in the monad. For a run
-of the instrumented experiment there is a cache `c`, part of the final cache, that settles
-`g sk` for the key of the transcript, and all of whose points are logged in the final state with
-an honest owner. So every point that `g sk` evaluates is sampled by an honest owner. -/
-theorem exists_cache_of_natural_pre
-    {g : SecretKey → (m : Type → Type) → [Monad m] → Hashes m → m Unit}
-    (hg : ∀ sk, Natural (g sk)) {z : Transcript × OwnedCache Owner hashSpec}
-    (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumented mode A (fun sk => g sk (OracleComp gameSpec) Hashes.oracle) post)).run
-        OwnedCache.empty)) :
-    ∃ c : hashSpec.QueryCache, c ≤ z.2.cache ∧ g z.1.sk Option (Hashes.ofCache c) = some () ∧
-      ∀ point, (c point).isSome = true → ∃ o : Owner, o.honest = true ∧ (o, point) ∈ z.2.log := by
-  obtain ⟨c, c₁, hpre, hle, hown⟩ := exists_cache_after_pre hz
-  exact ⟨c, hle, (hg _).ofCache_of_mem_support_run hpre, hown⟩
+/-- From the adversary on, the instrumented experiment makes at most `q` hash queries with
+non-honest owners. -/
+theorem isQueryBoundP_instrumentedSuffix {A : Adversary} {q qs : ℕ} (hA : A.QueryBound q qs)
+    (post : Transcript → OracleComp gameSpec Unit) (x : Vector UInt8 40 × Node × SecretKey) :
+    IsQueryBoundP (instrumentedSuffix A post x) (IsOtherQuery Owner.honest) q := by
+  unfold instrumentedSuffix
+  exact isQueryBoundP_adversary_verify (hA.hash _) x.2.2 _ fun z valid =>
+    isQueryBoundP_zero_bind (isQueryBoundP_tagged_of_honest _ rfl _) fun _ =>
+      isQueryBoundP_pure _ _ _
 
 end Prefix
 

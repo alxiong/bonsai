@@ -713,18 +713,15 @@ the adversary is covered by at most `qs` digests of the signing oracle, or a ran
 guessed, or a first-stage digest was guessed, or two first-stage digests collide. -/
 theorem prEvent_body_events_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
     (K : Vector UInt8 40) (S : Node) :
-    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec) (instrumentedBody .custody A
-        (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) (fun _ => pure ())
-        K S)).run OwnedCache.empty}[
+    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
+        (directBody .custody A K S)).run OwnedCache.empty}[
         CovHit S qs z.2 ∨ PairHit (linkG S) (hitG S) z.2 ∨ PairHit (linkP S) (hitP S) z.2 ∨
           PairHit (linkC S) hitC z.2] ≤
       q / 2 ^ 163 + (q / 2 ^ 160 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) := by
-  have hq := isQueryBoundP_instrumentedBody hA .custody
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) (fun _ => pure ()) K S
+  have hq := isQueryBoundP_instrumentedBody hA .custody directPre (fun _ => pure ()) K S
   -- the facts of every run
-  have hfacts : ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec) (instrumentedBody
-      .custody A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
-      (fun _ => pure ()) K S)).run OwnedCache.empty),
+  have hfacts : ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
+      (directBody .custody A K S)).run OwnedCache.empty),
       Sound z.2 ∧ SignInv z.1.sk (z.1.signed.map (·.1)) z.2 ∧
         (∀ o p, (o, p) ∈ z.2.log → o.honest = true → isMsgPoint z.1.sk.S p = true →
           o = Owner.sign) ∧
@@ -813,16 +810,11 @@ theorem coverageBound_custody : CoverageBound .custody Coverage.custodyCoverBoun
   have hbody : Pr{let z ← directRun .custody A}[
       CovHit z.1.S qs z.2 ∨ PairHit (linkG z.1.S) (hitG z.1.S) z.2 ∨
         PairHit (linkP z.1.S) (hitP z.1.S) z.2 ∨ PairHit (linkC z.1.S) hitC z.2] ≤
-      q / 2 ^ 163 + (q / 2 ^ 160 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) := by
-    unfold directRun
-    rw [instrumented_eq_body]
-    simp only [simulateQ_bind, StateT.run_bind, ownedRomImpl_run_liftM, bind_map_left]
-    refine prEvent_bind_le_of_forall_le _ _ _ fun K =>
-      prEvent_bind_le_of_forall_le _ _ _ fun S => ?_
-    refine (prEvent_mono_of_support _ _ _ fun z hz h => ?_).trans
-      (prEvent_body_events_le hA hqs K S)
-    rw [(mem_support_run_instrumented_of_body hz).2] at h
-    exact h
+      q / 2 ^ 163 + (q / 2 ^ 160 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) :=
+    prEvent_directRun_le_of_body
+      (P := fun S z => CovHit S qs z.2 ∨ PairHit (linkG S) (hitG S) z.2 ∨
+        PairHit (linkP S) (hitP S) z.2 ∨ PairHit (linkC S) hitC z.2)
+      fun K S => prEvent_body_events_le hA hqs K S
   rw [prEvent_directRun_eq] at hbody
   calc Pr{let z ← directRunQ .custody A}[CoveredWin (z.1, z.2.1)]
       ≤ Pr{let z ← directRunQ .custody A}[

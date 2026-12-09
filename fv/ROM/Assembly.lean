@@ -83,8 +83,7 @@ theorem bound_of_coverage (h : CoverageBound mode bCover) :
     Statements.Bound mode 3 0 fun q qs =>
       q / 2 ^ 320 + 2 / 2 ^ exhaustionBits + siblingBound mode q + bCover q qs := by
   intro A q qs hs hA
-  rw [advantage_eq_prEvent_instrumented mode A
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) fun _ => pure ()]
+  rw [advantage_eq_prEvent_instrumented mode A directPre fun _ => pure ()]
   change Pr{let z ← directRun mode A}[z.1.wins = true] ≤ _
   refine (prEvent_mono_of_support _ _ _ fun z hz hwin => win_cases hz hwin).trans ?_
   refine ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_collisionWin_le hA)

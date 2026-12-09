@@ -27,6 +27,8 @@ namespace `ROM.Coverage`.
   sampled is logged before it or by an honest owner (`xd`).
 - `signInv_ext`, `signInv_sign`: the invariant is kept by queries of other owners and by a run
   of the signing oracle of a custody key.
+- `prefix_not_msg`: at the end of the phase before the adversary, in both key modes, no logged
+  point is message-dependent.
 - `run_facts`: every run of the direct finish of a custody key ends in a sound state that
   satisfies the invariant for the messages of its signing log, and in which every
   message-dependent point with an honest owner was sampled by the signing oracle.
@@ -352,6 +354,20 @@ theorem adversary_stage_inv (hmode : sk.mode = .custody) {α : Type}
     have := signInv_sign hmode hinv hs M hz
     simpa using this
 
+/-- **The state before the adversary holds no message-dependent point**, in both key modes: key
+generation and the honest structure evaluate no message-dependent call. -/
+theorem prefix_not_msg {mode : Mode}
+    {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
+    (hy : y ∈ support (directPrefix mode)) : ∀ e ∈ y.2.log, isMsgPoint y.1.2.2.S e.2 = false := by
+  intro e he
+  have hp := directPrefix_facts hy
+  rcases hp.evaluated (tableOf_agrees y.2.cache) e he with ⟨q, hq, hqp⟩ | ⟨q, hq, hqp⟩
+  · have := not_msg_keyGen (Hashes.ofTable (tableOf y.2.cache)) y.1.1 y.1.2.1 mode q hq
+    rwa [hqp, ← hp.S_mode.1] at this
+  · have := not_msg_structureOn (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds allPositions
+      q hq
+    rwa [hqp] at this
+
 /-- **The run of the direct finish of a custody key.** Every run ends in a sound state that
 satisfies the invariant of the signing oracle for the messages of the signing log, and in which
 every message-dependent point with an honest owner was sampled by the signing oracle: key
@@ -361,63 +377,31 @@ theorem run_facts {z : Transcript × OwnedCache Owner hashSpec}
     Sound z.2 ∧ SignInv z.1.sk (z.1.signed.map (·.1)) z.2 ∧
       ∀ o p, (o, p) ∈ z.2.log → o.honest = true → isMsgPoint z.1.sk.S p = true →
         o = Owner.sign := by
-  have hSm := sk_S_mode_of_mem_support hz
-  have hf := tableOf_agrees z.2.cache
-  unfold directRun instrumented at hz
-  simp only [simulateQ_bind, StateT.run_bind, mem_support_bind_iff, simulateQ_pure,
-    StateT.run_pure, support_pure, Set.mem_singleton_iff, ownedRomImpl_run_liftM, support_map,
-    Set.mem_image, tagged_pure] at hz
-  obtain ⟨_, ⟨K, -, rfl⟩, _, ⟨S, -, rfl⟩, ⟨sk, s₁⟩, hk, ⟨_, s₁'⟩, hp, ⟨⟨⟨M, sig⟩, signed⟩, s₂⟩,
-    ha, ⟨valid, s₃⟩, hv, _, rfl, rfl⟩ := hz
-  dsimp only at hk hp ha hv hSm hf ⊢
-  obtain ⟨hS, hmode⟩ := hSm
-  obtain ⟨hkrun, extk, hextk, hownk⟩ := tagged_run _ _ hk
-  obtain ⟨hprun, extp, hextp, hownp⟩ := tagged_run _ _ hp
-  have hs₁ : Sound s₁ := sound_of_mem_support_run _ sound_empty hk
-  have hs₁' : Sound s₁' := sound_of_mem_support_run _ hs₁ hp
-  have hnosign : ∀ e ∈ s₁'.log, e.1 ≠ Owner.sign := by
-    intro e he
-    rw [hextp, hextk] at he
-    simp only [List.mem_append] at he
-    rcases he with he | he | he
-    · rw [(hownp e he).1]
-      exact nofun
-    · rw [(hownk e he).1]
-      exact nofun
-    · simp [OwnedCache.empty] at he
-  obtain ⟨hs₂, hinv₂⟩ := adversary_stage_inv hmode _ hs₁' (signInv_of_no_sign hnosign) ha
-  obtain ⟨exta, hexta, howna⟩ := adversary_stage sk _ hs₁'.logged ha
-  obtain ⟨-, extv, hextv, hownv⟩ := tagged_run _ _ hv
-  have hs₃ : Sound s₃ := sound_of_mem_support_run _ hs₂ hv
-  have h12 : s₁.cache ≤ s₁'.cache := (le_of_mem_support_run _ hp).2
-  have h23 : s₁'.cache ≤ s₂.cache := (le_of_mem_support_run _ ha).2
-  have h34 : s₂.cache ≤ s₃.cache := (le_of_mem_support_run _ hv).2
-  refine ⟨hs₃, signInv_ext hinv₂ hs₂ h34 hextv fun e he => ?_, fun o p hmem ho hm => ?_⟩
-  · rw [(hownv e he).1]
+  have hs : Sound z.2 := sound_of_mem_support_run _ sound_empty hz
+  obtain ⟨y, hy, hz⟩ := exists_prefix_of_mem_support hz
+  have hp := directPrefix_facts hy
+  have hsy : Sound y.2 := sound_of_mem_support_run _ sound_empty hy
+  obtain ⟨a, ha, -, -, hsk, hsigned, ext, hext, hown, hle⟩ := directSuffix_run hz
+  have hnosign : ∀ e ∈ y.2.log, e.1 ≠ Owner.sign := fun e he h => by
+    rcases hp.owner e he with h' | h' <;> rw [h'] at h <;> cases h
+  obtain ⟨hsa, hinva⟩ := adversary_stage_inv hp.S_mode.2 _ hsy (signInv_of_no_sign hnosign) ha
+  obtain ⟨exta, hexta, howna⟩ := adversary_stage _ _ hsy.logged ha
+  rw [hsk, hsigned]
+  refine ⟨hs, signInv_ext hinva hsa hle hext fun e he => ?_, fun o p hmem ho hm => ?_⟩
+  · rw [hown e he]
     exact nofun
-  · rw [hextv, hexta, hextp, hextk] at hmem
+  · rw [hext, hexta] at hmem
     simp only [List.mem_append] at hmem
-    rcases hmem with h | h | h | h | h
-    · rw [show o = Owner.verify from (hownv _ h).1] at ho
+    rcases hmem with h | h | h
+    · rw [show o = Owner.verify from hown _ h] at ho
       cases ho
     · rcases howna _ h with h' | ⟨h', -⟩
       · rw [show o = Owner.adversary from h'] at ho
         cases ho
       · exact h'
-    · obtain ⟨q, hq, hqp⟩ := (natural_honestStructure sk).sampled_mem_trace hprun
-        (agreesWithFn_of_le (h23.trans h34) hf) (hownp _ h).2
-        (hs₁'.logged _ (by rw [hextp]; exact List.mem_append_left _ h))
-      have := not_msg_structureOn (Hashes.ofTable (tableOf s₃.cache)) sk.toSeeds allPositions q hq
-      rw [hqp] at this
-      rw [show sk.toSeeds.S = sk.S from rfl, hm] at this
+    · have := prefix_not_msg hy _ h
+      rw [hm] at this
       cases this
-    · obtain ⟨q, hq, hqp⟩ := (natural_keyGen K S .custody).sampled_mem_trace hkrun
-        (agreesWithFn_of_le (h12.trans (h23.trans h34)) hf) (hownk _ h).2
-        (hs₁.logged _ (by rw [hextk]; exact List.mem_append_left _ h))
-      have := not_msg_keyGen (Hashes.ofTable (tableOf s₃.cache)) K S .custody q hq
-      rw [hqp, ← hS, hm] at this
-      cases this
-    · simp [OwnedCache.empty] at h
 
 end Run
 

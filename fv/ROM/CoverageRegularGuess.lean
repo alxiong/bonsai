@@ -291,37 +291,6 @@ theorem guessPot_sign_le (hmode : sk.mode = .regular) (h : RegInv sk signed s) (
 
 /-! ## The adversary's stage -/
 
-/-- The adversary's stage against the random oracle with owners. -/
-noncomputable abbrev advRun (sk : SecretKey) {α : Type} (oa : OracleComp (gameSpec + signSpec) α)
-    (s : OwnedCache Owner hashSpec) :
-    ProbComp ((α × QueryLog signSpec) × OwnedCache Owner hashSpec) :=
-  (simulateQ (ownedRomImpl Owner hashSpec)
-    (runWithLoggedOracle (ownedSigningOracle sk) (simulateQ advTagImpl oa))).run s
-
-/-- An ambient query of the adversary, then the rest. -/
-theorem advRun_ambient (sk : SecretKey) {α : Type} (t : gameSpec.Domain) (t' : ownedGameSpec.Domain)
-    (cast : ownedGameSpec.Range t' → gameSpec.Range t)
-    (ht : advTagImpl (.inl t) = cast <$> liftM ((ownedGameSpec + signSpec).query (.inl t')))
-    (k : gameSpec.Range t → OracleComp (gameSpec + signSpec) α) (s : OwnedCache Owner hashSpec) :
-    advRun sk (liftM ((gameSpec + signSpec).query (.inl t)) >>= k) s =
-      (ownedRomImpl Owner hashSpec t').run s >>= fun z => advRun sk (k (cast z.1)) z.2 := by
-  unfold advRun
-  rw [simulateQ_bind, simulateQ_spec_query, ht, runWithLoggedOracle_def, simulateQ_bind,
-    simulateQ_map, simulateQ_spec_query]
-  simp [QueryImpl.passthrough_add, runWithLoggedOracle_def]
-
-/-- A signing query of the adversary, then the rest. -/
-theorem advRun_sign (sk : SecretKey) {α : Type} (M : Bytes)
-    (k : Option Bytes → OracleComp (gameSpec + signSpec) α) (s : OwnedCache Owner hashSpec) :
-    advRun sk (liftM ((gameSpec + signSpec).query (.inr M)) >>= k) s =
-      (simulateQ (ownedRomImpl Owner hashSpec) (ownedSigningOracle sk M)).run s >>= fun z =>
-        (fun z' => ((z'.1.1, ⟨M, z.1⟩ :: z'.1.2), z'.2)) <$> advRun sk (k z.1) z.2 := by
-  unfold advRun
-  rw [simulateQ_bind, simulateQ_spec_query,
-    show advTagImpl (.inr M) = liftM ((ownedGameSpec + signSpec).query (.inr M)) from rfl,
-    runWithLoggedOracle_def, simulateQ_bind, simulateQ_spec_query]
-  simp [QueryImpl.passthrough_add, runWithLoggedOracle_def]
-
 /-- **The expected potential at the end of the adversary's stage**, for an adversary with at most
 `n` hash queries left. -/
 theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ ⊤)
