@@ -147,7 +147,7 @@ operation, and at another point it is answered with zeros. A query of another ow
 F is answered by `ops.cls`, and at another point by the main cache. -/
 def labStep (S : Node) (ops : LabOps γ) (o : Owner) : (t : Point) → StateT (LBase γ) ProbComp t.Out
   | .blake2s i =>
-    match fCall S i with
+    match cellOf S (.blake2s i) with
     | some (A, X) =>
       if o = .post then
         (if X = zeroNode then toOut i <$> ops.rd A else (fun _ => toOut i zeroNode) <$> ops.tc A)
@@ -175,42 +175,26 @@ theorem labImpl_run_inr (S : Node) (ops : LabOps γ) (o : Owner) (t : Point) (st
     (labImpl S ops (.inr (o, t))).run st =
       (fun z => (z.1, (z.2, qlogStep o t st.2))) <$> (labStep S ops o t).run st.1 := rfl
 
-/-- The point is a call of F under `S`, or it is not. -/
-def IsCellPoint (S : Node) (t : Point) : Prop := ∃ A X, t = .blake2s (fBytes S A X)
-
-instance (S : Node) (t : Point) : Decidable (IsCellPoint S t) :=
-  match t with
-  | .blake2s i =>
-    match h : fCall S i with
-    | some (A, X) => isTrue ⟨A, X, by rw [eq_of_fCall h]⟩
-    | none => isFalse fun ⟨A, X, e⟩ => by
-        obtain rfl := Point.blake2s.inj e
-        rw [fCall_fBytes] at h
-        cases h
-  | .blake2b _ => isFalse fun ⟨_, _, e⟩ => by cases e
-  | .blake2bKey40 _ _ => isFalse fun ⟨_, _, e⟩ => by cases e
-  | .blake2bKey20 _ _ => isFalse fun ⟨_, _, e⟩ => by cases e
-
 theorem labStep_cell_post_read (S : Node) (ops : LabOps γ) (A : Address) :
     labStep S ops .post (.blake2s (fBytes S A zeroNode)) = toOut _ <$> ops.rd A := by
-  simp only [labStep, fCall_fBytes, ↓reduceIte]
+  simp only [labStep, cellOf_F, ↓reduceIte]
 
 theorem labStep_cell_post_touch (S : Node) (ops : LabOps γ) (A : Address) {X : Node}
     (hX : X ≠ zeroNode) :
     labStep S ops .post (.blake2s (fBytes S A X)) = (fun _ => toOut _ zeroNode) <$> ops.tc A := by
-  simp only [labStep, fCall_fBytes, hX, ↓reduceIte]
+  simp only [labStep, cellOf_F, hX, ↓reduceIte]
 
 theorem labStep_cell (S : Node) (ops : LabOps γ) {o : Owner} (ho : o ≠ .post) (A : Address)
     (X : Node) : labStep S ops o (.blake2s (fBytes S A X)) = ops.cls o A X (fBytes S A X) := by
-  simp only [labStep, fCall_fBytes, ho, ↓reduceIte]
+  simp only [labStep, cellOf_F, ho, ↓reduceIte]
 
 theorem labStep_of_not_cell (S : Node) (ops : LabOps γ) {o : Owner} (ho : o ≠ .post) {t : Point}
     (ht : ¬ IsCellPoint S t) : labStep S ops o t = pubOp t := by
   cases t with
   | blake2s i =>
-    cases h : fCall S i with
+    cases h : cellOf S (.blake2s i) with
     | none => simp only [labStep, h, ho, ↓reduceIte]
-    | some AX => exact (ht ⟨AX.1, AX.2, by rw [eq_of_fCall h]⟩).elim
+    | some AX => exact (ht ⟨AX.1, AX.2, eq_of_cellOf h⟩).elim
   | blake2b i => simp only [labStep, ho, ↓reduceIte]
   | blake2bKey40 k i => simp only [labStep, ho, ↓reduceIte]
   | blake2bKey20 k i => simp only [labStep, ho, ↓reduceIte]
@@ -219,9 +203,9 @@ theorem labStep_post_of_not_cell (S : Node) (ops : LabOps γ) {t : Point}
     (ht : ¬ IsCellPoint S t) : labStep S ops .post t = pure (zeroAnswer t) := by
   cases t with
   | blake2s i =>
-    cases h : fCall S i with
+    cases h : cellOf S (.blake2s i) with
     | none => simp only [labStep, h, ↓reduceIte]
-    | some AX => exact (ht ⟨AX.1, AX.2, by rw [eq_of_fCall h]⟩).elim
+    | some AX => exact (ht ⟨AX.1, AX.2, eq_of_cellOf h⟩).elim
   | blake2b i => simp only [labStep, ↓reduceIte]
   | blake2bKey40 k i => simp only [labStep, ↓reduceIte]
   | blake2bKey20 k i => simp only [labStep, ↓reduceIte]

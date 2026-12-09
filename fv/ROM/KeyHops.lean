@@ -343,20 +343,6 @@ theorem sim_force20 (o : Owner) (k : Seeds) (prf' : Node) :
   sibling _ := rfl
   randomizer _ _ := rfl
 
-theorem secretCall_G (S : Node) (A : Address) (V : Node) (c : UInt32) :
-    secretCall S (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c) = none := by
-  have h := Enc.decode_G S S A V c
-  simp only [Call.point] at h
-  unfold secretCall
-  rw [h]
-
-theorem secretCall_H (S : Node) (A : Address) (L R : Node) :
-    secretCall S (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray) = none := by
-  have h := Enc.decode_H S S A L R
-  simp only [Call.point] at h
-  unfold secretCall
-  rw [h]
-
 /-- Forcing the payload of F at the addresses of secrets to SK.seed: the honest computations
 with any SK.seed and the forced hash functions are those with the true SK.seed. -/
 theorem sim_forceSeed (o : Owner) (k : Seeds) (s' : Node) :

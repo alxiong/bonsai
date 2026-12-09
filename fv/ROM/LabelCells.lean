@@ -414,20 +414,14 @@ theorem pubSim_dropCells (S prf : Node) (o : Owner) :
     intro t ht
     rw [simulateQ_spec_query]
     simp [dropCells, ht]
-  have hb : ∀ i, ¬ IsCellPoint S (.blake2b i) := fun i ⟨_, _, e⟩ => by cases e
-  have hk : ∀ k i, ¬ IsCellPoint S (.blake2bKey20 k i) := fun k i ⟨_, _, e⟩ => by cases e
-  have hs : ∀ i, fCall S i = none → ¬ IsCellPoint S (.blake2s i) := fun i hi ⟨A, X, e⟩ => by
-    obtain rfl := Point.blake2s.inj e
-    rw [fCall_fBytes] at hi
-    cases hi
   exact {
-    roleG := fun A V c => hq _ (hs _ (fCall_G S A V c))
-    roleH := fun A L R => hq _ (hs _ (fCall_H S A L R))
-    roleT := fun A X => congrArg (first20 <$> ·) (hq _ (hb _))
-    roleI := fun R pk M => hq _ (hb _)
-    roleD := fun R d => hq _ (hb _)
-    sibling := fun A => congrArg (first20 <$> ·) (hq _ (hk _ _))
-    randomizer := fun M c => congrArg (first20 <$> ·) (hq _ (hk _ _)) }
+    roleG := fun A V c => hq _ (not_isCellPoint_of_cellOf (cellOf_G S A V c))
+    roleH := fun A L R => hq _ (not_isCellPoint_of_cellOf (cellOf_H S A L R))
+    roleT := fun A X => congrArg (first20 <$> ·) (hq _ (not_isCellPoint_of_cellOf rfl))
+    roleI := fun R pk M => hq _ (not_isCellPoint_of_cellOf rfl)
+    roleD := fun R d => hq _ (not_isCellPoint_of_cellOf rfl)
+    sibling := fun A => congrArg (first20 <$> ·) (hq _ (not_isCellPoint_of_cellOf rfl))
+    randomizer := fun M c => congrArg (first20 <$> ·) (hq _ (not_isCellPoint_of_cellOf rfl)) }
 
 /-- Dropping the honest calls of F leaves the cell operations. -/
 theorem simulateQ_dropCells_post (S : Node) (t : Point) :

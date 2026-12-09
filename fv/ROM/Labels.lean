@@ -16,8 +16,6 @@ hidden; the hidden-input events); `fv/plans/roadblocks.md` (RB-R2).
   the honest call of F at `A`. A chain step has the step below it as parent, step 0 has the
   one-time secret, and a FORS leaf has its FORS secret. Every other address has no parent: the
   honest payload there is SK.seed.
-- `fCall S input` reads the address and the payload of a call of F under the public seed `S`
-  from the input bytes of BLAKE2s.
 - `LabCache` holds the drawn labels, as a cache of the lazy random oracle on addresses.
 - `Expected s lab A X` says that `X` is the honest payload at `A`: the label of the parent, or
   the secret `s` where there is no parent.
@@ -89,48 +87,7 @@ theorem par_chainCell_succ (p : Position) (i t : ℕ) (ht : t < 2 ^ 32) :
   | zero => exact par_chainStep_zero p i
   | succ t => exact par_chainStep_succ p i t ht
 
-/-! ## Calls of F as points -/
-
-/-- The address and the payload of the call of F under the public seed `S` whose input bytes are
-`input`, if there is one. -/
-def fCall (S : Node) (input : Bytes) : Option (Address × Node) :=
-  match Enc.decode S (.blake2s input) with
-  | some (.F S' A X) => if S' = S ∧ fBytes S A X = input then some (A, X) else none
-  | _ => none
-
-theorem fCall_fBytes (S : Node) (A : Address) (X : Node) :
-    fCall S (fBytes S A X) = some (A, X) := by
-  have h := Enc.decode_F S S A X
-  rw [point_F] at h
-  simp [fCall, h]
-
-theorem eq_of_fCall {S : Node} {input : Bytes} {A : Address} {X : Node}
-    (h : fCall S input = some (A, X)) : input = fBytes S A X := by
-  unfold fCall at h
-  split at h
-  · next S' A' X' _ =>
-    split at h
-    · next hc =>
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
-      exact hc.2.symm
-    · cases h
-  · cases h
-
-/-- The bytes of a call of G are not the bytes of a call of F. -/
-theorem fCall_G (S : Node) (A : Address) (V : Node) (c : UInt32) :
-    fCall S (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c) = none := by
-  have h := Enc.decode_G S S A V c
-  simp only [Call.point] at h
-  unfold fCall
-  rw [h]
-
-/-- The bytes of a call of H are not the bytes of a call of F. -/
-theorem fCall_H (S : Node) (A : Address) (L R : Node) :
-    fCall S (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray) = none := by
-  have h := Enc.decode_H S S A L R
-  simp only [Call.point] at h
-  unfold fCall
-  rw [h]
+/-! ## Answers at points of BLAKE2s -/
 
 /-- The zero node. -/
 def zeroNode : Node := Vector.replicate 20 0
@@ -253,7 +210,7 @@ cache. -/
 def labMergeFn (S s : Node) (main : hashSpec.QueryCache) (lab : LabCache) :
     (t : Point) → Option t.Out
   | .blake2s i =>
-    match fCall S i with
+    match cellOf S (.blake2s i) with
     | some (A, X) => if Expected s lab A X then (lab A).map (toOut i) else main (.blake2s i)
     | none => main (.blake2s i)
   | .blake2b i => main (.blake2b i)
@@ -285,7 +242,7 @@ theorem labMerge_apply_expected {S s : Node} (main : hashSpec.QueryCache) {lab :
     {A : Address} {X : Node} (h : Expected s lab A X) :
     labMerge S s main lab (.blake2s (fBytes S A X)) = (lab A).map (toOut _) := by
   show labMergeFn S s main lab (.blake2s (fBytes S A X)) = _
-  simp only [labMergeFn, fCall_fBytes]
+  simp only [labMergeFn, cellOf_F]
   exact ite_eq_left_of_eq_true _ _ (eq_true h)
 
 /-- The merged cache at a point of F with another payload reads the main cache. -/
@@ -293,7 +250,7 @@ theorem labMerge_apply_not_expected {S s : Node} (main : hashSpec.QueryCache) {l
     {A : Address} {X : Node} (h : ¬ Expected s lab A X) :
     labMerge S s main lab (.blake2s (fBytes S A X)) = main (.blake2s (fBytes S A X)) := by
   show labMergeFn S s main lab (.blake2s (fBytes S A X)) = _
-  simp only [labMergeFn, fCall_fBytes]
+  simp only [labMergeFn, cellOf_F]
   exact ite_eq_right_of_eq_false _ _ (eq_false h)
 
 /-- The merged cache at a point that is not a call of F with its honest payload. -/
@@ -302,14 +259,13 @@ theorem labMerge_apply_of_not (S s : Node) (main : hashSpec.QueryCache) (lab : L
     labMerge S s main lab t = main t := by
   cases t with
   | blake2s i =>
-    cases hi : fCall S i with
+    cases hi : cellOf S (.blake2s i) with
     | none =>
       show labMergeFn S s main lab (.blake2s i) = _
       simp only [labMergeFn, hi]
     | some AX =>
       obtain ⟨A, X⟩ := AX
-      have hi' := eq_of_fCall hi
-      subst hi'
+      obtain rfl := Point.blake2s.inj (eq_of_cellOf hi)
       exact labMerge_apply_not_expected main (h A X rfl)
   | blake2b i => rfl
   | blake2bKey40 k i => rfl

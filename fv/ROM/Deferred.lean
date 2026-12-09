@@ -255,14 +255,6 @@ theorem prEvent_mask_eq_defer (S : Node) {α : Type} (oa : OracleComp ownedGameS
 
 /-! ## Guesses in the query log -/
 
-/-- The address and the payload of the call of F under `S` at the point `t`, if there is one. -/
-def cellOf (S : Node) : Point → Option (Address × Node)
-  | .blake2s i => fCall S i
-  | _ => none
-
-theorem cellOf_F (S : Node) (A : Address) (X : Node) :
-    cellOf S (.blake2s (fBytes S A X)) = some (A, X) := fCall_fBytes S A X
-
 /-- The point is a call of F at an address whose parent is `B`: a guess of the label of `B`. -/
 def guessAt (S : Node) (B : Address) (t : Point) : Bool :=
   (cellOf S t).any fun AX => par AX.1 == some B
