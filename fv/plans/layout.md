@@ -57,7 +57,7 @@ fv/
     T6.lean                  -- planned, header only: T6 (compositional finish)
   Bonsai/                    -- Bonsai-specific standard-model proofs; must not import Oracle or ROM/
     -- the specification
-    Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
+    Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1); a point that decodes to a digit-hash call is a point of BLAKE2s: `blake2s_of_decode_G`
     Bits.lean                -- bits, digits and FORS indices: the one home of the lemmas about `bit`, `bits`, `digit`
     Positions.lean           -- `position`, the path `pathPos`, `sigLayer`, `Live`, live positions and the mask
     Sizes.lean               -- sizes and the offset table of spec section 7; the number of live positions
@@ -101,13 +101,14 @@ fv/
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
-    Collision.lean           -- the random oracle with owners; collisions at honest points: `prEvent_honestCollision_le`
+    Collision.lean           -- the random oracle with owners; collisions at honest points: `prEvent_honestCollision_le`; potentials: `Credit`, `Credit.prEvent_le`, `Credit.or`
     Presample.lean           -- sampling the random oracle in advance
-    Target.lean              -- fresh samples that hit targets designated after a first phase: `prEvent_bind_targetHit_le`
+    Target.lean              -- fresh samples that hit targets designated after a first phase: `prEvent_bind_targetHit_le`; the potential of a fresh hit charged at the points of a class: `credit_freshHit`
     Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point
     CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history that keeps some honest answers: `prEvent_keptHit_le`, and `prEvent_coveredHit_le` for a history that keeps all
-    CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`
-    JointPotential.lean      -- potentials that add: `Credit`, `Credit.or`; a fresh hit charged at the points of a class, with a pair hit, on one budget: `prEvent_freshHit_or_pairHit_le`
+    CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`; its potential: `credit_pair`
+    JointPotential.lean      -- a fresh hit charged at the points of a class, with a pair hit, on one budget: `prEvent_freshHit_or_pairHit_le`
+    Stopped.lean             -- a handler stopped at a state predicate: `stopAt`; observations that are fixed from a stopping state on: `map_run_stopAt_evalDistEq`
     -- the experiment
     Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript; `zeroOut`
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
@@ -118,7 +119,7 @@ fv/
     -- the residual events
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
     Digit.lean               -- the digit-hash target: the residual event `digitCollision`
-    Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`
+    Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`; the forged point with its address: `Sibling.siblingHit_of_residualWin`
     SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2); `CoverageBound`
     -- the key hops
     KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed (`seedClass`, over `Bonsai.secretCall`)
@@ -135,10 +136,10 @@ fv/
     CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2, with live positions: `avgCov₂_le_of_live`
     CoverageCalls.lean       -- a cache that settles `sign` holds the randomizer, I and D points of counter 0
     CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
-    CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
+    CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`; the events of a run other than a guessed randomizer: `Coverage.prEvent_body_rest_le`
     CoverageRegularSearch.lean -- PROB1 in the ROM: one randomizer search against prepared randomizers
     CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
-    CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
+    CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries; the budget of the digest queries: `Coverage.expected_guessCount_le`
     CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
     -- the leakage statement
     LeakageCount.lean        -- LEAK, PROB1 for the leaked count: the accepted digest is independent of the number of rejected randomizers
@@ -147,7 +148,10 @@ fv/
     -- the shared-budget finish (proof-shared-budget.md)
     SharedBudget.lean        -- one target per point (`Shared.jointTarget`); the target hits on one budget, with the guessed randomizers of a custody key: `prEvent_targetWin_le`, `prEvent_targetWin_or_guess_le`
     SharedRegular.lean       -- regular keys: the accepted randomizers charged at the digest points, on the budget of the target hits: `prEvent_targetWin_or_badAt_le`
-    SharedAssembly.lean      -- the assembly of the shared-budget finish: `sharedBound_custody`, `sharedBound_regular`, `custodyBoundShared`, `regularBoundShared`
+    SharedAssembly.lean      -- the assembly with the query keyed by SK.prf on a budget of its own: `sharedBound_custody`, `sharedBound_regular`, `custodyBoundShared`, `regularBoundShared`
+    PrfCost.lean             -- the cost of a query log for SK.prf (`prfCost`) and its expectation: `tsum_prfCost_directRunL_le`
+    SharedPrf.lean           -- the query keyed by SK.prf on the budget of the target hits and the randomizers, by stopping the run: `prEvent_targetWin_or_guess_or_prf_le`, `prEvent_targetWin_or_badAt_or_prf_le`
+    SharedPrfAssembly.lean   -- the assembly with the query keyed by SK.prf on the shared budget: `prfBound_custody`, `prfBound_regular`, `custodyBoundPrf`, `regularBoundPrf`
     -- planned, header only
     B1.lean                  -- B1 (compositional finish)
     B2.lean                  -- B2 (compositional finish)
@@ -158,7 +162,7 @@ fv/
   Numerics/                  -- certified evaluation
     Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
     Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]
-    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish and of the coverage bound of regular keys
+    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish, of the coverage bound of regular keys and of the two assemblies of the shared-budget finish
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
