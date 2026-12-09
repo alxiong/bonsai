@@ -318,3 +318,35 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the exhaustion term of $\eta$ is the bound $2^{-1496310}$ on the residual event `searchExhausted` of the extraction (`ROM.prEvent_residualWin_searchExhausted_le`). That a custody signing query returns `none` is bounded separately, with the same bound (`ROM.prEvent_signed_none_le_of_custody`). For regular keys the probability that the randomizer search is exhausted is not proven.
 - **Reason:** a signing query answered with `none` is not an event of the extraction theorem, so the EU-CMA bound does not need its probability. The randomizer search of a regular key evaluates digest points that depend on oracle answers of the search itself, and the bound for $n$ fixed fresh points (`ROM.prEvent_digestRejects_all_le`) does not apply to it directly.
 - **Plan file updated:** yes, [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) and [lemmas.md](lemmas.md#probability-lemmas-bonsai).
+
+## The key hops use oblivious honest storage, not `SecretEncoding`
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#organization-in-lean) named VCVio's `SecretEncoding.prEvent_realImpl_le_add_mul` as the lemma of the key guesses, with `SecretEncoding` instances for K, SK.seed and SK.prf, the experiment rewritten over derivation queries, and the statement that `first20` of a uniform 64-byte answer is uniform.
+- **Implementation:** `ROM/Oblivious.lean` proves the hop for a class of points with a secret part (`ROM.SecretClass`) on the owner-tagged queries of the instrumented experiment: the coupled oracle and the oblivious oracle agree until a non-honest query has the secret part (`QueryImpl.AgreeUntilBad`), and the oblivious oracle stores the class points of honest queries in a side cache whatever their secret part. `ROM/KeyHops.lean` applies it to K, SK.seed and SK.prf (`ROM.prEvent_keyQueried_le`, `ROM.prEvent_seedQueried_le`, `ROM.prEvent_prfQueried_le`). The experiment is not rewritten: `Bonsai.Sim` proves that forcing the secret part of the honest queries is the experiment with that secret. The hops for SK.seed and SK.prf use the point probability $2^{-160}$ of `first20` (`ROM.prEvent_first20_le`), not its uniformity.
+- **Reason:** `SecretEncoding` takes a computation over derivation queries that does not mention the secret and starts from the empty cache. The honest queries of the experiment are queries at points, the hops for SK.seed and SK.prf start after the parameter hash is cached, and their secrets are oracle answers of the run. Routing by owner keeps the experiment and its accounting unchanged.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-key-hops).
+
+## The bounds of SK.seed and SK.prf include the loss of the hop for K
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#direct-finish) counted $q/2^{|key|}$ for each key guess.
+- **Implementation:** on the run of the direct finish, a query keyed by K has probability at most $q/2^{320}$, and a query with payload SK.seed at a call of F of type 5 or 6, or keyed by SK.prf, has probability at most $q/2^{160} + q/2^{320}$.
+- **Reason:** SK.seed and SK.prf are answers at points keyed by K. They are hidden from the adversary only in the oblivious run for K, and the transfer to that run costs $q/2^{320}$ (`ROM.prEvent_directRunL_le_obl_add`).
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#direct-finish).
+
+## The hidden-input classes are queries at the honest input, with expected constant 1
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#direct-finish) counted $2(q+1)/2^{160}$ per class of preimages with a hidden honest input: the adversary finds the hidden input or another preimage.
+- **Implementation:** the residual events `hiddenChainValue` and the unrevealed part of `secretsHonest` are reduced to `ROM.HiddenChainQueried` and `ROM.UnrevealedSecretQueried`: the query log holds the point of the honest call whose payload is the hidden value (`ROM.hiddenChainQueried_of_residualWin`, `ROM.unrevealedSecretQueried_of_unrevealedWin`). Their bounds, `ROM.HiddenChainBound` and `ROM.UnrevealedQueryBound`, are not proven.
+- **Reason:** in the extraction theorem these two events say that the forgery contains the honest value itself. The other preimages are the events `chainCollision` and `leafCollision`, which the collision classes of F, H and T already bound.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-hidden-input-events).
+
+## The split of `secretsHonest` is a theorem beside the pending register
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#the-assembly) keeps one pending bound for the kind `secretsHonest`, which contains the FORS coverage and the hidden FORS secrets.
+- **Implementation:** `ROM/SecretsSplit.lean` defines `ROM.CoveredWin` and `ROM.UnrevealedWin` and proves `ROM.residual_secretsHonest_le`: the field `residual` of `ROM.Pending` at `secretsHonest` follows from `ROM.CoverageBound` and `ROM.UnrevealedBound`, with the sum of their bounds. `ROM.residual_hiddenChainValue_le` does the same for `hiddenChainValue` from `ROM.HiddenChainBound`. `ROM/Direct.lean` and `ROM.Pending` are unchanged.
+- **Reason:** `ROM/Digit.lean`, `ROM/Exhaustion.lean` and the new modules import `ROM/Direct.lean` for `directRun` and `ResidualWin`, so the register cannot name their statements. The release assembly applies `ROM.direct_bound` to the fields that these modules derive.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-assembly).
