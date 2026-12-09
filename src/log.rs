@@ -7,6 +7,10 @@
 //! on the calling thread is added to the log. Calls on other threads, and calls outside `record`,
 //! are not. [`Log::check`] then checks the invariants of A2 over everything recorded.
 //!
+//! The hooks of the message digest, the counter search and the secret seeds also pass their
+//! values to the constant-time check of `src/ctgrind.rs`, which does nothing unless one of its
+//! tests runs on the calling thread.
+//!
 //! The log keeps, for each call, its oracle (the role it plays), its address or keyed input, a
 //! fingerprint of its payload, the address each payload node enters at and the length of its
 //! input. For the digit hash it keeps the
@@ -558,6 +562,10 @@ pub(crate) fn digit_hash(
     counter: &[u8],
     search: Option<(bool, &[u32; 5])>,
 ) {
+    #[cfg(feature = "sign")]
+    if let Some((qualified, words)) = search {
+        crate::ctgrind::digit_search(qualified, words);
+    }
     with_log(|log| {
         log.seed(pk_seed);
         let address = key.address(Kind::WotsChain, [key.leaf, 0, 0]);
@@ -601,6 +609,8 @@ pub(crate) fn message_digest(
     public_key: &[u8; PUBLIC_KEY_BYTES],
     message: &[u8],
 ) {
+    #[cfg(feature = "sign")]
+    crate::ctgrind::message_digest(randomizer, public_key, message);
     with_log(|log| {
         log.seed(&public_key[..N]);
         let first = [MESSAGE_LABEL, randomizer, public_key, message].concat();
@@ -636,6 +646,10 @@ pub(crate) fn keyed(
     tag: &[u8; 64],
     message_bytes: usize,
 ) {
+    #[cfg(feature = "sign")]
+    if oracle == Oracle::Seeds {
+        crate::ctgrind::seed_tag(tag);
+    }
     with_log(|log| {
         match key.len() {
             40 => log.point(Primitive::Blake2bKey40, key, &[message]),

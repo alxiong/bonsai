@@ -4,7 +4,9 @@
 //! [`verify`] needs no allocation and no standard library. The `sign` feature adds the
 //! reference signer, `SigningKey`. The default `std` feature enables `sign`.
 #![no_std]
-#![forbid(unsafe_code)]
+#![cfg_attr(not(test), forbid(unsafe_code))]
+// Test builds allow unsafe code only in the valgrind client requests of `src/ctgrind.rs`.
+#![cfg_attr(test, deny(unsafe_code))]
 
 #[cfg(feature = "sign")]
 extern crate alloc;
@@ -13,6 +15,8 @@ extern crate std;
 
 #[cfg(feature = "sign")]
 mod backend;
+#[cfg(all(test, feature = "sign"))]
+mod ctgrind;
 mod fors;
 mod hash;
 #[cfg(test)]

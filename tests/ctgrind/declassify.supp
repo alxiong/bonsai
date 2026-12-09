@@ -1,0 +1,21 @@
+# Memcheck suppressions of the constant-time check in src/ctgrind.rs. Each one allows a single
+# conditional branch on a secret-derived value, at one source line, as a declassification of the
+# branch's outcome. tests/ctgrind/run.sh checks that each matches exactly as often as the test
+# reports, so a second branch on the same value fails the check.
+
+# D3: the live test of a randomizer candidate in SigningKey::randomizer. The leakage statement
+# makes the number of rejected candidates public; the test branches once per candidate whose
+# randomizer is still secret, so once per rejected candidate.
+{
+   rejected-randomizer
+   Memcheck:Cond
+   src:sign.rs:274
+}
+
+# D4: the qualifies test of a digit hash in wots::first_counter. The statement makes the counter
+# of each layer public; the test branches once per digit hash of the counter search.
+{
+   digit-hash-outcome
+   Memcheck:Cond
+   src:wots.rs:116
+}
