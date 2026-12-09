@@ -408,7 +408,7 @@ This log records where the implementation differs from the plan as written at co
 - **Plan:** [proof-direct.md](proof-direct.md#statements-still-to-prove) expected $q \cdot 2^{-160}$ for FORS coverage, and [lemmas.md](lemmas.md#probability-lemmas-bonsai) stated PROB5 with the term $q^2/2^{513}$.
 - **Implementation:** `ROM.coverageBound_custody` proves `ROM.CoverageBound .custody` with $q/2^{163} + (q/2^{160} + q/2^{320}) + q/2^{160} + q \cdot q_s/2^{512} + (q + q_s)^2/2^{513}$. The coverage itself costs $q/2^{163}$, with the sharp value of NUM2. The two terms $q/2^{160}$ are the query keyed by SK.prf and the guessed randomizer. The terms over $2^{512}$ and $2^{513}$ are a query to D at a first-stage digest that the signing oracle samples later, and a collision of the first stage among the at most $q + q_s$ points of I.
 - **Reason:** the digests of the signing oracle are independent of the adversary only if the signing oracle samples them. That needs the randomizer point, the point of I and the point of D of each signing query to be sampled by the signing oracle, and each of the three has its own event. The collision term counts the points of I of the signing oracle too.
-- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys) and [proof-direct.md](proof-direct.md#statements-still-to-prove).
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys), [proof-direct.md](proof-direct.md#statements-still-to-prove) and [lemmas.md](lemmas.md) (PROB5, B3).
 
 ## The coverage lemma is an expectation over the draws to come, without padding and without a tape
 
@@ -416,7 +416,7 @@ This log records where the implementation differs from the plan as written at co
 - **Plan:** [proof-coverage.md](proof-coverage.md) and [lean-components.md](lean-components.md) planned the covered fraction of the final history as the potential of a query to D, padded to the budget with `coveredFraction_mono`, and named VCVio's `ClassIndexedTape.lean`.
 - **Implementation:** `ROM.prEvent_coveredHit_le` uses the potential `ROM.covPot`: for each digest of the adversary, the probability that the history, extended to $n$ entries by independent draws, covers it. `ROM.expected_covPot_le` bounds its final expectation by induction on the computation with its query budget. Monotonicity is used once, at the end. The bound on the length of the history is part of the event.
 - **Reason:** the covered fraction of the final history is not known when the adversary queries D, and the potential of a digest rises and falls as the history grows, so the form with increments on every outcome (`expected_credit_of_increments`) does not apply. A tape of answers drawn in advance would need the equivalence of the lazy oracle with owners and the tape oracle; the expectation over the draws to come needs none.
-- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys) and [proof-direct.md](proof-direct.md#generic-lemmas-by-kind-of-event); item 5 of [lean-components.md](lean-components.md) still describes the planned form.
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys), [proof-direct.md](proof-direct.md#generic-lemmas-by-kind-of-event) and item 5 of [lean-components.md](lean-components.md).
 
 ## The randomizer does not protect the digest point; regular keys need the randomizer search
 
