@@ -439,7 +439,7 @@ fn regular_signatures_at_edge_positions_make_the_calls_of_the_specification() {
 }
 
 #[test]
-#[ignore = "needs the Lean dump, and builds a custody top tree in Rust and in Lean"]
+#[ignore = "needs the Lean dump; compares 140 million calls: about 6 minutes and 3.5 GB"]
 fn custody_signatures_make_the_calls_of_the_specification() {
     let mut signings = vec![Signing::Message(b"Zcash".to_vec())];
     signings.extend(
