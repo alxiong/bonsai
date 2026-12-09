@@ -188,10 +188,6 @@ theorem signInv_of_no_sign {signed : List Bytes} {s : OwnedCache Owner hashSpec}
   ⟨fun _ hp => absurd rfl (h _ hp), fun _ _ _ hp => absurd rfl (h _ hp),
     fun _ _ _ _ hp => absurd rfl (h _ hp)⟩
 
-theorem SignInv.mono {signed signed' : List Bytes} {s : OwnedCache Owner hashSpec}
-    (h : SignInv sk signed s) (hsub : signed ⊆ signed') : SignInv sk signed' s :=
-  ⟨fun p hp hm => let ⟨M, hM, r⟩ := h.prov p hp hm; ⟨M, hsub hM, r⟩, h.yx, h.xd⟩
-
 /-- A cached value of a logged point of an earlier state is its value in the earlier state. -/
 theorem cache_eq_of_le {s s' : OwnedCache Owner hashSpec} (hs : s.Logged)
     (hle : s.cache ≤ s'.cache) {o : Owner} {p : Point} (hmem : (o, p) ∈ s.log) {u : p.Out}
@@ -243,7 +239,7 @@ theorem signInv_sign (hmode : sk.mode = .custody) {signed : List Bytes}
   -- the three points are cached at the end
   have hcache := (natural_signingOracle sk M).ofCache_of_mem_support_run hrun
   obtain ⟨r, hr, -⟩ := Option.map_eq_some_iff.mp hcache
-  obtain ⟨y, x, d, hy, hx, hd⟩ := sign_custody_cached hmode hr
+  obtain ⟨y, x, d, hy, hx, hd⟩ := sign_cached hr
   change z.2.cache (randPt sk M) = some y at hy
   change z.2.cache (iPt sk (first20 y) M) = some x at hx
   change z.2.cache (dPt sk (first20 y) x) = some d at hd

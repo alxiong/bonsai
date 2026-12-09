@@ -314,12 +314,6 @@ theorem runs_verifySignature (pk : PublicKey) (M : Bytes) (σ : Signature) :
         exact Or.inr ⟨_, ite_eq_left (reached 0 (by decide)),
           Or.inr ⟨_, ite_eq_left (reached 1 (by decide)), Or.inl call⟩⟩
 
-/-- The logging `verifySignature` returns the value of `verifySignature`, from every log. -/
-theorem verifySignature_logging_fst (pk : PublicKey) (M : Bytes) (σ : Signature)
-    (log : Array Query) :
-    ((verifySignature H.logging pk M σ).run log).run.1 = (verifySignature H pk M σ).run :=
-  (runs_verifySignature H pk M σ).run_fst log
-
 /-- A layer that recovers a root accepts, and the root is the root of `Bonsai.Forged`. -/
 theorem accepts_of_recover (S : Node) (p : Position) (V V₁ : Node)
     (sig : XmssSig (height p.layer)) (h : (xmssRootFromSig H S p V sig).run = some V₁) :

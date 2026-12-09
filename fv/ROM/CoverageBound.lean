@@ -515,7 +515,7 @@ theorem signed_digest_mem {z : Transcript × OwnedCache Owner hashSpec × List P
     exact Option.some.inj hdec
   have hR := sign_custody_R _ z.1.sk hmode e.1 hσ'
   obtain ⟨r, hr, -⟩ := Option.map_eq_some_iff.mp hcached
-  obtain ⟨y, xe, de, hy, hxe, hde⟩ := sign_custody_cached hmode hr
+  obtain ⟨y, xe, de, hy, hxe, hde⟩ := sign_cached hr
   change z.2.1.cache (randPt z.1.sk e.1) = some y at hy
   change z.2.1.cache (iPt z.1.sk (first20 y) e.1) = some xe at hxe
   change z.2.1.cache (dPt z.1.sk (first20 y) xe) = some de at hde

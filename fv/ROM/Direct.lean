@@ -1,5 +1,4 @@
 import ROM.CollisionBound
-import Surface.Statements
 
 /-!
 # Direct finish
@@ -17,6 +16,10 @@ Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean; the assem
   the given kind (`Bonsai.ResidualEvent`) against the honest structure of the key.
 - `collisionWin_or_residualWin`: every winning run shows a collision of F, H or T
   (`ROM.CollisionWin`) or a residual event. It is `Bonsai.extraction_keyGen` on the run.
+- `keyGen_tableOf`: the key of the run is the key that key generation computes under the table
+  of the final cache. `honest_owner_of_evaluated` and `cached_of_verify_evaluated`: under a table
+  that agrees with the final cache, the calls of the honest structure are logged with an honest
+  owner, and the calls of the final verification are cached.
 - `not_residualWin_siblingPreimage`: a custody key shows no residual event of the kind
   `siblingPreimage`.
 
@@ -70,7 +73,7 @@ def ResidualWin (kind : ResidualKind) (z : Transcript × OwnedCache Owner hashSp
       (forsIndices (messageDigest (Hashes.ofTable (tableOf z.2.cache)) σ.R z.1.sk.publicKey
         z.1.M).run) σ kind
 
-section Assembly
+section Run
 
 variable {mode : Mode} {A : Adversary} {q qs : ℕ}
 
@@ -142,6 +145,6 @@ theorem not_residualWin_siblingPreimage {z : Transcript × OwnedCache Owner hash
   rw [← keyGen_tableOf hz]
   rfl
 
-end Assembly
+end Run
 
 end ROM

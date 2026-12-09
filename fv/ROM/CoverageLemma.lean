@@ -103,15 +103,6 @@ theorem covProb_of_covered (hmono : ∀ h b a, covered h a → covered (b :: h) 
       funext fun b => ih (hmono h b a hc)
     rw [this, expDraw_const]
 
-theorem covProb_le_one (r : ℕ) (h : List S) (a : S) : covProb draw covered r h a ≤ 1 := by
-  induction r generalizing h with
-  | zero =>
-    rw [covProb]
-    split <;> simp
-  | succ r ih =>
-    rw [covProb]
-    exact (expDraw_mono fun b => ih (b :: h)).trans (expDraw_const 1).le
-
 /-- One further draw of the history, taken first: the average over the candidate commutes with
 the average over the draw. -/
 theorem avgCov_succ (r : ℕ) (h : List S) :
@@ -119,9 +110,6 @@ theorem avgCov_succ (r : ℕ) (h : List S) :
   simp only [avgCov, covProb, expDraw, ← ENNReal.tsum_mul_left]
   rw [tsum_comm]
   exact tsum_congr fun b => tsum_congr fun a => mul_left_comm _ _ _
-
-theorem avgCov_le_one (r : ℕ) (h : List S) : avgCov draw covered r h ≤ 1 :=
-  (expDraw_mono fun a => covProb_le_one r h a).trans (expDraw_const 1).le
 
 end Ideal
 
@@ -201,9 +189,6 @@ theorem otherTags_record (hs : s.Logged) (hx : s.cache x = none) (u : spec.Range
     exact htail
   · simp only [↓reduceIte, tagAt_record_self, List.singleton_append]
     rw [htail]
-
-omit [DecidableEq ι] in
-theorem histCount_empty : histCount honest cls (OwnedCache.empty : OwnedCache Ω spec) = 0 := rfl
 
 /-- The length of the history after a fresh sample. -/
 theorem histCount_record (u : spec.Range x) :

@@ -615,23 +615,6 @@ theorem sle_of_mem_support_run_labImpl (S : Node) {ops : LabOps γ} (hops : ops.
     (fun t st' hst' _ hy => hst'.trans (sle_of_mem_support_labImpl S hops t st' hy))
     oa st (SLe.refl st) z hz
 
-theorem faithOps_mono (s : Node) : (faithOps s).Mono where
-  rd _ _ _ hz := lle_of_mem_support_drawOp hz
-  tc A b z hz := by
-    simp only [faithOps, StateT.run_map, support_map] at hz
-    obtain ⟨w, hw, rfl⟩ := hz
-    exact lle_of_mem_support_drawOp hw
-  cls o A X i b z hz := by
-    by_cases hE : Expected s b.2.1 A X
-    · have hz' : z ∈ support ((toOut i <$> drawOp A).run b) := by
-        simpa only [faithOps, StateT.run_mk, hE, ↓reduceIte] using hz
-      rw [StateT.run_map, support_map] at hz'
-      obtain ⟨w, hw, rfl⟩ := hz'
-      exact lle_of_mem_support_drawOp hw
-    · have hz' : z ∈ support ((pubOp (.blake2s i)).run b) := by
-        simpa only [faithOps, StateT.run_mk, hE, ↓reduceIte] using hz
-      exact lle_of_mem_support_pubOp hz'
-
 /-- The outcomes of naming a cell: the outcome of the draw, with the cell named. -/
 theorem mem_support_nameOp {A : Address} {b : LBase (Address → Bool)}
     {z : Node × LBase (Address → Bool)} (hz : z ∈ support ((nameOp A).run b)) :

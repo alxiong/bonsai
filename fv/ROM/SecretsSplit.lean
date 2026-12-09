@@ -1,5 +1,6 @@
 import ROM.Direct
 import Bonsai.Revealed
+import Surface.SignerHyp
 
 /-!
 # The residual event `secretsHonest` on the run: coverage or an unrevealed secret
@@ -21,12 +22,10 @@ RB-R2).
 - `UnrevealedWin z`: the adversary wins, and some FORS secret of its signature is the honest
   secret at a leaf that the signing history does not reveal.
 - `coveredWin_or_unrevealedWin`: the residual event `secretsHonest` gives one of the two.
-- `CoverageBound mode b` and `UnrevealedBound mode b` are the bounds on the two events, as
-  propositions. The first is proven in both key modes (`ROM.coverageBound_custody`,
-  `ROM.coverageBound_regular`). The assembly bounds `UnrevealedWin` together with the
-  hidden chain values, in both key modes (`ROM.prEvent_hiddenWin_le`).
-- `residual_secretsHonest_le` bounds the residual event `secretsHonest` by the sum of the two
-  bounds.
+- `CoverageBound mode b` is the bound on the first event, as a proposition. It is proven in both
+  key modes (`ROM.coverageBound_custody`, `ROM.coverageBound_regular`). The assembly bounds
+  `UnrevealedWin` together with the hidden chain values, in both key modes
+  (`ROM.prEvent_hiddenWin_le`).
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -88,27 +87,5 @@ that it wins the run of the direct finish with a covered digest is at most `b q 
 def CoverageBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
     Pr{let z ← directRun mode A}[CoveredWin z] ≤ b q qs
-
-/-- **The statement on wins with an unrevealed FORS secret** (RB-R2), for a key of mode `mode` and a
-bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing queries within the
-budget of the mode, the probability that it wins the run of the direct finish with an unrevealed
-honest FORS secret is at most `b q qs`. -/
-def UnrevealedBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
-    Pr{let z ← directRun mode A}[UnrevealedWin z] ≤ b q qs
-
-/-- **The bound of the residual event `secretsHonest`, from its two parts.**
-The probability that the adversary wins with every FORS secret honest is at most the bound of
-FORS coverage plus the bound on unrevealed FORS secrets. -/
-theorem residual_secretsHonest_le {mode : Mode} {bc bu : ℕ → ℕ → ℝ≥0∞}
-    (hc : CoverageBound mode bc) (hu : UnrevealedBound mode bu) (A : Adversary) (q qs : ℕ)
-    (hs : SignerHyp mode qs) (hA : A.QueryBound q qs) :
-    Pr{let z ← directRun mode A}[ResidualWin .secretsHonest z] ≤ bc q qs + bu q qs :=
-  calc Pr{let z ← directRun mode A}[ResidualWin .secretsHonest z]
-      ≤ Pr{let z ← directRun mode A}[CoveredWin z ∨ UnrevealedWin z] :=
-        prEvent_mono _ _ _ fun _ h => coveredWin_or_unrevealedWin h
-    _ ≤ Pr{let z ← directRun mode A}[CoveredWin z] +
-          Pr{let z ← directRun mode A}[UnrevealedWin z] := prEvent_or_le _ _ _
-    _ ≤ bc q qs + bu q qs := add_le_add (hc A q qs hs hA) (hu A q qs hs hA)
 
 end ROM

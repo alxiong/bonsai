@@ -7,7 +7,7 @@ import Bonsai.MsgCalls
 `Bonsai/MsgCalls.lean` says which message-dependent calls (the randomizer, the first digest
 stage I and the digest D) the honest computations evaluate, for an arbitrary hash family. This
 file has the statement about caches: a cache that settles `sign` holds the three points of
-counter 0 (`sign_cached`, `sign_custody_cached`). `plans/proof-coverage.md` uses it with
+counter 0 (`sign_cached`). `plans/proof-coverage.md` uses it with
 `Bonsai.Coverage.msg_sign_custody` to say that a custody `sign` evaluates exactly these three
 message-dependent points.
 
@@ -56,17 +56,6 @@ theorem sign_cached {c : hashSpec.QueryCache} {sk : SecretKey} {M : Bytes}
   obtain ⟨x, hx, hD⟩ := Option.bind_eq_some_iff.mp hD
   exact ⟨y, x, D, (query_ofCache c _).symm.trans hy, (query_ofCache c _).symm.trans hx,
     (query_ofCache c _).symm.trans hD⟩
-
-/-- Read from a cache: a custody `sign` that the cache settles finds in the cache the randomizer
-point of counter 0, the point of its first digest stage and the point of its digest. -/
-theorem sign_custody_cached {c : hashSpec.QueryCache} {sk : SecretKey}
-    (_hmode : sk.mode = .custody) {M : Bytes} {r : Option Signature}
-    (h : sign (Hashes.ofCache c) sk M = some r) :
-    ∃ (y x d : Vector UInt8 64),
-      c (Call.randomizer sk.skPrf sk.S M 0).point = some y ∧
-      c (Call.I (first20 y) sk.publicKey M).point = some x ∧
-      c (Call.D (first20 y) sk.S x).point = some d :=
-  sign_cached h
 
 end First
 

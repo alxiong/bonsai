@@ -15,8 +15,7 @@ sequence, hops G2 → G3 and G4; statements still to prove, FORS coverage and hi
 - `digestSig D` is the digest `D` as a signature of the model of NUM2: its position among `2^32`
   and its eighteen FORS indices below `2^10`.
 - `signedDigests H pk signed` are the digests of the answered signing queries of a signing log,
-  under the hash family `H` and the public key `pk`; `history` is the same list in the model of
-  NUM2.
+  under the hash family `H` and the public key `pk`.
 - `Revealed Ds J t x`: the signing history with digests `Ds` reveals the FORS secret at position
   `J`, tree `t` and leaf index `x`: some digest of the history has position `J` and opens leaf
   `x` of tree `t`.
@@ -47,12 +46,6 @@ def signedDigests (H : Hashes Id) (pk : PublicKey) (signed : List (Bytes × Opti
     List (Vector UInt8 64) :=
   signed.filterMap fun e =>
     (e.2.bind Signature.decode).map fun σ => (messageDigest H σ.R pk e.1).run
-
-/-- The signing history in the model of NUM2: the positions and FORS indices of the digests of
-the answered signing queries. -/
-def history (H : Hashes Id) (pk : PublicKey) (signed : List (Bytes × Option Bytes)) :
-    List (Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight)) :=
-  (signedDigests H pk signed).map digestSig
 
 /-- **A revealed FORS secret.** The signing history with the digests `Ds` reveals the FORS secret
 at position `J`, tree `t` and leaf index `x`: some digest of the history has position `J` and

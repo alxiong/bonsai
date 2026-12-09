@@ -77,29 +77,6 @@ theorem par_chainStep_succ (p : Position) (i t : ℕ) (ht : t + 1 < 2 ^ 32) :
 theorem par_forsNode_zero (p : Position) (x : ℕ) :
     par (p.forsNode 0 x) = some (p.forsSecret x) := rfl
 
-/-- No cell is its own parent. -/
-theorem par_ne_self (A : Address) : par A ≠ some A := by
-  intro h
-  unfold par at h
-  split at h
-  · next ht =>
-    split at h
-    · have := congrArg Address.type (Option.some.inj h)
-      simp [ht] at this
-    · have := congrArg Address.c (Option.some.inj h)
-      simp only at this
-      have h2 := congrArg UInt32.toNat this
-      rw [UInt32.toNat_sub] at h2
-      have := A.c.toNat_lt
-      simp only [UInt32.toNat_one] at h2
-      omega
-  · next ht =>
-    split at h
-    · have := congrArg Address.type (Option.some.inj h)
-      simp [ht] at this
-    · cases h
-  · cases h
-
 /-- The address of the cell that holds the value at step `t` of chain `i` of the one-time key at
 `p`: the one-time secret for step 0, and chain step `t − 1` above it. -/
 def chainCell (p : Position) (i : ℕ) : ℕ → Address

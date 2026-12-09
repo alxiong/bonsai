@@ -263,12 +263,6 @@ def cellOf (S : Node) : Point → Option (Address × Node)
 theorem cellOf_F (S : Node) (A : Address) (X : Node) :
     cellOf S (.blake2s (fBytes S A X)) = some (A, X) := fCall_fBytes S A X
 
-theorem eq_of_cellOf {S : Node} {t : Point} {A : Address} {X : Node}
-    (h : cellOf S t = some (A, X)) : t = .blake2s (fBytes S A X) := by
-  cases t with
-  | blake2s i => rw [eq_of_fCall h]
-  | _ => cases h
-
 /-- The point is a call of F at an address whose parent is `B`: a guess of the label of `B`. -/
 def guessAt (S : Node) (B : Address) (t : Point) : Bool :=
   (cellOf S t).any fun AX => par AX.1 == some B
@@ -314,14 +308,6 @@ theorem labCharged_draw (S : Node) {lab : LabCache} {B : Address} (hB : lab B = 
 theorem labCharged_qlogStep (S : Node) (lab : LabCache) (o : Owner) (t : Point)
     (ql : List Point) : labCharged S lab ql ≤ labCharged S lab (qlogStep o t ql) := by
   unfold qlogStep labCharged
-  split
-  · exact le_rfl
-  · rw [List.countP_cons]
-    exact Nat.le_add_right _ _
-
-theorem countP_guessAt_qlogStep (S : Node) (B : Address) (o : Owner) (t : Point)
-    (ql : List Point) : ql.countP (guessAt S B) ≤ (qlogStep o t ql).countP (guessAt S B) := by
-  unfold qlogStep
   split
   · exact le_rfl
   · rw [List.countP_cons]
