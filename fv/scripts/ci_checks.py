@@ -7,7 +7,10 @@ The checks are the gates of fv/plans/review-guide.md (CI) that can run on source
   1. every Surface/ file matches its hash in REVIEWED;
   2. no `sorry` outside Pending.lean;
   3. the standard-model modules (Roadmap/, Bonsai/) do not import, even transitively,
-     the oracle declaration Surface.Oracle or anything under ROM/.
+     the oracle declaration Surface.Oracle or anything under ROM/;
+  4. no `axiom` declaration and no use of `native_decide` or `bv_decide` (outside comments);
+  5. Audit.lean imports, directly or transitively, every module that carries a
+     `@[roadmap "ID"]` tag, so that `#roadmap_report` sees it.
 The release-theorem and axiom checks need a build and run in Audit.lean.
 """
 
@@ -111,9 +114,70 @@ def check_rom_line():
     return errors
 
 
+def strip_comments(text):
+    """The Lean source with block comments (nested) and line comments blanked out."""
+    out, depth, i = [], 0, 0
+    while i < len(text):
+        if text.startswith("/-", i):
+            depth += 1
+            i += 2
+        elif depth and text.startswith("-/", i):
+            depth -= 1
+            i += 2
+        elif depth:
+            out.append("\n" if text[i] == "\n" else " ")
+            i += 1
+        elif text.startswith("--", i):
+            while i < len(text) and text[i] != "\n":
+                i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+FORBIDDEN = (
+    (re.compile(r"^\s*(@\[[^\]]*\]\s*)?((private|protected|noncomputable|unsafe)\s+)*axiom\s"),
+     "axiom declaration"),
+    (re.compile(r"\bnative_decide\b"), "native_decide"),
+    (re.compile(r"\bbv_decide\b"), "bv_decide"),
+)
+
+
+def check_forbidden():
+    errors = []
+    for rel in lean_files():
+        code = strip_comments((FV / rel).read_text())
+        for number, line in enumerate(code.splitlines(), 1):
+            for pattern, what in FORBIDDEN:
+                if pattern.search(line):
+                    errors.append(f"{what}: {rel}:{number}")
+    return errors
+
+
+ROADMAP_TAG = re.compile(r"@\[[^\]]*\broadmap\s+\"")
+
+
+def check_roadmap_imports():
+    graph = {module_name(rel): imports(rel) for rel in lean_files()}
+    seen, stack = {"Audit"}, ["Audit"]
+    while stack:
+        for dep in graph.get(stack.pop(), []):
+            if dep in graph and dep not in seen:
+                seen.add(dep)
+                stack.append(dep)
+    errors = []
+    for rel in lean_files():
+        if ROADMAP_TAG.search(strip_comments((FV / rel).read_text())):
+            if module_name(rel) not in seen:
+                errors.append(f"roadmap tag in a module that Audit.lean does not import: {rel}")
+    return errors
+
+
 def main():
     update = "--update-reviewed" in sys.argv[1:]
-    errors = check_reviewed(update) + check_sorry() + check_rom_line()
+    errors = (check_reviewed(update) + check_sorry() + check_rom_line() + check_forbidden()
+              + check_roadmap_imports())
     for error in errors:
         print(error, file=sys.stderr)
     if errors:
