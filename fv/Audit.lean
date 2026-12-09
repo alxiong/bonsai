@@ -19,6 +19,7 @@ import Numerics.Num2
 import Numerics.Num3
 import ROM.Collision
 import Bonsai.Classify
+import Bonsai.Leakage
 import ROM.CollisionBound
 import ROM.Direct
 import ROM.Exhaustion
