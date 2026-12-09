@@ -14,7 +14,7 @@ The lemma is parametric: `chain step x start stop` is the chaining function for 
 function `step : ℕ → α → α`, where `step s` is the function applied at step `s` (in WOTS, the
 tweakable hash at the tweak of step `s` of one chain). The chain of the specification,
 `Surface.Spec.chain`, is this function with `step s = F` at the address of step `s`
-(`Bonsai.chain_run`).
+(`Bonsai.SpecLemmas.chain_run`).
 -/
 
 namespace Roadmap.L2

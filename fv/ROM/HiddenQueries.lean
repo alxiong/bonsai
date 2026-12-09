@@ -226,7 +226,7 @@ theorem hiddenChainQueried_of_residualWin
   have hvs := verifySignature_of_wins (mem_support_directRun_of_directRunQ hz) hwin hσ
   cases hres with
   | hiddenChainValue ℓ live c d counter i below value =>
-    have hd := (otsCounter_run_some _ _ _ _ c d counter).2
+    have hd := ((Ots.otsCounter_eq_some _ _ _ _ c d).mp counter).2.1
     have hle : d[i] ≤ chainSteps := by
       rw [hd, digits_getElem]
       exact digit_le _ _

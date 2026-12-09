@@ -25,7 +25,7 @@ The lemmas are parametric: they hold for every node type `α`, every parent func
 - `fold_eq_fold_cases` is L3 as the notes state it, for two paths with one index.
 
 `Surface.Spec.subtree` and `Surface.Spec.foldPath` in the monad `Id` are `node` and `fold`
-(`Bonsai.subtree_run_fst`, `Bonsai.foldPath_run`).
+(`Bonsai.SpecLemmas.subtree_fst`, `Bonsai.SpecLemmas.foldPath_run`).
 -/
 
 namespace Roadmap.L3

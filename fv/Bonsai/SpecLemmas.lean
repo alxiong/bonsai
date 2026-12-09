@@ -1,4 +1,7 @@
 import Surface.Spec.Sign
+import Roadmap.L2
+import Roadmap.L3
+import Bonsai.L3P
 import Bonsai.Bits
 import Bonsai.Positions
 import Bonsai.Sizes
@@ -18,9 +21,12 @@ equation have the plain result type.
 Sections:
 
 - counter search: `searchFrom` and `smallestCounter` return the least successful counter;
-- Merkle trees: `subtree`, `prunedSubtree` and `foldPath`, through the pure node functions
-  `merkleNode` and `prunedNode`;
-- chains: composition (L2);
+- unfolding equations in any monad: the first step of `chain`, and one level of `subtree` and
+  `prunedSubtree`, as equations between computations;
+- Merkle trees: `subtree` computes `Roadmap.L3.node`, `foldPath` is `Roadmap.L3.fold` and
+  `prunedSubtree` computes `Bonsai.L3P.spine` (`subtree_fst`, `foldPath_run`,
+  `prunedSubtree_fst`), and the path that each returns folds to its node;
+- chains: `chain` is `Roadmap.L2.chain` (`chain_run`), with composition (L2) through it;
 - signer components: `xmssTree`, `otsSign`, `xmssSign`, `forsSign`, `findRandomizer`,
   `signDetail` and `sign`;
 - verifier components: the parts of `verifySignature`;
@@ -32,7 +38,7 @@ positions `pathPos` and live positions in `Bonsai/Positions.lean`.
 
 namespace Bonsai.SpecLemmas
 
-open Surface.Spec
+open Surface.Spec Roadmap
 
 /-! ## Counter search -/
 
@@ -172,41 +178,75 @@ theorem smallestCounter_eq_some (c : UInt32) (r : α) :
 
 end Search
 
+/-! ## Unfolding equations in any monad -/
+
+section Unfold
+
+variable {m : Type → Type} [Monad m]
+
+/-- A chain with at least one step is its first step followed by the rest. -/
+theorem chain_succ_left (H : Hashes m) (S : Node) (p : Position) (i : Nat) (X : Node) {a b : Nat}
+    (h : a < b) :
+    chain H S p i X a b = H.F S (p.chainStep i a) X >>= fun v => chain H S p i v (a + 1) b := by
+  simp only [chain]
+  rw [show b - a = (b - (a + 1)) + 1 by omega, List.range'_succ, List.foldlM_cons]
+
+/-- `subtree` above the leaves: the two subtrees, then the parent. The path is the path of the
+child selected by bit `h` of `x`, extended by the other child. -/
+theorem subtree_succ (leaf : Nat → m Node) (parent : Nat → Nat → Node → Node → m Node)
+    (x h i : Nat) :
+    subtree leaf parent x (h + 1) i =
+      subtree leaf parent x h (2 * i) >>= fun l =>
+      subtree leaf parent x h (2 * i + 1) >>= fun r =>
+      parent (h + 1) i l.1 r.1 >>= fun node =>
+      pure (node, if x / 2 ^ h % 2 = 0 then l.2.push r.1 else r.2.push l.1) := rfl
+
+/-- `prunedSubtree` up to the built height is `subtree` at index 0. -/
+theorem prunedSubtree_of_le (leaf : Nat → m Node) (parent : Nat → Nat → Node → Node → m Node)
+    (sibling : Nat → m Node) (built x : Nat) {h : Nat} (hle : h ≤ built) :
+    prunedSubtree leaf parent sibling built x h = subtree leaf parent x h 0 := by
+  cases h with
+  | zero => rfl
+  | succ h =>
+    rw [prunedSubtree]
+    split
+    · rfl
+    · contradiction
+
+/-- `prunedSubtree` above the built height: the leftmost node below, the sibling, then the
+parent. The sibling ends the path. -/
+theorem prunedSubtree_succ (leaf : Nat → m Node) (parent : Nat → Nat → Node → Node → m Node)
+    (sibling : Nat → m Node) (built x : Nat) {h : Nat} (hle : built ≤ h) :
+    prunedSubtree leaf parent sibling built x (h + 1) =
+      prunedSubtree leaf parent sibling built x h >>= fun l =>
+      sibling h >>= fun r =>
+      parent (h + 1) 0 l.1 r >>= fun node => pure (node, l.2.push r) := by
+  rw [prunedSubtree]
+  split
+  · omega
+  · rfl
+
+end Unfold
+
 /-! ## Merkle trees -/
 
 section Merkle
 
 variable (leaf : Nat → Id Node) (parent : Nat → Nat → Node → Node → Id Node)
 
-/-- The node at height `h` and index `i` of the tree with leaves `leaf` and parents `parent`. -/
-def merkleNode : (h i : Nat) → Node
-  | 0, i => (leaf i).run
-  | h + 1, i => (parent (h + 1) i (merkleNode h (2 * i)) (merkleNode h (2 * i + 1))).run
-
 /-- At height 0, `subtree` returns the leaf and the empty path. -/
 theorem subtree_zero (x i : Nat) : (subtree leaf parent x 0 i).run = ((leaf i).run, #v[]) := rfl
 
-/-- At height `h + 1`, `subtree` returns the parent of its two children, and the path of the
-child selected by bit `h` of `x`, extended by the other child. -/
-theorem subtree_succ (x h i : Nat) :
-    (subtree leaf parent x (h + 1) i).run =
-      ((parent (h + 1) i (subtree leaf parent x h (2 * i)).run.1
-          (subtree leaf parent x h (2 * i + 1)).run.1).run,
-        if x / 2 ^ h % 2 = 0 then
-          (subtree leaf parent x h (2 * i)).run.2.push
-            (subtree leaf parent x h (2 * i + 1)).run.1
-        else
-          (subtree leaf parent x h (2 * i + 1)).run.2.push
-            (subtree leaf parent x h (2 * i)).run.1) :=
-  rfl
-
-/-- The node that `subtree` returns is the node at height `h` and index `i`. It does not depend on
-the selected leaf `x`. -/
+/-- The node that `subtree` returns is the node of the full tree of L3 at height `h` and index
+`i`. It does not depend on the selected leaf `x`. -/
 theorem subtree_fst (x h i : Nat) :
-    (subtree leaf parent x h i).run.1 = merkleNode leaf parent h i := by
+    (subtree leaf parent x h i).run.1 =
+      L3.node (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run) h i := by
   induction h generalizing i with
   | zero => rfl
-  | succ h ih => rw [subtree_succ, merkleNode, ih, ih]
+  | succ h ih =>
+    simp only [subtree, L3.node, ← ih]
+    rfl
 
 /-- The node that `subtree` returns does not depend on the selected leaf. -/
 theorem subtree_fst_congr (x y h i : Nat) :
@@ -225,35 +265,42 @@ theorem foldPath_cons (height index : Nat) (node sibling : Node) (rest : List No
           else (parent (height + 1) (index / 2) sibling node).run) rest).run := by
   by_cases h : index % 2 = 0 <;> simp [foldPath, h]
 
+/-- `foldPath` is the fold of L3. -/
+theorem foldPath_run (height index : Nat) (node : Node) (path : List Node) :
+    (foldPath parent height index node path).run =
+      L3.fold (fun h i L R => (parent h i L R).run) height index node path := by
+  induction path generalizing height index node with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [foldPath, L3.fold_cons, L3.children]
+    split <;> exact ih _ _ _
+
 /-- Folding a path in two parts. -/
 theorem foldPath_append (height index : Nat) (node : Node) (l₁ l₂ : List Node) :
     (foldPath parent height index node (l₁ ++ l₂)).run =
       (foldPath parent (height + l₁.length) (index / 2 ^ l₁.length)
         (foldPath parent height index node l₁).run l₂).run := by
-  induction l₁ generalizing height index node with
-  | nil => simp [foldPath_nil]
-  | cons s l₁ ih =>
-    rw [List.cons_append, foldPath_cons, ih, foldPath_cons, List.length_cons,
-      Nat.div_div_eq_div_mul, ← Nat.pow_succ', Nat.add_right_comm height 1, Nat.add_assoc height]
+  simp only [foldPath_run, L3.fold_append]
 
 /-- The authentication path that `subtree` returns for the leaf selected by `x` folds to the node
 that it returns. The leaf has index `2^h · i + x mod 2^h`. -/
 theorem foldPath_subtree (x h i : Nat) :
     (foldPath parent 0 (2 ^ h * i + x % 2 ^ h) (leaf (2 ^ h * i + x % 2 ^ h)).run
-      (subtree leaf parent x h i).run.2.toList).run = merkleNode leaf parent h i := by
+      (subtree leaf parent x h i).run.2.toList).run =
+      L3.node (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run) h i := by
   induction h generalizing i with
-  | zero => simp [subtree_zero, foldPath_nil, merkleNode, Nat.mod_one]
+  | zero => simp [subtree_zero, foldPath_nil, Nat.mod_one]
   | succ h ih =>
     have hpos : 0 < 2 ^ h := Nat.two_pow_pos h
     have hmod : x % 2 ^ (h + 1) = x % 2 ^ h + 2 ^ h * (x / 2 ^ h % 2) := Nat.mod_pow_succ
     have hlt : x % 2 ^ h < 2 ^ h := Nat.mod_lt _ hpos
-    rw [subtree_succ, merkleNode]
+    rw [subtree_succ, L3.node_succ]
     by_cases hb : x / 2 ^ h % 2 = 0
     · have hidx : 2 ^ (h + 1) * i + x % 2 ^ (h + 1) = 2 ^ h * (2 * i) + x % 2 ^ h := by
         rw [hmod, hb, Nat.pow_succ, Nat.mul_assoc]; simp
       have hdiv : (2 ^ h * (2 * i) + x % 2 ^ h) / 2 ^ h = 2 * i := by
         rw [Nat.mul_add_div hpos, Nat.div_eq_of_lt hlt, Nat.add_zero]
-      simp only [hb, ite_true, Vector.toList_push, hidx]
+      simp only [Id.run_bind, Id.run_pure, hb, ite_true, Vector.toList_push, hidx]
       rw [foldPath_append, ih, Vector.length_toList, hdiv, foldPath_cons, foldPath_nil,
         subtree_fst]
       simp
@@ -262,7 +309,7 @@ theorem foldPath_subtree (x h i : Nat) :
         rw [hmod, hb1, Nat.pow_succ, Nat.mul_assoc, Nat.mul_add, Nat.mul_one]; omega
       have hdiv : (2 ^ h * (2 * i + 1) + x % 2 ^ h) / 2 ^ h = 2 * i + 1 := by
         rw [Nat.mul_add_div hpos, Nat.div_eq_of_lt hlt, Nat.add_zero]
-      simp only [hb, ite_false, Vector.toList_push, hidx]
+      simp only [Id.run_bind, Id.run_pure, hb, ite_false, Vector.toList_push, hidx]
       rw [foldPath_append, ih, Vector.length_toList, hdiv, foldPath_cons, foldPath_nil,
         subtree_fst]
       have h2 : (2 * i + 1) % 2 = 1 := by omega
@@ -271,54 +318,25 @@ theorem foldPath_subtree (x h i : Nat) :
 
 variable (sibling : Nat → Id Node) (built : Nat)
 
-/-- The leftmost node at height `h` of a tree whose leaves are built below the leftmost node at
-height `built`, with the right sibling `sibling j` at each height `j` from `built`. -/
-def prunedNode : (h : Nat) → Node
-  | 0 => merkleNode leaf parent 0 0
-  | h + 1 =>
-    if h + 1 ≤ built then merkleNode leaf parent (h + 1) 0
-    else (parent (h + 1) 0 (prunedNode h) (sibling h).run).run
-
 /-- At height 0, `prunedSubtree` is `subtree` at index 0. -/
 theorem prunedSubtree_zero (x : Nat) :
     (prunedSubtree leaf parent sibling built x 0).run = (subtree leaf parent x 0 0).run := rfl
 
-/-- At height `h + 1` above the built height, `prunedSubtree` combines the node below with the
-right sibling `sibling h`, which ends the path. Up to the built height it is `subtree`. -/
-theorem prunedSubtree_succ (x h : Nat) :
-    (prunedSubtree leaf parent sibling built x (h + 1)).run =
-      if h + 1 ≤ built then (subtree leaf parent x (h + 1) 0).run
-      else
-        ((parent (h + 1) 0 (prunedSubtree leaf parent sibling built x h).run.1 (sibling h).run).run,
-          (prunedSubtree leaf parent sibling built x h).run.2.push (sibling h).run) := by
-  by_cases hb : h + 1 ≤ built <;> simp [prunedSubtree, hb]
-
-/-- Up to the built height, `prunedSubtree` is `subtree` at index 0. -/
-theorem prunedSubtree_of_le (x h : Nat) (hle : h ≤ built) :
-    (prunedSubtree leaf parent sibling built x h).run = (subtree leaf parent x h 0).run := by
-  cases h with
-  | zero => rfl
-  | succ h => rw [prunedSubtree_succ, ite_eq_left hle]
-
-/-- Up to the built height, the pruned node is the node of the full tree. -/
-theorem prunedNode_of_le (h : Nat) (hle : h ≤ built) :
-    prunedNode leaf parent sibling built h = merkleNode leaf parent h 0 := by
-  cases h with
-  | zero => rfl
-  | succ h => rw [prunedNode, ite_eq_left hle]
-
-/-- The node that `prunedSubtree` returns is `prunedNode`. It does not depend on the selected
-leaf `x`. -/
+/-- The node that `prunedSubtree` returns is the leftmost node of the pruned tree of L3P: the
+node of the full tree up to the built height, and above it the parent of the leftmost node below
+and the sibling. It does not depend on the selected leaf `x`. -/
 theorem prunedSubtree_fst (x h : Nat) :
     (prunedSubtree leaf parent sibling built x h).run.1 =
-      prunedNode leaf parent sibling built h := by
+      L3P.spine (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run)
+        (fun h => (sibling h).run) built h := by
   induction h with
   | zero => rfl
   | succ h ih =>
-    rw [prunedSubtree_succ, prunedNode]
-    by_cases hb : h + 1 ≤ built
-    · rw [ite_eq_left hb, ite_eq_left hb, subtree_fst]
-    · rw [ite_eq_right hb, ite_eq_right hb, ih]
+    simp only [prunedSubtree, L3P.spine]
+    split
+    · exact subtree_fst leaf parent x (h + 1) 0
+    · simp only [← ih]
+      rfl
 
 /-- The node that `prunedSubtree` returns does not depend on the selected leaf. -/
 theorem prunedSubtree_fst_congr (x y h : Nat) :
@@ -331,22 +349,22 @@ that it returns. A leaf is built when `x < 2^built`. -/
 theorem foldPath_prunedSubtree (x h : Nat) (hx : x < 2 ^ h) (hbuilt : x < 2 ^ built) :
     (foldPath parent 0 x (leaf x).run
       (prunedSubtree leaf parent sibling built x h).run.2.toList).run =
-      prunedNode leaf parent sibling built h := by
+      L3P.spine (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run)
+        (fun h => (sibling h).run) built h := by
   induction h with
   | zero =>
     have hx0 : x = 0 := by simpa using hx
     subst hx0
     rfl
   | succ h ih =>
-    rw [prunedSubtree_succ, prunedNode]
     by_cases hb : h + 1 ≤ built
-    · rw [ite_eq_left hb, ite_eq_left hb]
+    · rw [prunedSubtree_of_le _ _ _ _ _ hb, L3P.spine_of_le _ _ _ _ hb]
       have := foldPath_subtree leaf parent x (h + 1) 0
       rwa [Nat.mul_zero, Nat.zero_add, Nat.mod_eq_of_lt hx] at this
-    · rw [ite_eq_right hb, ite_eq_right hb]
-      have hxh : x < 2 ^ h :=
-        Nat.lt_of_lt_of_le hbuilt (Nat.pow_le_pow_right (by decide) (by omega))
-      simp only [Vector.toList_push]
+    · have hge : built ≤ h := by omega
+      have hxh : x < 2 ^ h := Nat.lt_of_lt_of_le hbuilt (Nat.pow_le_pow_right (by decide) hge)
+      rw [prunedSubtree_succ _ _ _ _ _ hge, L3P.spine_succ_of_le _ _ _ _ hge]
+      simp only [Id.run_bind, Id.run_pure, Vector.toList_push]
       rw [foldPath_append, ih hxh, Vector.length_toList, Nat.div_eq_of_lt hxh, foldPath_cons,
         foldPath_nil]
       simp
@@ -359,30 +377,29 @@ section Chain
 
 variable (H : Hashes Id) (S : Node) (p : Position) (index : Nat)
 
+/-- `chain` is the chain of L2 whose step `s` is F at the address of step `s`. -/
+theorem chain_run (X : Node) (a b : Nat) :
+    (chain H S p index X a b).run =
+      L2.chain (fun s value => (H.F S (p.chainStep index s) value).run) X a b := by
+  simp [chain, L2.chain, List.idRun_foldlM]
+
 /-- A chain from a step to an earlier or equal step is the identity. -/
 theorem chain_of_le (X : Node) {start stop : Nat} (h : stop ≤ start) :
     (chain H S p index X start stop).run = X := by
-  simp [chain, Nat.sub_eq_zero_of_le h]
+  rw [chain_run, L2.chain_of_le _ _ h]
 
 /-- L2, chain composition: advancing from step `a` to step `b` and then from `b` to `c` is
 advancing from `a` to `c`. -/
 theorem chain_chain (X : Node) {a b c : Nat} (hab : a ≤ b) (hbc : b ≤ c) :
     (chain H S p index (chain H S p index X a b).run b c).run =
       (chain H S p index X a c).run := by
-  have hsplit : List.range' a (c - a) = List.range' a (b - a) ++ List.range' b (c - b) := by
-    have h := List.range'_append (s := a) (m := b - a) (n := c - b) (step := 1)
-    rw [show a + 1 * (b - a) = b by omega, show b - a + (c - b) = c - a by omega] at h
-    exact h.symm
-  unfold chain
-  rw [hsplit, List.foldlM_append]
-  rfl
+  rw [chain_run, chain_run, chain_run, L2.chain_chain _ _ hab hbc]
 
 /-- One more chain step: step `stop` applies F with type 0 and words (leaf, index, stop). -/
 theorem chain_succ (X : Node) {start stop : Nat} (h : start ≤ stop) :
     (chain H S p index X start (stop + 1)).run =
       (H.F S (p.chainStep index stop) (chain H S p index X start stop).run).run := by
-  rw [← chain_chain H S p index X h (Nat.le_succ stop)]
-  simp [chain]
+  rw [chain_run, chain_run, L2.chain_succ _ _ h]
 
 end Chain
 

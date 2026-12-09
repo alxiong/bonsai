@@ -592,7 +592,8 @@ theorem logs_xmssSign (p : Position) (V : Node) :
 
 /-- The zero indices are below `2^10`. -/
 theorem replicate_zero_lt (t : Fin 18) : (Vector.replicate 18 0)[t] < 2 ^ forsHeight := by
-  simpa using Nat.two_pow_pos forsHeight
+  rw [Fin.getElem_fin, Vector.getElem_replicate]
+  exact Nat.two_pow_pos forsHeight
 
 /-- The logged run of `signedNode`. -/
 theorem logs_signedNode (p : Position) :

@@ -19,7 +19,7 @@ function, sibling function `sibling h` (the derived node at height `h` and index
 
 - `spine` is the leftmost node at each height, and `prunedNode` the virtual tree of honest values.
   `Surface.Spec.prunedSubtree` in the monad `Id` computes `spine`
-  (`Bonsai.prunedSubtree_run_fst`).
+  (`Bonsai.SpecLemmas.prunedSubtree_fst`).
 - `pruned_fold_cases` is L3P. For `built` at least the height of the tree nothing is pruned and
   the third case is empty (`pruned_fold_cases_of_le`): this is L3 for a custody key.
 -/

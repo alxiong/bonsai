@@ -168,7 +168,7 @@ theorem xmssRootFromSig_run (V : Node) (sig : XmssSig (height p.layer)) :
   by_cases hq : qualifies (digitHash H S p V sig) = true
   · have hq' : qualifies (Surface.Spec.digitHash H S p V sig.counter).run = true := hq
     simp only [hq, hq', ite_true, Id.run_bind, Vector.idRun_ofFnM, Id.run_map]
-    exact congrArg some (foldPath_run _ _ _ _ _)
+    exact congrArg some (SpecLemmas.foldPath_run _ _ _ _ _)
   · have hq' : ¬ qualifies (Surface.Spec.digitHash H S p V sig.counter).run = true := hq
     simp only [hq, hq']
     rfl
@@ -186,7 +186,7 @@ theorem forsRootFromProof_run (indices : Vector ℕ 18) (proofs : Vector ForsPro
     (forsRootFromProof H S p t indices[t] proofs[t]).run =
       forsNode H S p indices proofs t forsHeight := by
   rw [forsNode_height]
-  exact foldPath_run _ _ _ _ _
+  exact SpecLemmas.foldPath_run _ _ _ _ _
 
 /-- `forsPublicKeyFromSig` is `forsPk`. -/
 theorem forsPublicKeyFromSig_run (indices : Vector ℕ 18) (proofs : Vector ForsProof 18) :
@@ -357,7 +357,7 @@ theorem xmss_sound (H : Hashes Id) (k : Seeds) (p : Position)
       | none => exact Or.inr (.searchExhausted hlive hcount)
       | some cd =>
         obtain ⟨c, d⟩ := cd
-        obtain ⟨hqual, hd⟩ := otsCounter_run_some H k.S p _ c d hcount
+        obtain ⟨hqual, hd, -⟩ := (Ots.otsCounter_eq_some H k.S p _ c d).mp hcount
         by_cases hVc : (V', sig.counter) = (Honest.signedNode H k p, c)
         · exact Or.inl ⟨(Prod.mk.inj hVc).1, hlive⟩
         · right
@@ -376,15 +376,15 @@ theorem xmss_sound (H : Hashes Id) (k : Seeds) (p : Position)
                 Honest.chainValue H k p i chainSteps := by
               have := congrArg (fun v : Vector Node 53 => v[i]) hends
               simpa [Forged.chainEnds, Honest.chainEnds] using this
-            rw [Forged.chainValue, chain_run, Honest.chainValue_eq] at hend
+            rw [Forged.chainValue, SpecLemmas.chain_run, Honest.chainValue_eq] at hend
             rcases Chain.chain_extraction (chainStepFn H k.S p i) (otsSecret H k p i).run
                 sig.chains[i] (digit_le _ _) hend with hx | ⟨s, hlo, hhi, hne, heq, -⟩
             · exact .hiddenChainValue hlive c d hcount i hi
                 (hx.trans (Honest.chainValue_eq H k p i _).symm)
             · refine .chainCollision hlive c d hcount i hi s hlo hhi (.F _ _ _ _ ?_ ?_)
-              · rw [Forged.chainValue, chain_run, Honest.chainValue_eq]
+              · rw [Forged.chainValue, SpecLemmas.chain_run, Honest.chainValue_eq]
                 exact hne
-              · rw [Forged.chainValue, chain_run, Honest.chainValue_eq]
+              · rw [Forged.chainValue, SpecLemmas.chain_run, Honest.chainValue_eq]
                 exact heq
     · exact Or.inr (.otsKeyCollision hlive
         (.T _ _ _ _ (fun h => hends (Vector.toArray_inj.mp h)) hleafEq))

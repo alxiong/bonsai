@@ -171,49 +171,6 @@ theorem Runs.ofFnM {n : ℕ} {fL : Fin n → StateT (Array Query) Id α} {f : Fi
     | last => exact Or.inr hc
     | cast i => exact Or.inl ⟨i, hc⟩
 
-/-- A chain with at least one step is its first step followed by the rest. -/
-theorem chain_succ_left {m : Type → Type} [Monad m] (H : Hashes m) (S : Node) (p : Position)
-    (i : ℕ) (X : Node) {a b : ℕ} (h : a < b) :
-    chain H S p i X a b = H.F S (p.chainStep i a) X >>= fun v => chain H S p i v (a + 1) b := by
-  simp only [chain]
-  rw [show b - a = (b - (a + 1)) + 1 by omega, List.range'_succ, List.foldlM_cons]
-
-/-- `subtree` above the leaves: the two subtrees, then the parent. -/
-theorem subtree_succ {m : Type → Type} [Monad m] (leaf : ℕ → m Node)
-    (parent : ℕ → ℕ → Node → Node → m Node) (x h i : ℕ) :
-    subtree leaf parent x (h + 1) i =
-      subtree leaf parent x h (2 * i) >>= fun l =>
-      subtree leaf parent x h (2 * i + 1) >>= fun r =>
-      parent (h + 1) i l.1 r.1 >>= fun node =>
-      pure (node, if x / 2 ^ h % 2 = 0 then l.2.push r.1 else r.2.push l.1) := rfl
-
-/-- `prunedSubtree` up to the built height is `subtree`. -/
-theorem prunedSubtree_of_le {m : Type → Type} [Monad m] (leaf : ℕ → m Node)
-    (parent : ℕ → ℕ → Node → Node → m Node) (sibling : ℕ → m Node) (built x : ℕ) {h : ℕ}
-    (hle : h ≤ built) :
-    prunedSubtree leaf parent sibling built x h = subtree leaf parent x h 0 := by
-  cases h with
-  | zero => rfl
-  | succ h =>
-    rw [prunedSubtree]
-    split
-    · rfl
-    · contradiction
-
-/-- `prunedSubtree` above the built height: the leftmost node below, the sibling, then the
-parent. -/
-theorem prunedSubtree_succ {m : Type → Type} [Monad m] (leaf : ℕ → m Node)
-    (parent : ℕ → ℕ → Node → Node → m Node) (sibling : ℕ → m Node) (built x : ℕ) {h : ℕ}
-    (hle : built ≤ h) :
-    prunedSubtree leaf parent sibling built x (h + 1) =
-      prunedSubtree leaf parent sibling built x h >>= fun l =>
-      sibling h >>= fun r =>
-      parent (h + 1) 0 l.1 r >>= fun node => pure (node, l.2.push r) := by
-  rw [prunedSubtree]
-  split
-  · omega
-  · rfl
-
 end Combinators
 
 /-! ## Chains -/
@@ -236,7 +193,7 @@ theorem chain_runs (S : Node) (p : Position) (i : ℕ) (X : Node) (a b : ℕ) :
     exact (Runs.pure X).mono (fun c ⟨s, h₁, h₂, _⟩ => by omega)
   | succ n ih =>
     have hab : a < b := by omega
-    rw [chain_succ_left H.logging S p i X hab, chain_succ_left H S p i X hab]
+    rw [SpecLemmas.chain_succ_left H.logging S p i X hab, SpecLemmas.chain_succ_left H S p i X hab]
     refine ((F_runs H S (p.chainStep i a) X).bind (ih _ (a + 1) (by omega))).mono ?_
     rintro c ⟨s, h₁, h₂, rfl⟩
     rcases Nat.eq_or_lt_of_le h₁ with rfl | hlt
@@ -247,7 +204,7 @@ theorem chain_runs (S : Node) (p : Position) (i : ℕ) (X : Node) (a b : ℕ) :
       rfl
     · right
       refine ⟨s, hlt, h₂, ?_⟩
-      rw [chain_succ_left H S p i X hlt]
+      rw [SpecLemmas.chain_succ_left H S p i X hlt]
       rfl
 
 end Chains
@@ -283,7 +240,7 @@ theorem subtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
       exact hj ▸ hc
     · omega
   | succ h ih =>
-    rw [subtree_succ, subtree_succ]
+    rw [SpecLemmas.subtree_succ, SpecLemmas.subtree_succ]
     refine ((ih (2 * i)).bind ((ih (2 * i + 1)).bind (hparent (h + 1) i _ _).bind_pure)).mono ?_
     rintro c (⟨j, hj, hc⟩ | ⟨h', j, hlt, hj, hc⟩)
     · rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul] at hj
@@ -301,7 +258,7 @@ theorem subtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
       · rw [Nat.sub_self, Nat.pow_zero, Nat.div_one] at hj
         subst hj
         refine Or.inr (Or.inr ?_)
-        rw [subtree_run_fst, subtree_run_fst]
+        rw [SpecLemmas.subtree_fst, SpecLemmas.subtree_fst]
         exact hc
 
 /-- `prunedSubtree` evaluates the calls of the built leaves, the call of every parent of the
@@ -337,7 +294,7 @@ theorem prunedSubtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
               (fun h => (sibling h).run) built h')
             (sibling h').run c) := by
     intro h hle
-    rw [prunedSubtree_of_le _ _ _ _ _ hle, prunedSubtree_of_le _ _ _ _ _ hle,
+    rw [SpecLemmas.prunedSubtree_of_le _ _ _ _ _ hle, SpecLemmas.prunedSubtree_of_le _ _ _ _ _ hle,
       Nat.min_eq_left hle]
     refine (subtree_runs hleaf hparent x h 0).mono ?_
     rintro c (⟨j, hj, hc⟩ | ⟨h', j, hlt, hj, hc⟩ | ⟨h', h₁, h₂, -⟩)
@@ -349,7 +306,7 @@ theorem prunedSubtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
   | succ h ih =>
     rcases Nat.lt_or_ge h built with hlt | hge
     · exact low (h + 1) hlt
-    · rw [prunedSubtree_succ _ _ _ _ _ hge, prunedSubtree_succ _ _ _ _ _ hge,
+    · rw [SpecLemmas.prunedSubtree_succ _ _ _ _ _ hge, SpecLemmas.prunedSubtree_succ _ _ _ _ _ hge,
         Nat.min_eq_right (Nat.le_succ_of_le hge)]
       rw [Nat.min_eq_right hge] at ih
       refine (ih.bind ((hsibling h).bind (hparent (h + 1) 0 _ _).bind_pure)).mono ?_
@@ -359,7 +316,7 @@ theorem prunedSubtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
       · rcases Nat.lt_succ_iff_lt_or_eq.mp h₂ with hlt' | rfl
         · exact Or.inl (Or.inr (Or.inr ⟨h', h₁, hlt', hc⟩))
         · refine Or.inr (Or.inr ?_)
-          rw [prunedSubtree_run_fst]
+          rw [SpecLemmas.prunedSubtree_fst]
           exact hc
 
 end Trees

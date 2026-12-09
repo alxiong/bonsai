@@ -1,10 +1,5 @@
-import Surface.Spec.KeyGen
-import Surface.Spec.Sign
-import Roadmap.L2
-import Roadmap.L3
-import Bonsai.L3P
-import Bonsai.Bits
-import Bonsai.Positions
+import Bonsai.SpecLemmas
+import Bonsai.Ots
 
 /-!
 # The honest structure
@@ -17,19 +12,18 @@ forgery with these values); `fv/plans/lemmas.md` (extraction, OTS1).
 
 The file has these parts.
 
-1. The building blocks of the specification in the monad `Id` are the pure functions of the
-   parametric lemmas: `Surface.Spec.chain` is `Roadmap.L2.chain`, `subtree` computes
-   `Roadmap.L3.node`, `foldPath` is `Roadmap.L3.fold`, and `prunedSubtree` computes
-   `Bonsai.L3P.spine`.
+1. The hashes of the specification as pure functions: `treeParentFn`, `forsParentFn` and
+   `chainStepFn`, the parent and step functions of the parametric lemmas. That the building
+   blocks of the specification compute the functions of those lemmas is in
+   `Bonsai/SpecLemmas.lean` (`chain_run`, `subtree_fst`, `foldPath_run`, `prunedSubtree_fst`).
 2. The honest structure (`Bonsai.Honest`): chain values, one-time public keys, tree nodes, FORS
    secrets and nodes, the node that a one-time key signs. Each is defined from the functions of
    the specification that key generation and signing use, with the recursion lemmas: a chain
    value is F of the value one step earlier, a tree node is H of its two children, the root that
    `xmssTree` returns is the node at the height of the tree.
 3. The node that each one-time key on the path of a position `J` signs (`pathPos` of
-   `Bonsai/Positions.lean`), which is the FORS public key or the root of the tree below (OTS1).
-4. Counter searches: the counter that a search returns qualifies (OTS2, the part the extraction
-   uses).
+   `Bonsai/Positions.lean`), which is the honest FORS public key or the honest root of the tree
+   below (OTS1, from the statements of `Bonsai/Ots.lean` on the functions of the specification).
 
 Every definition here is deterministic. There is no probability and no oracle.
 -/
@@ -38,53 +32,7 @@ namespace Bonsai
 
 open Surface.Spec Roadmap
 
-/-! ## The building blocks of the specification as pure functions -/
-
-/-- `Surface.Spec.chain` in the monad `Id` is the chain of L2 whose step `s` is F at the address
-of step `s`. -/
-theorem chain_run (H : Hashes Id) (S : Node) (p : Position) (i : ℕ) (X : Node) (a b : ℕ) :
-    (chain H S p i X a b).run =
-      L2.chain (fun s value => (H.F S (p.chainStep i s) value).run) X a b := by
-  simp [chain, L2.chain, List.idRun_foldlM]
-
-/-- The node that `Surface.Spec.subtree` returns in the monad `Id` is the node of the full tree,
-whatever leaf the path is for. -/
-theorem subtree_run_fst (leaf : ℕ → Id Node) (parent : ℕ → ℕ → Node → Node → Id Node)
-    (x h i : ℕ) :
-    (subtree leaf parent x h i).run.1 =
-      L3.node (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run) h i := by
-  induction h generalizing i with
-  | zero => rfl
-  | succ h ih =>
-    simp only [subtree, L3.node, ← ih]
-    rfl
-
-/-- `Surface.Spec.foldPath` in the monad `Id` is the fold of L3. -/
-theorem foldPath_run (parent : ℕ → ℕ → Node → Node → Id Node) (h i : ℕ) (x : Node)
-    (path : List Node) :
-    (foldPath parent h i x path).run =
-      L3.fold (fun h i L R => (parent h i L R).run) h i x path := by
-  induction path generalizing h i x with
-  | nil => rfl
-  | cons s rest ih =>
-    simp only [foldPath, L3.fold_cons, L3.children]
-    split <;> exact ih _ _ _
-
-/-- The node that `Surface.Spec.prunedSubtree` returns in the monad `Id` is the leftmost node of
-the pruned tree of L3P. -/
-theorem prunedSubtree_run_fst (leaf : ℕ → Id Node) (parent : ℕ → ℕ → Node → Node → Id Node)
-    (sibling : ℕ → Id Node) (built x h : ℕ) :
-    (prunedSubtree leaf parent sibling built x h).run.1 =
-      L3P.spine (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run)
-        (fun h => (sibling h).run) built h := by
-  induction h with
-  | zero => rfl
-  | succ h ih =>
-    simp only [prunedSubtree, L3P.spine]
-    split
-    · exact subtree_run_fst leaf parent x (h + 1) 0
-    · simp only [← ih]
-      rfl
+/-! ## The hashes of the specification as pure functions -/
 
 /-- The parent function of the tree of `p`: H at type 2, as a pure function. -/
 def treeParentFn (H : Hashes Id) (S : Node) (p : Position) (h i : ℕ) (L R : Node) : Node :=
@@ -157,7 +105,7 @@ def forsPk (p : Position) : Node := (forsPublicKey H k.S p (forsRoots H k p)).ru
 /-- An honest chain value is the chain of L2 from the secret of the chain. -/
 theorem chainValue_eq (p : Position) (i s : ℕ) :
     chainValue H k p i s = L2.chain (chainStepFn H k.S p i) (otsSecret H k p i).run 0 s :=
-  chain_run H k.S p i _ 0 s
+  SpecLemmas.chain_run H k.S p i _ 0 s
 
 /-- The honest value at step 0 is the secret of the chain. -/
 theorem chainValue_zero (p : Position) (i : ℕ) :
@@ -186,7 +134,7 @@ theorem treeNode_leaf (p : Position) (leaf : UInt32) :
 /-- The root that `xmssTree` returns is the honest root. -/
 theorem xmssTree_run_fst (p : Position) : (xmssTree H k p).run.1 = treeRoot H k p := by
   rw [treeRoot, treeNode, L3P.prunedNode_zero]
-  exact prunedSubtree_run_fst _ _ _ _ _ _
+  exact SpecLemmas.prunedSubtree_fst _ _ _ _ _ _
 
 /-- `xmssRoot` is the honest root of the tree. -/
 theorem xmssRoot_run (layer : Fin 3) (tree : UInt32) :
@@ -247,7 +195,7 @@ theorem forsNode_succ (p : Position) (h i : ℕ) :
 index `t`. -/
 theorem forsTree_run_fst (p : Position) (t index : ℕ) :
     (forsTree H k p t index).run.1 = forsNode H k p forsHeight t :=
-  subtree_run_fst _ _ _ _ _
+  SpecLemmas.subtree_fst _ _ _ _ _
 
 /-- The public key that `forsSign` returns is the honest FORS public key, whatever the
 indices. -/
@@ -268,25 +216,19 @@ variable (H : Hashes Id) (k : Seeds)
 position. -/
 theorem signedNode_pathPos_zero (J : UInt32) :
     signedNode H k (pathPos J 0) = forsPk H k (pathPos J 0) :=
-  forsSign_run_fst H k (pathPos J 0) _
+  (Ots.signedNode_pathPos_zero H k J).trans (forsSign_run_fst H k (pathPos J 0) _)
 
 /-- At layer 1 the one-time key on the path of `J` signs the honest root of the layer-0 tree on
 that path. -/
 theorem signedNode_pathPos_one (J : UInt32) :
-    signedNode H k (pathPos J 1) = treeRoot H k (pathPos J 0) := by
-  show (xmssRoot H k 0 ((position 1 (position 0 J).tree).tree <<< (height 1).toUInt32 |||
-    (position 1 (position 0 J).tree).leaf)).run = _
-  rw [position_tree_shiftLeft_or_leaf 1, xmssRoot_run]
-  rfl
+    signedNode H k (pathPos J 1) = treeRoot H k (pathPos J 0) :=
+  (Ots.signedNode_pathPos_one H k J).trans (xmssRoot_run H k 0 (pathPos J 0).tree)
 
 /-- At layer 2 the one-time key on the path of `J` signs the honest root of the layer-1 tree on
 that path. -/
 theorem signedNode_pathPos_two (J : UInt32) :
-    signedNode H k (pathPos J 2) = treeRoot H k (pathPos J 1) := by
-  show (xmssRoot H k 1 ((position 2 (position 1 (position 0 J).tree).tree).tree <<<
-    (height 2).toUInt32 ||| (position 2 (position 1 (position 0 J).tree).tree).leaf)).run = _
-  rw [position_tree_shiftLeft_or_leaf 2, xmssRoot_run]
-  rfl
+    signedNode H k (pathPos J 2) = treeRoot H k (pathPos J 1) :=
+  (Ots.signedNode_pathPos_two H k J).trans (xmssRoot_run H k 1 (pathPos J 1).tree)
 
 /-- The honest root of the layer-2 tree on every path is `PK.root` as key generation computes
 it. -/
@@ -302,37 +244,5 @@ theorem treeRoot_pathPos_two (J : UInt32) :
   rfl
 
 end Honest
-
-/-! ## Counter searches -/
-
-/-- A counter that a search returns passes the attempt, with the result returned. -/
-theorem searchFrom_run_some {α : Type} (attempt : UInt32 → Id (Option α)) (fuel : ℕ)
-    (start c : UInt32) (result : α)
-    (h : (searchFrom attempt fuel start).run = some (c, result)) :
-    (attempt c).run = some result := by
-  induction fuel generalizing start with
-  | zero => simp [searchFrom] at h
-  | succ fuel ih =>
-    simp only [searchFrom, Id.run_bind] at h
-    cases hstart : (attempt start).run with
-    | none =>
-      rw [hstart] at h
-      exact ih _ h
-    | some r =>
-      rw [hstart] at h
-      simp only [Id.run_pure, Option.some.injEq, Prod.mk.injEq] at h
-      rw [← h.1, hstart, h.2]
-
-/-- The counter and digits that the honest search returns: the digit hash of that counter
-qualifies and has those digits. -/
-theorem otsCounter_run_some (H : Hashes Id) (S : Node) (p : Position) (V : Node) (c : UInt32)
-    (d : Vector ℕ 53) (h : (otsCounter H S p V).run = some (c, d)) :
-    qualifies (digitHash H S p V c).run = true ∧ d = digits (digitHash H S p V c).run := by
-  have h' := searchFrom_run_some _ _ _ _ _ h
-  simp only [otsAttempt, Id.run_bind, Id.run_pure] at h'
-  split at h'
-  · rename_i hq
-    exact ⟨hq, by simpa using h'.symm⟩
-  · simp at h'
 
 end Bonsai
