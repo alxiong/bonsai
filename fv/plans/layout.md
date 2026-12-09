@@ -57,7 +57,8 @@ fv/
     ForgedTrace.lean         -- verification evaluates the forged calls of the collision events
     EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
     Sizes.lean               -- sizes and the offset table of spec section 7
-    L1_wotsC.lean  L3P.lean  Prob.lean  Functional.lean  T6B.lean
+    Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
+    L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
     Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
     Collision.lean           -- the random oracle with owners; collisions at honest points (generic, proof-direct.md)
@@ -69,11 +70,15 @@ fv/
     R.lean                   -- R1 to R5
     Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md
     Direct.lean              -- direct finish: extraction on the run, `Pending`, `direct_bound`; later the release theorems
+    Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
+    Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
+    Digit.lean               -- the digit-hash target: the residual event `digitCollision`
     SharedBudget.lean        -- research target
     B1.lean … B5.lean  T7B.lean   -- compositional finish
     B6C.lean                 -- stretch goal (stretch-b6.md)
   Numerics/                  -- certified evaluation
-    Num1.lean  Num2.lean  Num3.lean
+    Num1.lean  Num2.lean
+    Num3.lean                -- NUM3: the exhaustion constants of PROB2; later c, c0 and η of each finish
   Pending.lean               -- the pending register (roadblocks.md); the only file with sorry
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
