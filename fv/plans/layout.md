@@ -55,6 +55,7 @@ fv/
     Extraction.lean          -- a verifying signature shows one of the extraction events
     Calls.lean               -- honest and forged calls of F, H and T; `structureAt`; traces
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
+    SiblingCalls.lean        -- no honest call of H at the address of a derived sibling
     HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events
     ForgedTrace.lean         -- verification evaluates the forged calls of the collision events
     EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
@@ -86,6 +87,7 @@ fv/
     Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
     Digit.lean               -- the digit-hash target: the residual event `digitCollision`
+    Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`
     Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point (generic, proof-direct.md)
     KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed
     KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`

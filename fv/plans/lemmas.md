@@ -21,7 +21,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: the proof file th
 | L2 | Chain composition. | [BDGHMS23] |
 | CHAIN | A forged value at step $a^* < a$ that reaches the honest end either collides under F at some step, or equals the honest value at step $a^*$. | [HK22], Figure 4 of [Notes] |
 | L3 | Two Merkle paths with the same index and root: the leaves are equal, or H collides on the path. | [BLINCS] `merkle_same_root_imp_eq_or_coll`, plus addresses |
-| L3P | A forged path through a pruned region collides under H above the derived sibling, or produces the derived sibling's value under H at that sibling's own address. | new |
+| L3P | A forged path through a pruned region collides under H above the derived sibling, or produces the derived sibling's value under H at that sibling's own address. In the direct finish, the second case has probability at most $q/2^{160}$ (`ROM.prEvent_residualWin_siblingPreimage_le`). | new |
 | L4 | Hypertree composition by induction over the list of layer heights. | [BLINCS] `hypertree_3layer_cut`, generalized |
 | L5 | FORS extraction: a $T_k$ collision, an H collision, an F collision at a leaf, a forged secret equal to an unopened honest secret, or all indices already opened. | [BLINCS] `fors_forest_cut`, plus addresses |
 
