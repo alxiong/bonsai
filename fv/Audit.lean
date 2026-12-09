@@ -24,6 +24,7 @@ import ROM.Direct
 import ROM.Exhaustion
 import ROM.Digit
 import ROM.CoverageBound
+import ROM.HiddenBound
 import Pending
 
 /-!
@@ -152,16 +153,34 @@ theorem completeness : Surface.Statements.Completeness :=
 
 /-! ## Security
 
-The security release theorems are registered here, once they are proven with no open statement
-(`Pending.lean`: `ROM.bound_of_openStatements` is the bound with the open statements as
-hypotheses, and `#release` rejects it, as it rejects every theorem with a hypothesis):
+`custody_release` is the security theorem of custody keys. The theorem of regular keys,
+`regular_release : Surface.Statements.RegularBound c c₀ η`, is still to come: it needs FORS
+coverage for regular keys (`fv/plans/roadblocks.md`, RB-B3). It is registered in the same way,
+with the constants written out. -/
 
-- `custody_release : Surface.Statements.CustodyBound c c₀ η`, at the constants that NUM3
-  certifies;
-- later `regular_release : Surface.Statements.RegularBound c c₀ η`.
+open ENNReal NNReal ROM in
+/-- **Security of custody keys.** In the classical random-oracle model, for a single custody key
+and every adversary that makes at most `q` hash queries, including those that verify its output,
+and at most `qs ≤ 2^28` signing queries, the EU-CMA advantage is at most
 
-Each is registered as `#release custody_release : Surface.Statements.CustodyBound c c₀ η`, with
-the constants written out. -/
+  `c · q / 2^160 + 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`, `c = 49/8 + 3 / 2^160`.
+
+The last three terms are together at most `2^-160` for `q ≤ 2^160`. The constant `c` is about
+6.125, so the security level `160 − log₂ c` is about 157.39 bits. -/
+theorem custody_release : Surface.Statements.CustodyBound (49 / 8 + 3 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  refine custodyBound_of_hidden_of_eq (cH := 2) (kH := 2) (ηH := fun _ _ => 1 / 2 ^ exhaustionBits)
+    (hiddenChainBound .custody) (unrevealedQueryBound .custody) (fun q _ => le_of_eq ?_)
+    (fun _ _ _ _ => Numerics.Num3.one_div_two_pow_le (le_trans (by norm_num) le_exhaustionBits))
+    (le_of_eq ?_) fun q qs => ?_
+  · simp only [div_eq_mul_inv, ENNReal.coe_ofNat]; ring
+  · norm_num
+  · rw [hE]; generalize (2 : ℝ≥0∞) ^ 1496310 = x
+    simp only [div_eq_mul_inv]; ring
+
+#release custody_release : Surface.Statements.CustodyBound (49 / 8 + 3 / 2 ^ 160) 0 fun q qs =>
+  2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513
 
 /-! ## Roadmap report (advisory) -/
 
