@@ -1,6 +1,7 @@
 name: FV
 
-# The Lean formalization in fv/ (plan: fv/PLAN.md) and the Aeneas refinement of the Rust verifier
+# The Lean formalization in fv/ (plan: fv/PLAN.md), the comparison of the Rust signer's hash calls
+# with the specification's (check A4), and the Aeneas refinement of the Rust verifier
 # (fv/Refinement/). It runs when fv/, vectors/kat.json, the crate (src/, Cargo.*) or this workflow
 # changes. The filter applies to the whole workflow: the refinement job needs src/ and Cargo.*, and
 # a change to them alone also runs the other two jobs, whose builds then come from the caches.
@@ -75,9 +76,9 @@ jobs:
         run: |
           set -euo pipefail
           external="$(grep -rhoE '^import [A-Za-z0-9_.]+' --include='*.lean' \
-              Surface Roadmap Bonsai ROM Numerics Audit.lean Vectors.lean \
+              Surface Roadmap Bonsai ROM Numerics Audit.lean Vectors.lean TraceDump.lean \
             | sed 's/^import //' \
-            | grep -vE '^(Surface|Roadmap|Bonsai|ROM|Numerics|Audit|Vectors)(\.|$)' \
+            | grep -vE '^(Surface|Roadmap|Bonsai|ROM|Numerics|Audit|Vectors|TraceDump)(\.|$)' \
             | sort -u | sha256sum | cut -c1-16 || true)"
           echo "imports=${external}" >> "$GITHUB_OUTPUT"
 
@@ -113,6 +114,20 @@ jobs:
       # Regenerates vectors/kat.json from the specification and compares it byte for byte.
       - name: Check the test vectors
         run: lake exe vectors --check ../vectors/kat.json
+
+      # Check A4 of fv/plans/address-uniqueness.md: the Rust signer makes the hash calls that
+      # fv/TraceDump.lean prints for the same regular key and signatures.
+      - name: Install Rust
+        run: rustup toolchain install 1.87 --profile minimal
+
+      - name: Build the hash-call dump
+        run: lake build --wfail tracedump
+
+      - name: Compare the Rust signer's hash calls with the specification's
+        working-directory: ${{ github.workspace }}
+        env:
+          BONSAI_TRACEDUMP: ${{ github.workspace }}/fv/.lake/build/bin/tracedump
+        run: cargo +1.87 test --locked --lib differential::regular -- --ignored
 
       - name: Save dependency cache
         if: github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'
