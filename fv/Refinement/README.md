@@ -1,7 +1,8 @@
 # Refinement
 
-The Aeneas refinement of the Rust verifier, and of the signer's counter search
-and node computation (fv/plans/rust-refinement.md). It is a separate Lake
+The Aeneas refinement of the Rust verifier, and of the signer
+(fv/plans/rust-refinement.md): its counter search and node computation are
+proven, and the full signer is extracted with lemmas for each of its parts. It is a separate Lake
 package. `Extracted/` holds the Lean model that Aeneas generates from `src/`,
 together with the hand-written definitions of the BLAKE2 boundary.
 `Refinement/` holds the proofs.
@@ -22,9 +23,9 @@ fv/Refinement/
     FunsExternal.lean            -- hand-written: the boundary functions, defined by Surface.Blake2
   Refinement/
     Bytes.lean                   -- conversions between Aeneas and Surface byte types, with lemmas
-    Values.lean                  -- node, u32, positionOf, modeOf, seedsOf: Rust values as values of Surface.Spec
+    Values.lean                  -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface.Spec
     Statement.lean               -- the statement VerifyRefines, with no proof
-    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines
+    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines; the target SignRefines
     Convert.lean                 -- relations of positions and hashes; lemmas about Surface.Spec
     Hash.lean                    -- src/hash.rs: reader, bits, addresses, F, H, T, fold_path, digest
     Wots.lean                    -- src/wots.rs: chains, digits, one-time public key
@@ -36,6 +37,9 @@ fv/Refinement/
     Tree.lean                    -- src/sign.rs: leaves, merkle_levels, derived_sibling, tree
     SignFors.lean                -- src/sign.rs: fors_secret, fors_tree, fors_sign
     SignedNode.lean              -- signed_node_refines
+    SignBytes.lean               -- src/sign.rs: the bytes that wots_sign writes
+    Paths.lean                   -- the paths of subtree and prunedSubtree node by node; write_path
+    Randomizer.lean              -- src/sign.rs: the randomizer search
     Audit.lean                   -- the release check of the four theorems; no axiom in the package
 ```
 
@@ -110,21 +114,23 @@ Rust toolchain, then runs, from the crate root:
 ```sh
 charon cargo --preset=aeneas \
   --start-from 'zpq_blake2_160::verify::verify' \
-  --start-from 'zpq_blake2_160::wots::smallest_counter' \
-  --start-from 'zpq_blake2_160::sign::fors_sign' \
-  --start-from 'zpq_blake2_160::sign::wots_sign' \
-  --start-from 'zpq_blake2_160::sign::tree' \
+  --start-from 'zpq_blake2_160::sign::sign_honest' \
   --opaque 'zpq_blake2_160::primitive' \
   --dest-file bonsai.llbc -- --no-default-features --features sign --lib
 aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted \
   -no-progress-bar -abort-on-error -dest <tmp> bonsai.llbc
 ```
 
-- `--start-from` limits the translation to the call graphs of five roots: the
-  verifier, the signer's counter search, and the functions that write the FORS
-  signature, write a one-time signature and build the tree of a layer. Charon
-  takes free functions as roots, not methods of an `impl`, which is why
-  `fors_sign`, `wots_sign` and `tree` are free functions of `src/sign.rs`.
+- `--start-from` limits the translation to the call graphs of two roots: the
+  verifier, and `sign::sign_honest`, which writes the signature that
+  `SigningKey::sign` returns. Its call graph holds the randomizer search,
+  `sign_found` with the FORS signature and the three layers, the counter search,
+  `wots_sign`, `tree` and `write_path`. Charon takes free functions as roots,
+  not methods of an `impl`, which is why `sign_honest`, `sign_message`,
+  `sign_found`, `fors_sign`, `wots_sign` and `tree` are free functions of
+  `src/sign.rs`. `SigningKey::sign` runs `sign_honest` on a wiped heap buffer
+  and a wiped slot for secrets (`sign_buffered`), which stay outside the
+  extraction.
 - One run translates the verifier and the signer, so the functions they share
   (`hash.rs`, `fors::compress_roots`, `wots::compress_endpoints`) have one Lean
   model, and the lemmas of the verifier proof apply to the signer.
@@ -316,12 +322,9 @@ def SignedNodeRefines : Prop :=
 | `SigningKey::fors_secret`, `fors_tree` | `fors_secret_spec`, `fors_tree_carry_spec`, `fors_tree_loop_spec`, `fors_tree_spec` | `forsSecret`; the root of `forsTree` (`forsNodeOf`) |
 | `sign::fors_sign` | `fors_path_loop_spec`, `fors_sign_loop_spec`, `fors_sign_spec` | the first component of `forsSign` |
 
-The lemmas about `sign::fors_sign` and `SigningKey::fors_tree` state the public
-key and the roots. They do not state the proofs written to the signature
-buffer, and `tree_spec` states the top level, not the authentication path.
-`sign::wots_sign` is extracted and has no lemma. The search loop of
-`first_counter` is proven by induction on the counters left with the equation
-of `loop`, because its postcondition includes the failing case.
+The search loop of `first_counter` is proven by induction on the counters left
+with the equation of `loop`, because its postcondition includes the failing
+case.
 
 The streamed FORS tree of `fors_tree` is a binary counter. After `n` leaves the
 waiting node at height `h` is the left node of index `first / 2^h + n / 2^h - 1`
@@ -330,10 +333,66 @@ node up through the low one bits of `l` and stops at the lowest zero bit, or at
 height 10 after leaf 1023, where the node is the root (`carry_stop`,
 `carry_step`, `carry_root`).
 
+## The full signer
+
+`sign::sign_honest` is extracted with every function it calls, and the package
+has a lemma for each part of a signature. `SignerStatement.lean` states the
+target, which has no proof yet:
+
+```lean
+def KeyBuilt (signer : sign.SigningKey) : Prop :=
+  hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes ∧
+  nodeAt (ofArray signer.public_key) 0 = node signer.hashes.pk_seed ∧
+  ∃ workers timings,
+    sign.tree trace.Untimed.Insts.Zpq_blake2_160TraceLaps
+      { signer with top := alloc.vec.Vec.new _ }
+      { layer := 2#usize, tree := 0#u32, leaf := 0#u32 } workers () =
+      Result.ok ((signer.top, timings), ())
+
+def SignRefines : Prop :=
+  ∀ (signer : sign.SigningKey) (message : Slice U8) (timings : trace.SignTrace)
+    (out : Array U8 7812#usize) (secret : Array U8 20#usize),
+    KeyBuilt signer →
+    match Surface.Spec.Concrete.sign (secretKeyOf signer) (ofSlice message) with
+    | some σ =>
+      ∃ timings' out' secret',
+        sign.sign_honest signer message timings out secret =
+          Result.ok (timings', out', secret') ∧
+        Signature.decode (ofArray out') = some σ
+    | none => sign.sign_honest signer message timings out secret =
+        Result.fail Error.assertionFailure
+```
+
+`KeyBuilt` is what `SigningKey::build` establishes in the model without `std`:
+the field `top` holds the levels of `sign::tree` for the top tree. The build
+with `std` fills the leaves of a custody key's top tree on several threads,
+each with `fill_leaves` on its own chunk; that the chunks together are the
+leaves of the one-thread loop is outside the model.
+
+| Rust | Lemma | Specification |
+| --- | --- | --- |
+| `SigningKey::randomizer_prefix`, `randomizer` | `randomizer_prefix_spec`, `randomizer_body_spec`, `randomizer_loop_spec`, `randomizer_spec` | `randomizerCandidate`, `findRandomizer`; a failed assertion when it returns `none` |
+| `SigningKey::fors_tree` | `fors_tree_carry_spec`, `fors_tree_loop_spec`, `fors_tree_spec` (`PathAt`) | the root and the siblings of the opened leaf |
+| `sign::fors_sign` | `fors_path_loop_spec`, `fors_sign_loop_spec`, `fors_sign_spec` (`ForsProofAt`) | the FORS public key; for each tree the secret of the opened leaf and its ten siblings, at their offsets |
+| `sign::wots_sign` | `wots_sign_loop_spec`, `wots_sign_spec` | `be32` of the counter and `otsChainValue` of every chain at its digit |
+| `sign::tree` | `tree_loop_spec`, `tree_spec` (`LowerLevels`) | every level: the nodes over the built leaves, then the leftmost node with the derived sibling |
+| `sign::write_path`, `root` | `write_path_loop_spec`, `write_path_spec` | the path of `prunedSubtree` for a built leaf (`subtree_snd`, `prunedSubtree_snd`, `pathNode`), and the root |
+
+What remains for `SignRefines`:
+
+- the three iterations of the loop of `sign_found`: for the layer at each
+  offset, the bytes of `wots_sign` and `write_path` in the signature buffer
+  are `XmssSig.read` of `xmssSign`, and a failed counter search is `none`;
+- `sign_found`, `sign_message` and `sign_honest` from these parts, with
+  `Signature.decode` of the buffer;
+- the relation of `KeyBuilt` to `SigningKey::build`, whose seed derivation
+  calls `blake2` outside the boundary.
+
 ## The BLAKE2 boundary
 
 `src/primitive.rs` holds every call into the `blake2` crate on the verifier's
-path, and those of the signer's counter search and derived siblings:
+path, and those of the signer's counter search, derived siblings and
+randomizer search:
 
 ```rust
 pub(crate) struct Seeded { short: Blake2sCore<U32>, long: Blake2bCore<U64> }
@@ -356,6 +415,12 @@ impl Prefixed {
 }
 // BLAKE2b-512 with a 20-byte key, of the seed followed by the parts.
 pub(crate) fn keyed_blake2b_512(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) -> [u8; 64];
+pub(crate) struct KeyedPrefix(KeyedBlake2b);
+impl KeyedPrefix {
+    pub(crate) fn new(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) -> Self;
+    // BLAKE2b-512 with the key, of the seed, the prefix and the suffix.
+    pub(crate) fn finish(&self, suffix: &[u8]) -> [u8; 64];
+}
 ```
 
 `Hashes` holds `pk_seed` and a `Seeded`. F calls `short(&address, &[*value])`,
@@ -366,9 +431,11 @@ fixed at compile time. The counter search keeps the digit-hash input before the
 counter in a `Prefixed` (`wots::DigitSearch`) and calls `finish` for every
 counter, so the compression of the prefix runs once per search. A derived
 sibling is `keyed_blake2b_512`, which runs the keyed state of `src/backend.rs`.
-The signer's other BLAKE2 uses, the parameter hash, the seed derivation and the
-randomizer search of `src/sign.rs`, are outside the extracted functions and
-call `blake2` and `src/backend.rs` directly.
+The randomizer search keeps that keyed state after the public seed, the message
+label and the message in a `KeyedPrefix` and calls `finish` for every counter.
+The signer's other BLAKE2 uses, the parameter hash and the seed derivation of
+key generation in `src/sign.rs`, are outside the extracted functions and call
+`blake2` and `src/backend.rs` directly.
 
 `TypesExternal.lean` and `FunsExternal.lean` (namespace `zpq_blake2_160`)
 define:
@@ -387,6 +454,11 @@ def primitive.Prefixed.new (parts : Slice (Slice U8)) : Result primitive.Prefixe
 def primitive.Prefixed.finish (self : primitive.Prefixed) (suffix : Slice U8) :
     Result (Array U8 32#usize)
 def primitive.keyed_blake2b_512 (key seed : Array U8 20#usize) (parts : Slice (Slice U8)) :
+    Result (Array U8 64#usize)
+def primitive.KeyedPrefix : Type := Array U8 20#usize × List U8
+def primitive.KeyedPrefix.new (key seed : Array U8 20#usize) (parts : Slice (Slice U8)) :
+    Result primitive.KeyedPrefix
+def primitive.KeyedPrefix.finish (self : primitive.KeyedPrefix) (suffix : Slice U8) :
     Result (Array U8 64#usize)
 ```
 
@@ -410,6 +482,9 @@ function returns `ok` of a `Surface.Blake2` function:
   concatenated parts. The Rust function compresses the key block before the
   message, which is keyed BLAKE2b because the message is never empty: it starts
   with the 20-byte seed.
+- `KeyedPrefix` is the key and the bytes of the seed and the prefix. `new`
+  returns them, and `finish` is `blake2b 64 key` of these bytes followed by the
+  suffix.
 
 The Rust `short` and `long` continue the seeded state with the address and the
 nodes and finalize. The definitions are the one-shot hash of the padded seed
@@ -426,7 +501,7 @@ into `Array UInt8`, and `toArray` from `Vector UInt8 m` into `Array U8 n` when
 
 ## Source constraints
 
-Charon extracts any of the crate, but Aeneas translates the five roots, and its
+Charon extracts any of the crate, but Aeneas translates the two roots, and its
 output type-checks without axioms, only while their call graphs avoid the
 following constructs.
 
@@ -445,7 +520,10 @@ following constructs.
 | `Option<&mut dyn FnMut() -> u64>` (the clock of `trace::Stopwatch`) | `dyn` types do not translate | the trait `trace::Laps`; the extracted functions are generic in it |
 | `vec![x]` with one element | the template declares `core::mem::MaybeUninit` as an axiom | `Vec::from([x])` |
 | a constant computed by a `const fn` with a loop | the Lean global is a `loop`, which does not reduce | write the constant out and compare it with the `const fn` in a constant assertion (`DIGIT_BIT_MASKS`) |
-| a method of an `impl` as a root of the translation | Charon: "`--start-from` does not support inherent impls" | a free function (`sign::fors_sign`, `wots_sign`, `tree`) |
+| a method of an `impl` as a root of the translation | Charon: "`--start-from` does not support inherent impls" | a free function (`sign::sign_honest`) |
+| a parameter named as a module of the crate, such as `trace: &mut SignTrace` | Lean reads `trace.SignTrace` as a field of the parameter | another name (`timings`) |
+| a cursor `&mut &mut [u8]` advanced with `split_off_mut` | no model | write into `&mut [u8; SIGNATURE_BYTES]` at offsets (`sign_found`) |
+| `==` on an enum with a derived `PartialEq` | the derived impl is translated with its intrinsics | `matches!` |
 
 These constructs extract and type-check:
 
@@ -531,9 +609,10 @@ def hash.bits (data : Slice Std.U8) (start : Std.Usize) (count : Std.Usize) :
   BLAKE2, by the address log of `src/log.rs`, which recomputes every digit hash
   and derived sibling of the signer, and by the generated verifier accepting
   the signatures in `vectors/`);
-- for the signer theorems, the reading of `src/sign.rs` around the extracted
-  functions: `sign_found` passes `wots::smallest_counter` for every layer and
-  the node of `fors_sign` or the root of `tree` to it, and the build with the
-  `std` feature runs the same `fill_leaves` when `workers` is 1;
+- for the signer theorems, the reading of `src/sign.rs` around the proven
+  functions: `sign_found`, which is extracted and not yet proven, passes the
+  node of `fors_sign` or the root of `tree` to the counter rule, and the honest
+  rule is `wots::smallest_counter`; the build with the `std` feature runs the
+  same `fill_leaves` when `workers` is 1;
 - the agreement of `Surface/Spec` with `docs/spec.md` (backed by review and the
   Python implementation).

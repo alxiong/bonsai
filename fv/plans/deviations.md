@@ -577,3 +577,19 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `ROM/LeakageCount.lean` proves that the accepted digest is independent of the pair of the count and the accepted randomizer, and uniform on the live digests, on the event that the search accepts at a randomizer at which the state of the oracle caches no live digest (`prEvent_search_digest`), from every state. From a state without live digests there is no exception (`prEvent_findRandomizer_count_fresh`). The independence of the count and the accepted randomizer is not proven.
 - **Reason:** the digest is what the signature reveals beyond the randomizer: the position J and the FORS indices are bits of it. The exception is needed: at a randomizer with a prepared live digest the search accepts a digest that the adversary knows. The count and the randomizer are not independent from every state: with a live digest prepared at one randomizer, the ratio of the joint probabilities at that randomizer and at a fresh one depends on the count.
 - **Plan file updated:** yes, [side-channels.md](side-channels.md) and [lemmas.md](lemmas.md).
+
+## Signer refinement: the signature is written at offsets, from one root
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) named `sign_found` and `sign_choosing` as the functions of step 3, and the extraction had the roots `wots::smallest_counter`, `sign::fors_sign`, `sign::wots_sign` and `sign::tree`.
+- **Implementation:** the roots are `verify::verify` and `sign::sign_honest`. `sign_honest`, `sign_message` and `sign_found` are free functions that write into a `[u8; SIGNATURE_BYTES]` at offsets; `SigningKey::sign` runs `sign_honest` on a wiped heap buffer (`sign_buffered`). The counter rule is the trait `CounterRule` with `Honest` and, in test builds, `Bent`. `write_path` writes a path from the levels of a tree. The randomizer search continues `primitive::KeyedPrefix`, a third addition to the BLAKE2 boundary. `PRUNED_POSITION_BITS` is written out. The helpers `append` and `field` are removed with the test of `append`.
+- **Reason:** Aeneas has no model of a cursor advanced with `split_off_mut` or of `Zeroizing<Vec<u8>>`, rejects a function item passed as `impl Fn`, and reads a parameter named `trace` as the module `trace`. One root gives the whole signer in one model. Signatures and `vectors/` are byte-identical, and signing time is unchanged.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-full-signer).
+
+## Signer refinement: the target of step 3 is stated before its proof
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) stated the full signer as "Rust returns σ if and only if the specification returns `some σ`", with no Lean statement.
+- **Implementation:** `Refinement/Refinement/SignerStatement.lean` has `SignRefines` and the invariant `KeyBuilt`, with no theorem of that type. The signature is compared through `Signature.decode` of the bytes that `sign_honest` writes, and a panic of the Rust signer is a failed assertion of the model. The lemmas for the parts of a signature are proven; the composition in `sign_found` is not.
+- **Reason:** the statement fixes what the remaining proof must show, as `VerifyRefines` did for the verifier. `Signature.decode` reads every field at its offset, which is the form of the lemmas about the bytes.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [milestones.md](milestones.md).
