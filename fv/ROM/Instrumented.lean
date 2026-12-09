@@ -354,13 +354,13 @@ theorem isQueryBoundP_advTagImpl_sign {α : Type} {oa : OracleComp (gameSpec + s
       | exact absurd ht Bool.false_ne_true
       | exact (isQueryBoundP_query_iff _ _ _).mpr (by simp)
 
-/-- Answering the signing queries with the owner-tagged signing oracle adds no hash query with a
-non-honest owner. -/
-theorem isQueryBoundP_runWithLoggedOracle (sk : SecretKey) {α : Type}
+/-- Answering the signing queries with a signing oracle that makes no hash query with a
+non-honest owner adds no such query. -/
+theorem isQueryBoundP_runWithLoggedOracle {sgn : QueryImpl signSpec (OracleComp ownedGameSpec)}
+    (hsgn : ∀ M, IsQueryBoundP (sgn M) (IsOtherQuery Owner.honest) 0) {α : Type}
     {oa : OracleComp (ownedGameSpec + signSpec) α} {n : ℕ}
     (h : IsQueryBoundP oa IsOtherAdvQuery n) :
-    IsQueryBoundP (runWithLoggedOracle (ownedSigningOracle sk) oa)
-      (IsOtherQuery Owner.honest) n := by
+    IsQueryBoundP (runWithLoggedOracle sgn oa) (IsOtherQuery Owner.honest) n := by
   rw [runWithLoggedOracle_def]
   refine h.simulateQ_run_writerT_of_step (fun t ht => ?_) (fun t ht => ?_)
   · rcases t with t | M
@@ -370,8 +370,7 @@ theorem isQueryBoundP_runWithLoggedOracle (sk : SecretKey) {α : Type}
     · have : ¬ IsOtherQuery Owner.honest t := ht
       simp [this]
     · rw [QueryImpl.passthrough_add, QueryImpl.add_apply_inr, QueryImpl.run_withLogging_apply]
-      exact isQueryBoundP_bind_zero _ _
-        (isQueryBoundP_tagged_of_honest Owner.honest rfl _) fun _ => isQueryBoundP_pure _ _ _
+      exact isQueryBoundP_bind_zero _ _ (hsgn M) fun _ => isQueryBoundP_pure _ _ _
 
 /-- A computation of the experiment that the adversary runs itself has the adversary as the owner
 of its hash queries. -/
@@ -446,18 +445,20 @@ theorem isQueryBoundP_bind_mono_right {ι : Type} {spec : OracleSpec ι} {α β 
     exact ⟨h.1, fun u ↦ ih u (h.2 u) fun x hx ↦
       hfg x ((mem_support_bind_iff _ _ _).2 ⟨u, by simp, hx⟩)⟩
 
-/-- The adversary with its signing oracle, followed by the verification of its output and any
-computation without non-honest queries, makes at most as many non-honest hash queries as the
-adversary's cost. -/
-theorem isQueryBoundP_adversary_verify {A : Adversary} {pk : Bytes} {q : ℕ}
-    (hA : IsQueryBoundP (A.forgeAndVerify pk) (isHashQuery · = true) q) (sk : SecretKey)
+/-- The adversary with a signing oracle that makes no hash query with a non-honest owner,
+followed by the verification of its output and any computation without non-honest queries, makes
+at most as many non-honest hash queries as the adversary's cost. -/
+theorem isQueryBoundP_adversary_verify_of {A : Adversary} {pk : Bytes} {q : ℕ}
+    (hA : IsQueryBoundP (A.forgeAndVerify pk) (isHashQuery · = true) q)
+    {sgn : QueryImpl signSpec (OracleComp ownedGameSpec)}
+    (hsgn : ∀ M, IsQueryBoundP (sgn M) (IsOtherQuery Owner.honest) 0)
     {β : Type} (rest : (Bytes × Bytes) × QueryLog signSpec → Bool → OracleComp ownedGameSpec β)
     (hrest : ∀ z valid, IsQueryBoundP (rest z valid) (IsOtherQuery Owner.honest) 0) :
     IsQueryBoundP
-      (runWithLoggedOracle (ownedSigningOracle sk) (simulateQ advTagImpl (A.main pk)) >>=
+      (runWithLoggedOracle sgn (simulateQ advTagImpl (A.main pk)) >>=
         fun z => tagged Owner.verify (verify Hashes.oracle pk z.1.1 z.1.2) >>= rest z)
       (IsOtherQuery Owner.honest) q := by
-  have h1 := isQueryBoundP_runWithLoggedOracle sk (isQueryBoundP_advTagImpl hA)
+  have h1 := isQueryBoundP_runWithLoggedOracle hsgn (isQueryBoundP_advTagImpl hA)
   have h2 : simulateQ advTagImpl (A.forgeAndVerify pk) =
       simulateQ advTagImpl (A.main pk) >>= fun out =>
         liftM (tagged Owner.adversary
@@ -470,6 +471,18 @@ theorem isQueryBoundP_adversary_verify {A : Adversary} {pk : Bytes} {q : ℕ}
   rw [isQueryBoundP_map_iff, isQueryBoundP_tagged_iff _ rfl] at hm
   exact isQueryBoundP_bind_zero_right
     ((isQueryBoundP_tagged_iff Owner.honest (o := Owner.verify) rfl _ m).mpr hm) (hrest z)
+
+/-- `isQueryBoundP_adversary_verify_of` for the owner-tagged signing oracle of a key. -/
+theorem isQueryBoundP_adversary_verify {A : Adversary} {pk : Bytes} {q : ℕ}
+    (hA : IsQueryBoundP (A.forgeAndVerify pk) (isHashQuery · = true) q) (sk : SecretKey)
+    {β : Type} (rest : (Bytes × Bytes) × QueryLog signSpec → Bool → OracleComp ownedGameSpec β)
+    (hrest : ∀ z valid, IsQueryBoundP (rest z valid) (IsOtherQuery Owner.honest) 0) :
+    IsQueryBoundP
+      (runWithLoggedOracle (ownedSigningOracle sk) (simulateQ advTagImpl (A.main pk)) >>=
+        fun z => tagged Owner.verify (verify Hashes.oracle pk z.1.1 z.1.2) >>= rest z)
+      (IsOtherQuery Owner.honest) q :=
+  isQueryBoundP_adversary_verify_of hA
+    (fun _ => isQueryBoundP_tagged_of_honest Owner.honest rfl _) rest hrest
 
 /-- **Hash-query accounting.** If the adversary has cost at most `q`, the instrumented experiment
 makes at most `q` hash queries with non-honest owners: the adversary's own and those of the final

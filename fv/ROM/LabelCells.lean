@@ -31,6 +31,7 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Bonsai.Enc (zeroNode)
 
 /- The list of all positions has `2^32` entries. No proof here evaluates it. -/
 attribute [local irreducible] allPositions
@@ -501,44 +502,6 @@ theorem labBody_seed (mode : Mode) (A : Adversary) (Kl : Vector UInt8 40) (S s s
   refine bind_congr fun root => ?_
   exact bodyAfter_map _ _ A Kl S _ (mkKey mode S s' prf root) fun sk => { sk with skSeed := s }
 
-/-- `isQueryBoundP_adversary_verify` for an arbitrary signing oracle without non-honest
-queries. -/
-theorem isQueryBoundP_adversary_verify' {A : Adversary} {pk : Bytes} {q : ℕ}
-    (hA : IsQueryBoundP (A.forgeAndVerify pk) (isHashQuery · = true) q)
-    {sgn : Bytes → OracleComp ownedGameSpec (Option Bytes)}
-    (hsgn : ∀ M, IsQueryBoundP (sgn M) (IsOtherQuery Owner.honest) 0)
-    {β : Type} (rest : (Bytes × Bytes) × QueryLog signSpec → Bool → OracleComp ownedGameSpec β)
-    (hrest : ∀ z valid, IsQueryBoundP (rest z valid) (IsOtherQuery Owner.honest) 0) :
-    IsQueryBoundP
-      (runWithLoggedOracle ⟨sgn⟩ (simulateQ advTagImpl (A.main pk)) >>=
-        fun z => tagged Owner.verify (verify Hashes.oracle pk z.1.1 z.1.2) >>= rest z)
-      (IsOtherQuery Owner.honest) q := by
-  have h1 : IsQueryBoundP (runWithLoggedOracle ⟨sgn⟩ (simulateQ advTagImpl (A.forgeAndVerify pk)))
-      (IsOtherQuery Owner.honest) q := by
-    rw [runWithLoggedOracle_def]
-    refine (isQueryBoundP_advTagImpl hA).simulateQ_run_writerT_of_step (fun t ht => ?_)
-      (fun t ht => ?_)
-    · rcases t with t | M
-      · simp
-      · exact ht.elim
-    · rcases t with t | M
-      · have : ¬ IsOtherQuery Owner.honest t := ht
-        simp [this]
-      · rw [QueryImpl.passthrough_add, QueryImpl.add_apply_inr, QueryImpl.run_withLogging_apply]
-        exact isQueryBoundP_bind_zero _ _ (hsgn M) fun _ => isQueryBoundP_pure _ _ _
-  have h2 : simulateQ advTagImpl (A.forgeAndVerify pk) =
-      simulateQ advTagImpl (A.main pk) >>= fun out =>
-        liftM (tagged Owner.adversary
-          (verify Hashes.oracle pk out.1 out.2 : OracleComp gameSpec Bool)) := by
-    rw [Adversary.forgeAndVerify, simulateQ_bind]
-    refine bind_congr fun out => ?_
-    rw [← simulateQ_advTagImpl_liftM, (natural_verify pk out.1 out.2).liftM_adversary]
-  rw [h2, runWithLoggedOracle_bind_liftM] at h1
-  refine isQueryBoundP_bind_mono_right h1 fun z _ m hm => ?_
-  rw [isQueryBoundP_map_iff, isQueryBoundP_tagged_iff _ rfl] at hm
-  exact isQueryBoundP_bind_zero_right
-    ((isQueryBoundP_tagged_iff Owner.honest (o := Owner.verify) rfl _ m).mpr hm) (hrest z)
-
 /-- The translated programs of an honest owner make no hash query with a non-honest owner. -/
 theorem isQueryBoundP_emb (S : Node) {o : Owner} (ho : o.honest = true) (tch : Bool) {α : Type}
     (oa : OracleComp cellSpec α) :
@@ -579,7 +542,7 @@ theorem isQueryBoundP_labBody {A : Adversary} {q qs : ℕ} (hA : A.QueryBound q 
   unfold labBody bodyAfter
   refine isQueryBoundP_zero_bind (isQueryBoundP_emb S rfl _ _) fun root => ?_
   refine isQueryBoundP_zero_bind (isQueryBoundP_emb S rfl _ _) fun _ => ?_
-  refine isQueryBoundP_adversary_verify' (hA.hash _) (fun M => ?_) _ fun z valid =>
+  refine isQueryBoundP_adversary_verify_of (hA.hash _) (fun M => ?_) _ fun z valid =>
     isQueryBoundP_pure _ _ _
   rw [isQueryBoundP_map_iff]
   exact isQueryBoundP_emb S rfl _ _

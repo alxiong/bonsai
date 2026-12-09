@@ -30,6 +30,7 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Bonsai.Enc (zeroNode)
 
 /- The list of all positions has `2^32` entries. No proof here evaluates it. -/
 attribute [local irreducible] allPositions

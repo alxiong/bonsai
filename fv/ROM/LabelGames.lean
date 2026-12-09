@@ -44,6 +44,7 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Bonsai.Enc (zeroNode)
 
 /-! ## The state and its two primitive steps -/
 
@@ -174,6 +175,21 @@ theorem labImpl_run_inl (S : Node) (ops : LabOps γ) (n : ℕ) (st : LState γ) 
 theorem labImpl_run_inr (S : Node) (ops : LabOps γ) (o : Owner) (t : Point) (st : LState γ) :
     (labImpl S ops (.inr (o, t))).run st =
       (fun z => (z.1, (z.2, qlogStep o t st.2))) <$> (labStep S ops o t).run st.1 := rfl
+
+/-- The query log after one step of a label game. -/
+theorem log_labImpl_step {γ : Type} (S : Node) (ops : LabOps γ) (t : ownedGameSpec.Domain)
+    (st : LState γ) : ∀ z ∈ support ((labImpl S ops t).run st), z.2.2 =
+      match t with
+      | .inl _ => st.2
+      | .inr (o, x) => qlogStep o x st.2 := by
+  intro z hz
+  rcases t with n | ⟨o, t⟩
+  · rw [labImpl_run_inl, support_map] at hz
+    obtain ⟨_, -, rfl⟩ := hz
+    rfl
+  · rw [labImpl_run_inr, support_map] at hz
+    obtain ⟨_, -, rfl⟩ := hz
+    rfl
 
 theorem labStep_cell_post_read (S : Node) (ops : LabOps γ) (A : Address) :
     labStep S ops .post (.blake2s (fBytes S A zeroNode)) = toOut _ <$> ops.rd A := by

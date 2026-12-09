@@ -31,6 +31,7 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Bonsai.Enc (zeroNode)
 
 /- The list of all positions has `2^32` entries. No proof here evaluates it. -/
 attribute [local irreducible] allPositions
@@ -754,14 +755,6 @@ theorem mask_named_mono (S : Node) (t : ownedGameSpec.Domain) (st : MState)
       · rw [labStep_of_not_cell S _ hp hc] at hw
         exact hpub hw
 
-/-- The query log after one hash query in the masked game. -/
-theorem log_labImpl_step' (S : Node) (o : Owner) (t : Point) (st : MState)
-    {z : t.Out × MState} (hz : z ∈ support ((labImpl S maskOps (.inr (o, t))).run st)) :
-    z.2.2 = qlogStep o t st.2 := by
-  rw [labImpl_run_inr, support_map] at hz
-  obtain ⟨_, -, rfl⟩ := hz
-  rfl
-
 /-- Every logged call of F under `S` has the label of a named parent as payload, or is in the
 main cache. -/
 def QInv (S : Node) (st : MState) : Prop :=
@@ -786,10 +779,11 @@ theorem preservesInv_qInv (S : Node) : QueryImpl.PreservesInv (labImpl S maskOps
   · rw [labImpl_run_inl, support_map] at hz
     obtain ⟨_, -, rfl⟩ := hz
     exact hkeep hmem
-  · by_cases hh : o.honest = true
-    · rw [log_labImpl_step' S o t st hz, qlogStep_of_honest hh] at hmem
+  · have hlog : z.2.2 = qlogStep o t st.2 := log_labImpl_step S maskOps (.inr (o, t)) st z hz
+    by_cases hh : o.honest = true
+    · rw [hlog, qlogStep_of_honest hh] at hmem
       exact hkeep hmem
-    · rw [log_labImpl_step' S o t st hz, qlogStep_of_not_honest (by simpa using hh)] at hmem
+    · rw [hlog, qlogStep_of_not_honest (by simpa using hh)] at hmem
       rcases List.mem_cons.mp hmem with e | hmem
       · by_cases hm : MaskMatch st.1 A X
         · exact .inl (hold hm)

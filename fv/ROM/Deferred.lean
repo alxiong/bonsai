@@ -30,6 +30,7 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Bonsai.Enc (zeroNode)
 
 /-! ## The fill -/
 
@@ -723,21 +724,6 @@ theorem credit_secret (S : Node) {ms : ProbComp Node}
       _ ≤ _ := by
           rw [← add_assoc, ← add_mul, ← Nat.cast_add]
           exact add_le_add (mul_le_mul_left (Nat.cast_le.mpr hle) _) le_rfl
-
-/-- The query log after one step of a label game. -/
-theorem log_labImpl_step {γ : Type} (S : Node) (ops : LabOps γ) (t : ownedGameSpec.Domain)
-    (st : LState γ) : ∀ z ∈ support ((labImpl S ops t).run st), z.2.2 =
-      match t with
-      | .inl _ => st.2
-      | .inr (o, x) => qlogStep o x st.2 := by
-  intro z hz
-  rcases t with n | ⟨o, t⟩
-  · rw [labImpl_run_inl, support_map] at hz
-    obtain ⟨_, -, rfl⟩ := hz
-    rfl
-  · rw [labImpl_run_inr, support_map] at hz
-    obtain ⟨_, -, rfl⟩ := hz
-    rfl
 
 /-- **Counting.** A run of a label game on a computation with at most `q` hash queries of
 non-honest owners adds at most `q` points to the log. -/

@@ -33,19 +33,11 @@ open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 
 /-! ## Answers at points of BLAKE2s -/
 
-/-- The zero node. -/
-def zeroNode : Node := Vector.replicate 20 0
-
 /-- A node as an answer at a point of BLAKE2s. -/
 def toOut (i : Bytes) (u : Node) : (Point.blake2s i).Out := u
 
 /-- An answer at a point of BLAKE2s as a node. -/
 def ofOut (i : Bytes) (u : (Point.blake2s i).Out) : Node := u
-
-@[simp] theorem ofOut_toOut (i : Bytes) (u : Node) : ofOut i (toOut i u) = u := rfl
-
-@[simp] theorem toOut_ofOut (i : Bytes) (u : (Point.blake2s i).Out) : toOut i (ofOut i u) = u :=
-  rfl
 
 /-! ## Labels -/
 
