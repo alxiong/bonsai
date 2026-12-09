@@ -72,7 +72,7 @@ This log records where the implementation differs from the plan as written at co
 
 - **Date:** 2026-12-09.
 - **Plan:** [rust-refinement.md](rust-refinement.md) listed `array::from_fn` and the closure argument of `fold_path` as constructs to remove before extraction.
-- **Implementation:** both translate. The constructs that the verifier must avoid are listed in [`fv/Refinement/README.md`](../Refinement/README.md#the-verifiers-source-constraints).
+- **Implementation:** both translate. The constructs that the verifier must avoid are listed in [`fv/Refinement/README.md`](../Refinement/README.md#source-constraints).
 - **Reason:** checked against Aeneas `nightly-2026.12.08-0a8562f`.
 - **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [open-items.md](open-items.md).
 
@@ -521,3 +521,35 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Bonsai/DigitCalls.lean` (`Bonsai.Digit.AgreeOffG`, the lemmas `fn_congr`, `DigitOk`, `digitOk_structureOn`, `digitOk_sign`, `not_digit_keyGen`) and `Bonsai/MsgCalls.lean` (`Bonsai.Coverage.AgreeOffMsg`, `MsgOk`, `msg_sign`, `msg_sign_custody`, `not_msg_keyGen`, `not_msg_structureOn`, `sign_custody_R`) state them for an arbitrary `H : Hashes Id`. Both used a handler `quietImpl` that logs all points but those of one kind, with a lemma `logs_of_congr` proven twice by induction on the oracle computation. `Bonsai/Quiet.lean` proves it once, for a predicate on points and with no oracle: `Bonsai.quietLogging skip H` is the logging family that skips the points with `skip`, and `Bonsai.Natural.logs_of_congr` follows from naturality along two monad morphisms out of the monad of computations that keep a condition on the log. `ROM/CoverageCalls.lean` keeps the statements about caches (`sign_cached`).
 - **Reason:** neither statement mentions an oracle or a probability. The run uses them at `Hashes.ofTable f`.
 - **Plan file updated:** yes, [layout.md](layout.md) and [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys).
+
+## Signer refinement: one extraction for the verifier and the signer
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) described the Lean model of the verifier, extracted with no feature from the root `verify::verify`, and left the form of the signer's extraction open.
+- **Implementation:** `extract.sh` runs Charon once with the `sign` feature and five roots: `verify::verify`, `wots::smallest_counter`, `sign::fors_sign`, `sign::wots_sign` and `sign::tree`. `Extracted/Funs.lean` and `Types.lean` hold the verifier and the signer. Every declaration of the verifier's model is unchanged up to its `Source:` line.
+- **Reason:** the signer calls the verifier's functions of `src/hash.rs`, `fors::compress_roots` and `wots::compress_endpoints`. Two extractions would give two Lean types for `Position` and `Hashes`, and no lemma of the verifier proof would apply to the signer. Charon accepts only free functions as roots, so `fors_sign`, `wots_sign` and `tree` are free functions of `src/sign.rs`.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [layout.md](layout.md) and [`fv/Refinement/README.md`](../Refinement/README.md#regenerating-extracted).
+
+## Signer refinement: the BLAKE2 boundary holds a prefix state and a keyed hash
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) listed five boundary functions, all on the verifier's path, and left the cached digit-hash prefix and the keyed BLAKE2b of the signer outside the boundary.
+- **Implementation:** `src/primitive.rs` has `Prefixed::{new, finish}` and `keyed_blake2b_512` under the `sign` feature. `Extracted/TypesExternal.lean` and `FunsExternal.lean` define `Prefixed` as the bytes of the prefix, `finish` as BLAKE2s-256 of the prefix followed by the suffix, and `keyed_blake2b_512` as BLAKE2b-512 with the key over the seed followed by the parts.
+- **Reason:** the counter search hashes one 82-byte prefix with every counter, and compressing its first block once is a performance requirement. A derived sibling is the one keyed hash of `sign::tree`.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-blake2-boundary).
+
+## Signer refinement: changes to the signer's source
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) called the counter-search and node-computation functions small and fixed-size, and named no change to `src/sign.rs`.
+- **Implementation:** the extracted functions follow the [source constraints](../Refinement/README.md#source-constraints). The loop over counters is `wots::first_counter` with the rule as a closure, and the honest signer calls `wots::smallest_counter`. `wots::count_ones` has the steps of `u32::count_ones`, and `DIGIT_BIT_MASKS` is written out and compared with `digit_bit_masks` in a constant assertion. Secrets are written into slots of the caller, in place of `Zeroizing` temporaries. `sign::tree` and `sign_found` are generic in the clock `trace::Laps`. Signatures and `vectors/` are byte-identical, and signing time is unchanged.
+- **Reason:** Aeneas has no model of `u32::count_ones`, of `zeroize` or of `dyn` clocks, and a `const fn` loop gives a Lean constant that does not reduce.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [open-items.md](open-items.md).
+
+## Signer refinement: three statements, with the signed node per function
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) put `sum_of_digits` equal to the digit sum in step 3, and stated step 2 as lemmas without release statements.
+- **Implementation:** `Refinement/Refinement/SignerStatement.lean` states `CounterRefines`, `DigitSumRefines` and `SignedNodeRefines`, and `Audit.lean` checks `counter_refines`, `digit_sum_refines` and `signed_node_refines` as it checks `verify_refines`. `SignedNodeRefines` is about `sign::fors_sign` and `sign::tree`, the two functions that return the node. It has two premises: the hashes of the key are `Hashes::new` of its public seed, and the FORS indices of the digest are below 1024. The proofs import `Bonsai.SpecLemmas` and `Bonsai.Ots`.
+- **Reason:** the digit sum is part of the counter search, so it belongs to step 2. `sign_found`, which passes the node to the counter search, does not translate yet, so the statement stops at the functions that compute the node. `SigningKey::build` establishes the first premise and `hash::message_digest` the second.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [review-guide.md](review-guide.md#ci).

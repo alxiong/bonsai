@@ -1,10 +1,10 @@
 # Refinement
 
-The Aeneas refinement of the Rust verifier, and later of the signer
-(fv/plans/rust-refinement.md). It is a separate Lake package. `Extracted/` holds
-the Lean model of the verifier that Aeneas generates from `src/`, together with
-the hand-written definitions of the BLAKE2 boundary. `Refinement/` holds the
-proofs.
+The Aeneas refinement of the Rust verifier, and of the signer's counter search
+and node computation (fv/plans/rust-refinement.md). It is a separate Lake
+package. `Extracted/` holds the Lean model that Aeneas generates from `src/`,
+together with the hand-written definitions of the BLAKE2 boundary.
+`Refinement/` holds the proofs.
 
 ## Layout
 
@@ -15,20 +15,28 @@ fv/Refinement/
   lake-manifest.json   -- exact revisions; every package it shares with fv/lake-manifest.json is identical
   extract.sh           -- regenerates the generated files of Extracted/ from src/; --check compares them
   Extracted/
-    Types.lean  Funs.lean        -- generated: the verifier's types and functions
-    TypesExternal_Template.lean  -- generated: the boundary type as an axiom; not built
+    Types.lean  Funs.lean        -- generated: the types and functions of the verifier and the signer
+    TypesExternal_Template.lean  -- generated: the boundary types as axioms; not built
     FunsExternal_Template.lean   -- generated: the boundary functions as axioms; not built
-    TypesExternal.lean           -- hand-written: the boundary type
+    TypesExternal.lean           -- hand-written: the boundary types
     FunsExternal.lean            -- hand-written: the boundary functions, defined by Surface.Blake2
   Refinement/
     Bytes.lean                   -- conversions between Aeneas and Surface byte types, with lemmas
+    Values.lean                  -- node, u32, positionOf, modeOf, seedsOf: Rust values as values of Surface.Spec
     Statement.lean               -- the statement VerifyRefines, with no proof
-    Convert.lean                 -- conversions of nodes, words, positions; lemmas about Surface.Spec
+    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines
+    Convert.lean                 -- relations of positions and hashes; lemmas about Surface.Spec
     Hash.lean                    -- src/hash.rs: reader, bits, addresses, F, H, T, fold_path, digest
     Wots.lean                    -- src/wots.rs: chains, digits, one-time public key
     Fors.lean                    -- src/fors.rs: FORS public key
     Verify.lean                  -- src/verify.rs: layer loop, verify_sized, and verify_refines
-    Audit.lean                   -- the release check of verify_refines; no axiom in the package
+    Popcount.lean                -- the steps of wots::count_ones count the set bits (natural numbers only)
+    Search.lean                  -- src/wots.rs, signer: digit sum, digits, counter search; counter_refines, digit_sum_refines
+    SignWots.lean                -- src/sign.rs: secret_chain, wots_public_key
+    Tree.lean                    -- src/sign.rs: leaves, merkle_levels, derived_sibling, tree
+    SignFors.lean                -- src/sign.rs: fors_secret, fors_tree, fors_sign
+    SignedNode.lean              -- signed_node_refines
+    Audit.lean                   -- the release check of the four theorems; no axiom in the package
 ```
 
 Lake libraries:
@@ -59,8 +67,12 @@ contains `aeneas`, the matching `charon` and `charon-driver`, the
   pinned commit. Lake downloads its prebuilt library,
   `lean-build-aeneas-x86_64-unknown-linux-gnu.tar.gz`, from the release.
 - `BonsaiFV`: the formalization in `fv/`, by path. `FunsExternal.lean` imports
-  `Surface.Blake2`, and the proofs import `Surface.Spec`. Lake builds only the
-  imported modules of `fv/`, into `fv/.lake/build`.
+  `Surface.Blake2`, and the proofs import `Surface.Spec`. The signer proofs also
+  import `Bonsai.SpecLemmas` and `Bonsai.Ots`, the lemmas about the
+  specification's trees and signed nodes. Lake builds only the imported modules
+  of `fv/`, into `fv/.lake/build`. A file of this package does not import a
+  Mathlib module directly: Lake then warns that the file is not a module, and
+  `--wfail` fails.
 - `mathlib`: required directly with the URL and tag of `fv/lake-manifest.json`.
   The Aeneas library requires the same revision under the URL
   `…/mathlib4.git`. The direct requirement takes precedence, so Lake never
@@ -98,14 +110,29 @@ Rust toolchain, then runs, from the crate root:
 ```sh
 charon cargo --preset=aeneas \
   --start-from 'zpq_blake2_160::verify::verify' \
+  --start-from 'zpq_blake2_160::wots::smallest_counter' \
+  --start-from 'zpq_blake2_160::sign::fors_sign' \
+  --start-from 'zpq_blake2_160::sign::wots_sign' \
+  --start-from 'zpq_blake2_160::sign::tree' \
   --opaque 'zpq_blake2_160::primitive' \
-  --dest-file bonsai.llbc -- --no-default-features --lib
+  --dest-file bonsai.llbc -- --no-default-features --features sign --lib
 aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted \
   -no-progress-bar -abort-on-error -dest <tmp> bonsai.llbc
 ```
 
-- `--start-from` limits the translation to the verifier's call graph.
-- `--no-default-features` leaves out `sign`, `std` and `trace`.
+- `--start-from` limits the translation to the call graphs of five roots: the
+  verifier, the signer's counter search, and the functions that write the FORS
+  signature, write a one-time signature and build the tree of a layer. Charon
+  takes free functions as roots, not methods of an `impl`, which is why
+  `fors_sign`, `wots_sign` and `tree` are free functions of `src/sign.rs`.
+- One run translates the verifier and the signer, so the functions they share
+  (`hash.rs`, `fors::compress_roots`, `wots::compress_endpoints`) have one Lean
+  model, and the lemmas of the verifier proof apply to the signer.
+- `--no-default-features --features sign` leaves out `std` and `trace`. The
+  verifier's functions do not depend on the `sign` feature: every declaration of
+  the verifier's model is the same text as in an extraction without it, up to
+  its `Source:` line. Without `std`, `SigningKey::leaves` has no threaded
+  branch.
 - `--opaque` keeps the BLAKE2 boundary module (below) without bodies.
 - Charon builds the `dev` profile into `target/charon`. The MIR therefore has
   overflow checks, which matches Aeneas's checked arithmetic, and
@@ -131,9 +158,11 @@ cd fv/Refinement && lake build --wfail
 ```
 
 The build has no warnings. `#print axioms zpq_blake2_160.verify.verify` and
-`#print axioms Refinement.verify_refines` list `propext`, `Classical.choice` and
-`Quot.sound`. The package contains no `axiom`, no `sorry`, no `native_decide`
-and no `bv_decide`. The `Refinement` library builds in about 20 seconds.
+`#print axioms` of the four theorems below list `propext`, `Classical.choice`
+and `Quot.sound`. The package contains no `axiom`, no `sorry`, no
+`native_decide` and no `bv_decide`. `Popcount.lean` decides one claim on the
+256 values of a byte with `decide +kernel`, which is kernel reduction and adds
+no axiom. The `Refinement` library builds in about 40 seconds.
 
 The generated functions are executable. `(zpq_blake2_160.verify.verify pk m
 sig).match` evaluates to `.ok true` on the signatures in `vectors/` and to
@@ -141,12 +170,14 @@ sig).match` evaluates to `.ok true` on the signatures in `vectors/` and to
 interpreter.
 
 `Refinement/Audit.lean` gates the build, in the style of `#release` in
-`fv/Audit.lean`. `#refinement_release verify_refines : VerifyRefines` fails
-unless `VerifyRefines` is a definition of `Refinement.Statement` of type `Prop`,
-`verify_refines` is a theorem whose type is that constant, with no hypotheses
+`fv/Audit.lean`. `#refinement_release thm : Statement` fails unless `Statement`
+is a definition of `Refinement.Statement` or `Refinement.SignerStatement` of
+type `Prop`, `thm` is a theorem whose type is that constant, with no hypotheses
 or universe parameters, its axioms are among `propext`, `Classical.choice` and
 `Quot.sound`, and no module of `Extracted` or `Refinement` declares an `axiom`.
 On success it logs one info line that lists the axioms and the modules checked.
+It registers `verify_refines`, `counter_refines`, `digit_sum_refines` and
+`signed_node_refines`.
 
 The CI job `refinement` of `.github/workflows/fv.yml` runs `extract.sh --check`
 with the pinned release bundle and then `lake build --wfail` in this directory.
@@ -172,8 +203,8 @@ the extracted loop; `verify_sized_loop_spec` proves that it holds.
 The review surface of the theorem is `Statement.lean`, the definitions of
 `Bytes.lean`, and the boundary definitions `Extracted/TypesExternal.lean` and
 `Extracted/FunsExternal.lean`. The definitions of `Convert.lean` and
-`Verify.lean` (`node`, `u32`, `PosRel`, `HashesRel`, `pkOf`, `digitDigest`,
-`layerOffset`, `layersFrom`) appear only in lemmas.
+`Verify.lean` (`PosRel`, `HashesRel`, `pkOf`, `digitDigest`, `layerOffset`,
+`layersFrom`) appear only in lemmas.
 
 The proof has one lemma per extracted function and per loop. Each states that
 the function returns `ok` of the corresponding function of `Surface.Spec` on
@@ -209,10 +240,100 @@ relative to the reader, and the bytes that it consumes. `nodeAt_drop`,
 `nodeAt_take`, `be32At_drop` and `be32_be32At` move these reads to the offsets of
 `Signature.decode`.
 
+## The signer theorems
+
+`Refinement/SignerStatement.lean` states three properties of the signer, the
+signer invariants of RB-SIGN (fv/plans/rust-refinement.md). `node`, `u32`,
+`positionOf` and `seedsOf` of `Refinement/Values.lean` read a Rust node, word,
+position and signing key as values of the specification.
+
+```lean
+def CounterRefines : Prop :=
+  ∀ (seed : Array U8 20#usize) (key : hash.Position) (message : Array U8 20#usize)
+    (h : key.layer.val < 3),
+    match (otsCounter Hashes.blake2 (node seed) (positionOf key h) (node message)).run with
+    | some (c, ds) =>
+      ∃ counter digits, wots.smallest_counter seed key message = Result.ok (counter, digits) ∧
+        u32 counter = c ∧ digits.val.map (·.val) = ds.toList
+    | none => wots.smallest_counter seed key message = Result.fail Error.assertionFailure
+
+def DigitSumRefines : Prop :=
+  ∀ words : Array U32 5#usize,
+    (∃ sum, wots.sum_of_digits words = Result.ok sum ∧
+      sum.val = (digits (wordsNode words)).sum) ∧
+    (∃ ds, wots.digits_from_words words = Result.ok ds ∧
+      ds.val.map (·.val) = (digits (wordsNode words)).toList)
+
+def SignedNodeRefines : Prop :=
+  ∀ signer : sign.SigningKey,
+    hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes →
+    (∀ (digest : hash.MessageDigest) (out : Array U8 3960#usize) (secret : Array U8 20#usize),
+      (∀ t < 18, digest.fors_leaves.val[t]!.val < 1024) →
+      ∃ pk out' secret', sign.fors_sign signer digest out secret = Result.ok (pk, out', secret') ∧
+        node pk = (signedNode Hashes.blake2 (seedsOf signer)
+          (position 0 (u32 digest.index))).run) ∧
+    (∀ (L : Type) (laps : trace.Laps L), (∀ s : L, ∃ r, laps.lap s = Result.ok r) →
+      ∀ (key : hash.Position) (workers : Usize) (stopwatch : L) (h : key.layer.val < 2),
+      ∃ levels trace stopwatch' root,
+        sign.tree laps signer key workers stopwatch = Result.ok ((levels, trace), stopwatch') ∧
+        rootOf levels = some root ∧
+        node root = (signedNode Hashes.blake2 (seedsOf signer)
+          (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
+```
+
+- `counter_refines : CounterRefines` (OTS2, `Search.lean`). `wots::smallest_counter`,
+  which the signer calls for every layer, returns the smallest qualifying
+  counter of the specification with its digits. When the specification's search
+  is exhausted, the Rust function panics: the model fails with the assertion
+  `counter < u32::MAX`, "one-time counter exhausted".
+- `digit_sum_refines : DigitSumRefines` (`Search.lean`). The digit sum from the
+  three masks and `wots::count_ones`, and the digits from the words, are those
+  of the 20 bytes `wordsNode words` that the five words hold, for every value
+  of the words.
+- `signed_node_refines : SignedNodeRefines` (OTS1, `SignedNode.lean`). The node
+  that the signer hands to the one-time key of each layer is `signedNode`: at
+  layer 0 the FORS public key that `sign::fors_sign` returns, and at layers 1
+  and 2 the root of the tree that `sign::tree` builds in the layer below.
+  `rootOf` reads the root as `root` in `src/sign.rs` does, the first node of the
+  last level. The premise on the hashes holds for every key that
+  `SigningKey::build` makes, and the premise on the FORS indices for every
+  digest that `hash::message_digest` returns. `sign::tree` is generic in the
+  clock `trace::Laps`; the statement covers every clock whose laps return, and
+  the untraced signer passes `trace::Untimed`, whose laps read zero.
+
+| Rust | Lemma | Specification |
+| --- | --- | --- |
+| `wots::count_ones` | `Popcount.swar_eq`, `count_ones_spec` | the number of set bits, `Popcount.pop 32` |
+| `DIGIT_BIT_MASKS`, `wots::sum_of_digits` | `masks_index_spec`, `maskedSum_sum`, `sum_of_digits_loop_spec`, `sum_of_digits_spec` | the sum of the 53 digits read from the words |
+| `wots::word_bit`, `digits_from_words` | `word_bit_spec`, `digits_from_words_closure_spec`, `digits_from_words_spec` | `digit` |
+| `Prefixed::new`, `Prefixed::finish`, `DigitSearch::new`, `try_counter` | `Prefixed.new_spec`, `Prefixed.finish_spec`, `DigitSearch.new_spec`, `try_counter_closure_spec`, `DigitSearch.try_counter_spec` | the 32-byte digest of the digit hash as five big-endian words (`WordsOf`); `leadingBitZero`, the digit sum |
+| `wots::first_counter`, `smallest_counter` | `first_counter_body_spec`, `first_counter_loop_spec`, `first_counter_spec`, `smallest_counter_closure_spec`, `counter_refines` | `searchFrom`, `otsAttempt`, `otsCounter` |
+| `SigningKey::secret_chain`, `wots_public_key` | `secret_chain_loop_spec`, `secret_chain_spec`, `wots_public_key_loop_spec`, `wots_public_key_spec` | `otsChainValue`, `otsLeaf` |
+| `SigningKey::fill_leaves`, `leaves` | `fill_leaves_loop_spec`, `leaves_spec` | `xmssLeaf` for the built leaves |
+| `sign::merkle_levels` | `merkle_parents_loop_spec`, `merkle_levels_loop_spec`, `merkle_levels_spec` | `Roadmap.L3.node` at every level (`LevelsOk`) |
+| `SigningKey::derived_sibling` | `derived_sibling_spec` | `derivedSibling` |
+| `sign::tree` | `live_heights_index_spec`, `sign_tree_closure_spec`, `tree_loop_spec`, `tree_spec` | `Bonsai.L3P.spine` (`treeSpine`), `xmssRoot` |
+| `SigningKey::fors_secret`, `fors_tree` | `fors_secret_spec`, `fors_tree_carry_spec`, `fors_tree_loop_spec`, `fors_tree_spec` | `forsSecret`; the root of `forsTree` (`forsNodeOf`) |
+| `sign::fors_sign` | `fors_path_loop_spec`, `fors_sign_loop_spec`, `fors_sign_spec` | the first component of `forsSign` |
+
+The lemmas about `sign::fors_sign` and `SigningKey::fors_tree` state the public
+key and the roots. They do not state the proofs written to the signature
+buffer, and `tree_spec` states the top level, not the authentication path.
+`sign::wots_sign` is extracted and has no lemma. The search loop of
+`first_counter` is proven by induction on the counters left with the equation
+of `loop`, because its postcondition includes the failing case.
+
+The streamed FORS tree of `fors_tree` is a binary counter. After `n` leaves the
+waiting node at height `h` is the left node of index `first / 2^h + n / 2^h - 1`
+for every set bit `h` of `n` (`Waiting`). The inner loop of leaf `l` carries a
+node up through the low one bits of `l` and stops at the lowest zero bit, or at
+height 10 after leaf 1023, where the node is the root (`carry_stop`,
+`carry_step`, `carry_root`).
+
 ## The BLAKE2 boundary
 
 `src/primitive.rs` holds every call into the `blake2` crate on the verifier's
-path:
+path, and those of the signer's counter search and derived siblings:
 
 ```rust
 pub(crate) struct Seeded { short: Blake2sCore<U32>, long: Blake2bCore<U64> }
@@ -225,16 +346,29 @@ impl Seeded {
 }
 pub(crate) fn blake2b_512(parts: &[&[u8]]) -> [u8; 64];
 pub(crate) fn blake2s_256(parts: &[&[u8]]) -> [u8; 32];
+
+// With the sign feature:
+pub(crate) struct Prefixed(Blake2s256);
+impl Prefixed {
+    pub(crate) fn new(parts: &[&[u8]]) -> Self;
+    // BLAKE2s-256 of the prefix followed by the suffix.
+    pub(crate) fn finish(&self, suffix: &[u8]) -> [u8; 32];
+}
+// BLAKE2b-512 with a 20-byte key, of the seed followed by the parts.
+pub(crate) fn keyed_blake2b_512(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) -> [u8; 64];
 ```
 
 `Hashes` holds `pk_seed` and a `Seeded`. F calls `short(&address, &[*value])`,
 H calls `short(&address, &[*left, *right])`, T calls `long`, the two
 message-digest stages call `blake2b_512`, and the digit hash calls
 `blake2s_256`. `short` is always inlined, so F and H hash inputs of a length
-fixed at compile time. The signer's other BLAKE2 uses, the keyed BLAKE2b of
-`src/backend.rs` and the cached digit-hash prefix of the counter search
-(`wots::digit_prefix`, under the `sign` feature), are outside the verifier and
-call `blake2` directly.
+fixed at compile time. The counter search keeps the digit-hash input before the
+counter in a `Prefixed` (`wots::DigitSearch`) and calls `finish` for every
+counter, so the compression of the prefix runs once per search. A derived
+sibling is `keyed_blake2b_512`, which runs the keyed state of `src/backend.rs`.
+The signer's other BLAKE2 uses, the parameter hash, the seed derivation and the
+randomizer search of `src/sign.rs`, are outside the extracted functions and
+call `blake2` and `src/backend.rs` directly.
 
 `TypesExternal.lean` and `FunsExternal.lean` (namespace `zpq_blake2_160`)
 define:
@@ -248,6 +382,12 @@ def primitive.Seeded.long (self : primitive.Seeded) (address : Array U8 22#usize
     (nodes : Slice (Array U8 20#usize)) : Result (Array U8 64#usize)
 def primitive.blake2b_512 (parts : Slice (Slice U8)) : Result (Array U8 64#usize)
 def primitive.blake2s_256 (parts : Slice (Slice U8)) : Result (Array U8 32#usize)
+def primitive.Prefixed : Type := List U8
+def primitive.Prefixed.new (parts : Slice (Slice U8)) : Result primitive.Prefixed
+def primitive.Prefixed.finish (self : primitive.Prefixed) (suffix : Slice U8) :
+    Result (Array U8 32#usize)
+def primitive.keyed_blake2b_512 (key seed : Array U8 20#usize) (parts : Slice (Slice U8)) :
+    Result (Array U8 64#usize)
 ```
 
 with `Array`, `Slice`, `U8`, `Usize` and `Result` from `Aeneas.Std`. Each
@@ -261,6 +401,15 @@ function returns `ok` of a `Surface.Blake2` function:
   address and the nodes.
 - `blake2b_512` and `blake2s_256` are `blake2b 64 #[]` and `blake2s 32 #[]` of
   the concatenated parts.
+- `Prefixed` is the bytes of the prefix. It stands for the BLAKE2s-256 state
+  that has absorbed them, a function of the prefix. `new` returns the
+  concatenated parts, and `finish` is `blake2s 32 #[]` of the prefix followed
+  by the suffix. An incremental hash computes the hash of its whole input for
+  every split, so this definition has no side condition.
+- `keyed_blake2b_512` is `blake2b 64 key` of the seed followed by the
+  concatenated parts. The Rust function compresses the key block before the
+  message, which is keyed BLAKE2b because the message is never empty: it starts
+  with the 20-byte seed.
 
 The Rust `short` and `long` continue the seeded state with the address and the
 nodes and finalize. The definitions are the one-shot hash of the padded seed
@@ -275,11 +424,11 @@ that ENC3 states for `Surface/Blake2.lean`.
 into `Array UInt8`, and `toArray` from `Vector UInt8 m` into `Array U8 n` when
 `m = n`. Its lemmas give both round trips and the sizes.
 
-## The verifier's source constraints
+## Source constraints
 
-Charon extracts any of the crate, but Aeneas translates the verifier, and its
-output type-checks without axioms, only while the verifier's call graph avoids
-the following constructs.
+Charon extracts any of the crate, but Aeneas translates the five roots, and its
+output type-checks without axioms, only while their call graphs avoid the
+following constructs.
 
 | Construct | Failure | Form used instead |
 | --- | --- | --- |
@@ -290,6 +439,13 @@ the following constructs.
 | a borrowed subslice of an argument kept live across a loop, such as `split_at(N)` before the layer loop of `verify_sized` | Aeneas: "Could not match the contexts" | copy the parts into owned arrays (`hash::truncate`) before the loop |
 | an array of borrowed slices built in a function that also contains a loop | Aeneas: "Joining region abstractions containing shared loans whose shared value contains borrows is not supported yet" | build the array in a separate function, as `wots::digit_hash` does |
 | `[T; N] == &[T]` | `PartialEq<&[U]> for [T; N]` is an axiom | compare two `[T; N]` |
+| a function item passed as an `impl Fn` argument | Aeneas: "Arrow types are not supported yet" | pass a closure, as `wots::smallest_counter` does |
+| `u32::count_ones` | no model in the Aeneas library | `wots::count_ones`, the steps that the compiler recognizes as the population count and compiles to the same code |
+| `zeroize::Zeroizing` and other types of foreign crates | external types and functions become axioms | write each secret into a slot that the caller owns and wipes (`secret_chain`, `fors_secret`) |
+| `Option<&mut dyn FnMut() -> u64>` (the clock of `trace::Stopwatch`) | `dyn` types do not translate | the trait `trace::Laps`; the extracted functions are generic in it |
+| `vec![x]` with one element | the template declares `core::mem::MaybeUninit` as an axiom | `Vec::from([x])` |
+| a constant computed by a `const fn` with a loop | the Lean global is a `loop`, which does not reduce | write the constant out and compare it with the `const fn` in a constant assertion (`DIGIT_BIT_MASKS`) |
+| a method of an `impl` as a root of the translation | Charon: "`--start-from` does not support inherent impls" | a free function (`sign::fors_sign`, `wots_sign`, `tree`) |
 
 These constructs extract and type-check:
 
@@ -302,6 +458,10 @@ These constructs extract and type-check:
   spec lemmas.
 - Const generic parameters (`Seeded::short`). They become implicit `Usize`
   arguments.
+- `Vec<Vec<[u8; 20]>>` with `push`, indexing, `Vec::from`, `Vec::with_capacity`
+  and `vec![x; n]`; `Box<[u8; 20]>` fields; a `loop` with `break` inside a
+  `for` (`fors_tree`); a generic parameter with a crate trait bound
+  (`impl Laps`), which becomes an instance argument.
 
 The plan's preference for indexed loops over `array::from_fn` and closure
 arguments is a choice that keeps proofs simple, not an extraction requirement.
@@ -358,16 +518,22 @@ def hash.bits (data : Slice Std.U8) (start : Std.Usize) (count : Std.Usize) :
 ## Trusted base
 
 - the Lean kernel, with `propext`, `Classical.choice` and `Quot.sound`;
-- the Aeneas Lean library's models of the `core` items the verifier uses
-  (slices, arrays, `Range`, `from_fn`, `copy_from_slice`, `to_be_bytes`,
-  `try_from`);
+- the Aeneas Lean library's models of the `core` and `alloc` items the
+  extracted functions use (slices, arrays, `Range`, `from_fn`,
+  `copy_from_slice`, `to_be_bytes`, `from_be_bytes`, `try_from`, `Vec`);
 - Charon and Aeneas;
 - rustc (`nightly-2026-11-25` for the MIR that Charon reads; the shipped
   binary is built by the release toolchain) and LLVM;
 - the BLAKE2 boundary: `src/primitive.rs` computes the definitions of
   `Extracted/TypesExternal.lean` and `Extracted/FunsExternal.lean` (backed by
   the RFC 7693 vectors of `Surface/Blake2.lean`, by the crate's tests of the
-  seeded hashes against one-shot BLAKE2, and by the generated verifier
-  accepting the signatures in `vectors/`);
+  seeded hashes, the keyed prefix and the counter search against one-shot
+  BLAKE2, by the address log of `src/log.rs`, which recomputes every digit hash
+  and derived sibling of the signer, and by the generated verifier accepting
+  the signatures in `vectors/`);
+- for the signer theorems, the reading of `src/sign.rs` around the extracted
+  functions: `sign_found` passes `wots::smallest_counter` for every layer and
+  the node of `fors_sign` or the root of `tree` to it, and the build with the
+  `std` feature runs the same `fill_leaves` when `workers` is 1;
 - the agreement of `Surface/Spec` with `docs/spec.md` (backed by review and the
   Python implementation).

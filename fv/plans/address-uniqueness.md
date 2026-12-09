@@ -13,7 +13,7 @@ The security proof rests on address uniqueness: within one key, every hash call 
 
   A signer bug that gives two FORS secrets the same address produces valid signatures that reuse secrets, and no verifier or vector can detect it. For example, an error in `first + leaf` in `fors_secret` in `src/sign.rs`.
 
-So the signer and key generation need their own checks. Until the signer refinement of [refinement with Aeneas](rust-refinement.md#refinement-with-aeneas) exists, these are the checks:
+So the signer and key generation need their own checks. The signer refinement of [refinement with Aeneas](rust-refinement.md#refinement-with-aeneas) proves, for all inputs, the addresses of the functions it covers: the digit hash of the counter search, the one-time secrets, chains and public keys, the tree nodes and derived siblings of `sign::tree`, and the FORS secrets, leaves and nodes of `sign::fors_sign`. It does not cover the composition in `sign_found`, the randomizer search or key generation. These are the checks for the whole signer:
 
 | ID | Check | What it establishes | Tool | Status |
 | --- | --- | --- | --- | --- |

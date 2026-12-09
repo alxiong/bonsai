@@ -8,7 +8,7 @@ The layout separates what a reviewer must read from what the checker verifies. T
 - the definitions that the theorems talk about (games, notions, the oracle declaration);
 - the statements of the theorems.
 
-All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statement and the definitions it rests on live in four hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
+All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statements and the definitions they rest on live in six hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
 
 ```
 fv/
@@ -153,15 +153,23 @@ fv/
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
-    Extracted/               -- the generated Lean model of the verifier
+    Extracted/               -- the generated Lean model of the verifier and of the signer's counter search, FORS signature, one-time signature and tree
       FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
-    Refinement/              -- the statement, the conversions and the proof, one file per Rust module
+    Refinement/              -- the statements, the conversions and the proofs, one file per Rust module
       Bytes.lean             -- conversions between Aeneas and Surface byte types
+      Values.lean            -- node, u32, positionOf, modeOf, seedsOf: Rust values as values of Surface/Spec
       Statement.lean         -- the statement VerifyRefines, with no proof
-      Convert.lean           -- conversions of nodes, words, positions; lemmas about Surface/Spec
+      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines and SignedNodeRefines, with no proof
+      Convert.lean           -- relations of positions and hashes; lemmas about Surface/Spec
       Hash.lean  Wots.lean  Fors.lean   -- one lemma per extracted function of src/hash.rs, src/wots.rs, src/fors.rs
       Verify.lean            -- src/verify.rs and the theorem verify_refines
-      Audit.lean             -- #refinement_release: the release check of verify_refines and the no-axiom check (review-guide.md, CI)
+      Popcount.lean          -- the steps of wots::count_ones count the set bits
+      Search.lean            -- the signer's counter search of src/wots.rs; counter_refines (OTS2) and digit_sum_refines
+      SignWots.lean          -- src/sign.rs: the chains and the public key of a one-time key
+      Tree.lean              -- src/sign.rs: leaves, levels, derived siblings and the root of a tree
+      SignFors.lean          -- src/sign.rs: the streamed FORS tree and the FORS public key
+      SignedNode.lean        -- signed_node_refines (OTS1)
+      Audit.lean             -- #refinement_release: the release check of the four theorems and the no-axiom check (review-guide.md, CI)
 ```
 
 Lake libraries:

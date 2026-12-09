@@ -38,7 +38,7 @@ The proof is compositional: one `@[step]` lemma per extracted function and per l
 Prerequisites:
 
 - The specification is frozen.
-- The verifier's call graph avoids the constructs that Aeneas translates only into axioms or not at all ([source constraints](../Refinement/README.md#the-verifiers-source-constraints)):
+- The call graph of every extracted root avoids the constructs that Aeneas translates only into axioms or not at all ([source constraints](../Refinement/README.md#source-constraints)):
   - calls into `blake2`, `digest`, `typenum` or `generic-array` outside `src/primitive.rs`;
   - `Iterator::fold`, `sum`, `zip` and `enumerate`, `RangeFrom`, `iter_mut`, `chunks_exact`, `chunks_exact_mut` and `array::IntoIter`;
   - a closure that captures `&mut` passed to a combinator such as `bool::then`;
@@ -51,7 +51,7 @@ Prerequisites:
 The trusted base is:
 
 - the Lean kernel, with `propext`, `Classical.choice` and `Quot.sound`;
-- the Aeneas Lean library's models of the `core` items the verifier uses;
+- the Aeneas Lean library's models of the `core` and `alloc` items the extracted functions use;
 - Charon and Aeneas;
 - rustc and LLVM;
 - the boundary definitions of `FunsExternal.lean` (backed by the RFC 7693 vectors, the crate's tests of the seeded hashes against one-shot BLAKE2, and the generated verifier accepting the signatures in `vectors/`);
@@ -59,11 +59,36 @@ The trusted base is:
 
 **Signer invariants (RB-SIGN).** Verifiers accept any qualifying counter. They accept the vector `second-counter-in-layer-0`, so a perfect verifier proof says nothing about the smallest-counter rule. The signer obligations, in order:
 
-1. In Lean: OTS1 and OTS2 for `Surface.Spec.sign` (milestone 3).
-2. In Rust: the counter search returns the smallest qualifying counter, and each one-time key's signed node is computed as in OTS1. These are refinement lemmas for the counter-search and node-computation functions, which are small and fixed-size.
-3. The full signer, including `sum_of_digits` (masks and popcount) equal to the digit sum of `digits_from_words`, and determinism.
+1. In Lean: OTS1 and OTS2 for `Surface.Spec.sign` (milestone 3). [**proven**: `Bonsai/Ots.lean`]
+2. In Rust: the counter search returns the smallest qualifying counter, and each one-time key's signed node is computed as in OTS1. [**proven**, below]
+3. The full signer: `SigningKey::sign` computes `Surface.Spec.sign`, with the exhaustion semantics below. [**open**, below]
 
-**Exhaustion.** The specification's `sign` returns `none` when a counter search is exhausted ([hypotheses on signers and game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). The Rust signer panics instead: `unreachable!("randomizer counter exhausted")` and `.expect("one-time counter exhausted")` in `src/sign.rs`. The signer refinement statement says this exactly:
+The extraction of the verifier also translates four roots of the signer: `wots::smallest_counter`, and `sign::fors_sign`, `sign::wots_sign` and `sign::tree` ([README](../Refinement/README.md#regenerating-extracted)). The signer's source keeps the [source constraints](../Refinement/README.md#source-constraints) on their call graphs:
+
+- The BLAKE2 boundary has two more items. `primitive::Prefixed` is the BLAKE2s-256 state after the digit-hash input before the counter, which the counter search continues with each counter; the Lean definition of `Prefixed::finish` is BLAKE2s-256 of the prefix followed by the suffix. `primitive::keyed_blake2b_512` is BLAKE2b-512 with a 20-byte key, for the derived siblings.
+- `wots::first_counter` is one loop over the counters 0 to $2^{32} - 1$ with the rule as a closure, and `wots::smallest_counter` calls it with the rule of an honest signer. `sign_found` calls `smallest_counter` for every layer. Test builds call `first_counter` with other rules (`sign_with`).
+- `wots::sum_of_digits` reads the masks from the written-out constant `DIGIT_BIT_MASKS`, which a constant assertion compares with `digit_bit_masks`, and counts bits with `wots::count_ones`, the steps of the population count. The compiler emits the same code for them as for `u32::count_ones`.
+- A secret is written into a slot of the caller, a wiped buffer or the signature buffer, so the extracted functions do not use `Zeroizing`.
+- `sign::tree` is generic in the clock `trace::Laps`. The untraced signer passes `trace::Untimed`, whose laps read zero, and a traced call passes `trace::Stopwatch`.
+
+`Refinement/Refinement/SignerStatement.lean` states three properties, and `Refinement/Refinement/Audit.lean` checks each theorem as it checks `verify_refines` [**proven**]:
+
+- `counter_refines : CounterRefines` (OTS2, `Search.lean`). For every public seed, position with a layer below 3 and signed node, `wots::smallest_counter` returns the counter and the digits of `otsCounter Hashes.blake2`, and it fails with the assertion "one-time counter exhausted" when `otsCounter` returns `none`.
+- `digit_sum_refines : DigitSumRefines` (`Search.lean`). For every five words, `wots::sum_of_digits` returns the sum of `digits`, and `wots::digits_from_words` returns `digits`, of the 20 bytes that the words hold.
+- `signed_node_refines : SignedNodeRefines` (OTS1, `SignedNode.lean`). For every signing key whose hashes are `Hashes::new` of its public seed: `sign::fors_sign` returns `signedNode` at `position 0 digest.index`, for every digest with FORS indices below 1024; and the root of the levels that `sign::tree` returns for a position `key` of layer 0 or 1 is `signedNode` at `position (key.layer + 1) key.tree`, for every clock whose laps return.
+
+`node`, `u32`, `positionOf` and `seedsOf` of `Refinement/Refinement/Values.lean` read the Rust values as values of the specification. The three theorems depend on `propext`, `Classical.choice` and `Quot.sound`. The [README](../Refinement/README.md#the-signer-theorems) has the statements and maps each Rust function to its lemma.
+
+The theorems cover the functions that compute the counter and the signed node. They rest on reading `sign_found` in `src/sign.rs` for two facts that no theorem states: it passes the node of `fors_sign`, or the root of `tree`, to `smallest_counter` at the position of the next one-time key, and it writes the counter and the digits that `smallest_counter` returns. The model of `SigningKey::leaves` is the build without the `std` feature; with it, the signer passes one worker and runs the same `fill_leaves`.
+
+Step 3 needs, in this order:
+
+- lemmas for the bytes that the extracted functions write: the proofs of `fors_sign` (with the sibling path of `fors_tree`), the chain values of `wots_sign`, and the levels of `tree` above the built height together with `sibling_path`;
+- the randomizer search (`SigningKey::randomizer`), with a boundary function for the keyed BLAKE2b state that it continues with each counter;
+- `sign_found` in a form that Aeneas translates: it holds the signature in a `Zeroizing<Vec<u8>>`, splits it with `split_off_mut`, and takes the counter rule as a function item;
+- the invariant that `SigningKey::top` holds the levels of the top tree, which `SigningKey::build` establishes; its seed derivation calls `blake2` outside the boundary, and its custody build fills the leaves on several threads.
+
+**Exhaustion.** The specification's `sign` returns `none` when a counter search is exhausted ([hypotheses on signers and game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). The Rust signer panics instead: `unreachable!("randomizer counter exhausted")` in `src/sign.rs` and `assert!(counter < u32::MAX, "one-time counter exhausted")` in `wots::first_counter`. `CounterRefines` says this exactly for a one-time counter: the model of `wots::smallest_counter` fails with that assertion if and only if `otsCounter` returns `none`. The statement of the full signer (step 3) says it for `sign`:
 
 - Rust returns σ if and only if the specification returns `some σ`;
 - Rust panics if and only if the specification returns `none`.
