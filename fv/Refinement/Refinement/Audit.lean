@@ -20,6 +20,7 @@ import Refinement.SignedNode
 import Refinement.SignBytes
 import Refinement.Paths
 import Refinement.Randomizer
+import Refinement.SignLayers
 
 /-!
 # Audit
