@@ -24,13 +24,15 @@ FV = Path(__file__).resolve().parent.parent
 LOCAL_ROOTS = ("Surface", "Roadmap", "Bonsai", "ROM", "Numerics", "Audit", "Vectors")
 STANDARD_MODEL = ("Roadmap", "Bonsai")
 SKIP_DIRS = {".lake", "Refinement"}
-# The trusted files of the refinement package: the statement, the byte conversions it uses, and
-# the definitions of the BLAKE2 boundary src/primitive.rs.
+# The trusted files of the refinement package: the statements of the verifier and of the signer,
+# the conversions they use, and the definitions of the BLAKE2 boundary src/primitive.rs.
 REVIEWED_REFINEMENT = (
     "Refinement/Extracted/FunsExternal.lean",
     "Refinement/Extracted/TypesExternal.lean",
     "Refinement/Refinement/Bytes.lean",
+    "Refinement/Refinement/SignerStatement.lean",
     "Refinement/Refinement/Statement.lean",
+    "Refinement/Refinement/Values.lean",
 )
 
 

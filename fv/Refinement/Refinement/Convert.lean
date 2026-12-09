@@ -1,5 +1,6 @@
 import Extracted.Funs
 import Refinement.Bytes
+import Refinement.Values
 import Surface.Spec.Verify
 
 /-!
@@ -7,8 +8,8 @@ import Surface.Spec.Verify
 
 The values of the Rust verifier as values of `Surface.Spec`:
 
-- `node`: a Rust `[u8; 20]` as a `Node`;
-- `u32`: a Rust `u32` as a `UInt32`;
+- `node`, `u32`, `positionOf`: a Rust `[u8; 20]`, `u32` and `Position` as a `Node`, a `UInt32`
+  and a `Position` (defined in `Refinement/Values.lean`);
 - `nodes`: a list of Rust nodes as an `Array Node`;
 - `addrType`: a Rust `Kind` as an `AddrType`;
 - `PosRel`: a Rust `Position` and a `Position` of the specification name the same leaf;
@@ -30,12 +31,6 @@ open zpq_blake2_160
 
 /-! ## Definitions -/
 
-/-- A Rust node as a specification node. -/
-def node (a : Std.Array U8 20#usize) : Node := ⟨ofArray a, size_ofArray a⟩
-
-/-- A Rust `u32` as a `UInt32`. -/
-def u32 (x : U32) : UInt32 := UInt32.ofBitVec x.bv
-
 /-- A list of Rust nodes as an array of specification nodes. -/
 def nodes (l : List (Std.Array U8 20#usize)) : Array Node := (l.map node).toArray
 
@@ -55,6 +50,10 @@ structure PosRel (k : hash.Position) (p : Position) : Prop where
   layer : k.layer.val = p.layer.val
   tree : u32 k.tree = p.tree
   leaf : u32 k.leaf = p.leaf
+
+/-- A Rust position with a valid layer names the leaf of `positionOf`. -/
+theorem posRel_positionOf (key : hash.Position) (h : key.layer.val < 3) :
+    PosRel key (positionOf key h) := ⟨rfl, rfl, rfl⟩
 
 /-- Both fields of the Rust `Hashes` stand for the public seed `S`. -/
 structure HashesRel (hashes : hash.Hashes) (S : Node) : Prop where
