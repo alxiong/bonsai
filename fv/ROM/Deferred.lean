@@ -483,22 +483,6 @@ theorem defer_step_cases (S : Node) (o : Owner) (t : Point) (b : LBase (List Add
 
 /-! ## The three phases of the potential argument -/
 
-/-- One phase of a potential argument, composed with the next one. -/
-theorem credit_bind {α β : Type} {m : ProbComp α} {k : α → ProbComp β} {g : α → ℝ≥0∞}
-    {f : β → ℝ≥0∞} {K : ℝ≥0∞} (hm : K ≤ ∑' x, Pr{let y ← m}[y = x] * g x)
-    (hk : ∀ x, g x ≤ ∑' z, Pr{let y ← k x}[y = z] * f z) :
-    K ≤ ∑' z, Pr{let y ← m >>= k}[y = z] * f z := by
-  rw [tsum_prEvent_bind_mul]
-  exact hm.trans (tsum_le_tsum fun x => mul_le_mul_right (hk x) _)
-
-/-- The expectation of a function after a map. -/
-theorem tsum_prEvent_map_mul {α β : Type} (m : ProbComp α) (h : α → β) (f : β → ℝ≥0∞) :
-    ∑' z, Pr{let y ← h <$> m}[y = z] * f z = ∑' x, Pr{let y ← m}[y = x] * f (h x) := by
-  have e : h <$> m = m >>= fun x => (pure (h x) : ProbComp β) := map_eq_bind_pure_comp _ _ _
-  rw [e, tsum_prEvent_bind_mul]
-  refine tsum_congr fun x => ?_
-  rw [tsum_prEvent_pure_mul]
-
 open Classical in
 /-- The credit of a state: the charged guesses, and one unit for a state that is not bad. -/
 noncomputable def deferCredit (S : Node) (st : LState (List Address)) : ℝ≥0∞ :=

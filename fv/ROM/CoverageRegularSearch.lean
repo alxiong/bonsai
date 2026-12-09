@@ -361,20 +361,6 @@ theorem live_add_dead : 1 / 2 ^ 9 + deadProb = 1 := by
 
 theorem deadProb_le_one : deadProb ≤ 1 := prEvent_le_one _
 
-/-- A continuation that is bounded by `K` on the outcomes with `P`, and impossible on the others,
-is bounded by the probability of `P` times `K`. -/
-theorem prEvent_bind_le_mul {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (E : β → Prop)
-    (P : α → Prop) {K : ℝ≥0∞} (hP : ∀ a, P a → Pr{let y ← f a}[E y] ≤ K)
-    (hn : ∀ a, ¬ P a → Pr{let y ← f a}[E y] = 0) :
-    Pr{let y ← mx >>= f}[E y] ≤ Pr{let a ← mx}[P a] * K := by
-  classical
-  rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite, ← ENNReal.tsum_mul_right]
-  refine tsum_le_tsum fun a => ?_
-  by_cases h : P a
-  · simp only [h, ↓reduceIte]
-    exact mul_le_mul_right (hP a h) _
-  · simp [hn a h]
-
 /-- The digest step at a digest point that is not cached. -/
 theorem prEvent_digest_step_le {R : Node} (hR : R ∉ L) {x : Vector UInt8 64} {K : ℝ≥0∞}
     (hd : getD sk s R x = none)

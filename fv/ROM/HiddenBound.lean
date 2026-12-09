@@ -37,30 +37,6 @@ attribute [local irreducible] allPositions
 
 variable {mode : Mode} {A : Adversary} {q qs : ℕ}
 
-/-- A pointwise bound by a constant and an event survives a draw. -/
-theorem prEvent_bind_le_const_add {α β γ : Type} (mx : ProbComp α) (f : α → ProbComp β)
-    (g : α → ProbComp γ) (p : α → β → Prop) (r : α → γ → Prop) {C : ℝ≥0∞}
-    (h : ∀ a, Pr{let y ← f a}[p a y] ≤ C + Pr{let y ← g a}[r a y]) :
-    Pr{let a ← mx; let y ← f a}[p a y] ≤ C + Pr{let a ← mx; let y ← g a}[r a y] := by
-  have e : ∀ {δ : Type} (k : α → ProbComp δ) (u : α → δ → Prop),
-      Pr{let a ← mx; let y ← k a}[u a y] =
-        ∑' a, Pr{let x ← mx}[x = a] * Pr{let y ← k a}[u a y] := by
-    intro δ k u
-    classical
-    have h1 := tsum_prEvent_bind_mul mx (fun a => (fun y => (a, y)) <$> k a)
-      (fun z : α × δ => if u z.1 z.2 then 1 else 0)
-    simp only [tsum_prEvent_map_mul] at h1
-    have h2 := prEvent_eq_tsum_ite (mx >>= fun a => (fun y => (a, y)) <$> k a) fun z => u z.1 z.2
-    simp only [mul_ite, mul_one, mul_zero] at h1
-    rw [← h2] at h1
-    simp only [← prEvent_eq_tsum_ite] at h1
-    simpa only [prEvent_norm] using h1
-  rw [e f p, e g r]
-  have hC := tsum_prEvent_mul_of_const_on_support mx (f := fun _ => C) (fun _ _ => rfl)
-  refine (tsum_le_tsum fun a => mul_le_mul_right (h a) _).trans ?_
-  simp only [mul_add]
-  rw [tsum_add, hC]
-
 /-! ## After the seed derivations -/
 
 /-- For a fixed SK.seed `s`: the event in the run of the random oracle is at most a conflict in

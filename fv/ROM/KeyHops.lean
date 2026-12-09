@@ -1030,28 +1030,6 @@ theorem prEvent_prf_oblBody_le (hA : A.QueryBound q qs) (mode : Mode) (Kl : Vect
 
 /-! ## The three key hops on the experiment -/
 
-/-- A pointwise split of an event of a draw and a continuation into two such events survives the
-draw. -/
-theorem prEvent_bind_le_add_of_forall_le' {α β γ δ : Type} (mx : ProbComp α)
-    (f : α → ProbComp β) (g : α → ProbComp γ) (k : α → ProbComp δ) (p : α → β → Prop)
-    (r : α → γ → Prop) (t : α → δ → Prop)
-    (h : ∀ a, Pr{let y ← f a}[p a y] ≤ Pr{let y ← g a}[r a y] + Pr{let y ← k a}[t a y]) :
-    Pr{let a ← mx; let y ← f a}[p a y] ≤
-      Pr{let a ← mx; let y ← g a}[r a y] + Pr{let a ← mx; let y ← k a}[t a y] := by
-  have h' := prEvent_bind_le_add_of_forall_le mx (fun a => (fun y => (a, y)) <$> f a)
-    (fun a => (fun y => (a, y)) <$> g a) (fun a => (fun y => (a, y)) <$> k a)
-    (fun y => p y.1 y.2) (fun y => r y.1 y.2) (fun y => t y.1 y.2) fun a => by
-      simpa only [prEvent_norm] using h a
-  simpa only [prEvent_norm] using h'
-
-/-- A uniform bound on an event of a continuation bounds the event after a draw. -/
-theorem prEvent_bind_le_of_forall_le' {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
-    (p : α → β → Prop) {ε : ℝ≥0∞} (h : ∀ a, Pr{let y ← f a}[p a y] ≤ ε) :
-    Pr{let a ← mx; let y ← f a}[p a y] ≤ ε := by
-  have h' := prEvent_bind_le_of_forall_le mx (fun a => (fun y => (a, y)) <$> f a)
-    (fun y => p y.1 y.2) (ε := ε) fun a => by simpa only [prEvent_norm] using h a
-  simpa only [prEvent_norm] using h'
-
 /-- **`K` in the oblivious run.** For a uniform `K` that the oblivious run does not use, the
 probability that a hash query of a non-honest owner is keyed by `K` is at most `q / 2^320`. -/
 theorem prEvent_key40_oblBody_le (hA : A.QueryBound q qs) (mode : Mode) :

@@ -2,6 +2,7 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedPotential
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 import Roadmap.Attr
+import ROM.ProbLemmas
 
 /-!
 # Collisions at honest points of a lazily sampled random oracle
@@ -538,31 +539,6 @@ theorem countP_add_countP_le {α : Type} (l : List α) (p q r : α → Bool)
     have hda := hd a List.mem_cons_self
     simp only [List.countP_cons]
     cases hpv : p a <;> cases hqv : q a <;> cases hrv : r a <;> simp_all <;> omega
-
-/-- Union bound over the elements of a list. -/
-theorem prEvent_exists_mem_list_le {α β : Type} (mx : ProbComp α) (l : List β)
-    (p : β → α → Prop) {ε : ℝ≥0∞} (h : ∀ b ∈ l, Pr{let x ← mx}[p b x] ≤ ε) :
-    Pr{let x ← mx}[∃ b ∈ l, p b x] ≤ l.length * ε := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    have ih := ih fun b hb => h b (List.mem_cons_of_mem a hb)
-    calc Pr{let x ← mx}[∃ b ∈ a :: l, p b x]
-        ≤ Pr{let x ← mx}[p a x ∨ ∃ b ∈ l, p b x] :=
-          prEvent_mono_of_support mx _ _ fun x _ hx => by simpa using hx
-      _ ≤ Pr{let x ← mx}[p a x] + Pr{let x ← mx}[∃ b ∈ l, p b x] := prEvent_or_le mx _ _
-      _ ≤ ε + l.length * ε := add_le_add (h a List.mem_cons_self) ih
-      _ = (a :: l).length * ε := by
-        rw [List.length_cons, Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
-
-/-- A functional that is at most `c` on the reachable outputs has weighted sum at most `c`. -/
-theorem tsum_prEvent_mul_le_of_forall_mem_support {α : Type} (mx : ProbComp α) {f : α → ℝ≥0∞}
-    {c : ℝ≥0∞} (h : ∀ x ∈ support mx, f x ≤ c) : ∑' x, Pr{let y ← mx}[y = x] * f x ≤ c := by
-  refine (tsum_le_tsum fun x => ?_).trans
-    (tsum_prEvent_mul_of_const_on_support mx (f := fun _ => c) fun _ _ => rfl).le
-  by_cases hx : x ∈ support mx
-  · exact mul_le_mul_right (h x hx) _
-  · simp [prEvent_eq_zero_of_not_mem_support mx hx]
 
 variable {ι Ω W T : Type} {spec : OracleSpec ι} [DecidableEq W]
   (honest : Ω → Bool) (tw : ι → Option W) {tag : (t : ι) → spec.Range t → T}

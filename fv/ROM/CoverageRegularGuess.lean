@@ -110,21 +110,6 @@ theorem guessPot_step_le (h : RegInv sk signed s) (o : Owner) (p : Point) :
 
 /-! ## A signing query -/
 
-/-- An event after a bind that implies an event of the prefix. -/
-theorem prEvent_bind_le_prefix {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (E : β → Prop)
-    (P : α → Prop) (h : ∀ a ∈ support mx, ∀ b ∈ support (f a), E b → P a) :
-    Pr{let y ← mx >>= f}[E y] ≤ Pr{let a ← mx}[P a] := by
-  classical
-  rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite]
-  refine tsum_le_tsum fun a => ?_
-  by_cases ha : a ∈ support mx
-  · by_cases hP : P a
-    · simp only [hP, ↓reduceIte]
-      exact mul_le_of_le_one_right' (prEvent_le_one _)
-    · rw [prEvent_eq_zero_of_forall_mem_support _ _ fun b hb hE => hP (h a ha b hb hE)]
-      simp
-  · simp [prEvent_eq_zero_of_not_mem_support mx ha]
-
 /-- The signing oracle is the randomizer search followed by the rest of signing. -/
 theorem exists_sign_cont (sk : SecretKey) (M : Bytes) :
     ∃ cont, ownedSigningOracle sk M =

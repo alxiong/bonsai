@@ -286,15 +286,6 @@ section Sums
 variable {ι S : Type} {spec : OracleSpec ι} {cls : ι → Bool} {tg : (t : ι) → spec.Range t → S}
   {draw : ProbComp S}
 
-/-- A weighted sum of sums over a list is the sum over the list of the weighted sums. -/
-theorem tsum_mul_list_sum {α β : Type} (w : α → ℝ≥0∞) (φ : α → β → ℝ≥0∞) (l : List β) :
-    ∑' u, w u * (l.map (φ u)).sum = (l.map fun a => ∑' u, w u * φ u a).sum := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    simp only [List.map_cons, List.sum_cons, mul_add]
-    rw [tsum_add, ih]
-
 variable [∀ t, SampleableType (spec.Range t)]
 
 /-- The expectation of a function of the tag of a fresh answer at a class point is its
