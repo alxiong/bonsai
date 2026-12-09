@@ -119,6 +119,8 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 
 `.github/workflows/ci.yml` tests the crate. Its job **Kani address proofs** runs `cargo kani` on the five harnesses of the address check A1 with Kani 0.68.0, installed with `cargo install --locked` and `cargo kani setup` rather than through an action, so that every action the workflows run stays pinned by commit hash.
 
+Its job **Constant-time check under valgrind** installs valgrind from the Ubuntu archive and runs `tests/ctgrind/run.sh` for a regular key with two signatures and a custody key with one: the constant-time check of [side channels](side-channels.md#the-constant-time-check). It fails when memcheck reports a branch, a conditional move or an address that depends on the secret key, other than the branches of the two suppressions of `tests/ctgrind/declassify.supp`, or when a suppression matches another number of times than the test counts.
+
 **Theorems that act as sanity checks.** They are part of the build, so they gate like any proof:
 
 - `Roadmap.Counts` bounds each count by its formula in Table 2 for every parameter set ([target counts](#target-counts));

@@ -742,3 +742,19 @@ This log records where the implementation differs from the plan as written at co
   - `ROM.badAt_stage_of_final` (`ROM/SharedRegular.lean`) states the step that `ROM/SharedRegular.lean` and `ROM/SharedPrf.lean` share: the event at the end of the run is the event at the end of the adversary's stage.
 - **Reason:** `ROM/SharedPrf.lean` uses the general forms under a stopped handler with a query log, and one statement for each lemma leaves one place to change. No headline statement changes.
 - **Plan file updated:** yes, [proof-shared-budget.md](proof-shared-budget.md), [layout.md](layout.md), [lemmas.md](lemmas.md) and [milestones.md](milestones.md).
+
+## Side channels: the constant-time check runs the unit-test build, with suppressions for branch outcomes
+
+- **Date:** 2026-12-09.
+- **Plan:** [side-channels.md](side-channels.md#implementation-level) said to run the signer under valgrind memcheck in CI with the secret key bytes marked undefined, and to check that the test of a rejected randomizer candidate and of a rejected digit hash reveals the outcome only.
+- **Implementation:** the check is the module `src/ctgrind.rs` of the unit-test build, run by `tests/ctgrind/run.sh` with the release profile. It marks K and the derived seeds undefined. The values that LEAK makes public are marked defined by client requests from the hooks of the address log (`src/log.rs`), and the outcomes of the live test and the `qualifies` test by two suppressions of one source line each. The script checks that each suppression matched once per test, which is the check of the outcome only. Test builds deny unsafe code instead of forbidding it, so that the client requests can use `asm!`.
+- **Reason:** the accepted randomizer and the qualifying digit hash become public inside `src/sign.rs` and `src/wots.rs`, which the extracted model depends on and which have no hooks outside test builds. The hooks of the address log reach the values; no hook reaches the branch on a rejected value, and a suppression at that branch declassifies its outcome and nothing else.
+- **Plan file updated:** yes, [side-channels.md](side-channels.md#implementation-level) and [review-guide.md](review-guide.md#ci).
+
+## Side channels: the dudect tests hold the public work fixed and are not in CI
+
+- **Date:** 2026-12-09.
+- **Plan:** [side-channels.md](side-channels.md#implementation-level) said to add dudect-style statistical tests.
+- **Implementation:** `examples/dudect.rs` compares a fixed input with one other input whose numbers of rejected randomizer candidates and of digit hashes are within 16 and 96 of those of the fixed input, and tests the residuals of an affine fit of the time to these two counts. The second class is one input, not random inputs. CI does not run it.
+- **Reason:** the time of a signature depends on these two counts, which LEAK makes public, and random inputs differ from a fixed one in them. With random inputs drawn from a pool of 16 matched ones, the input that runs half of the time is faster in the low percentiles than each pool input, and the cropped tests fail in both key modes; with one input on each side they pass. A run takes minutes and its outcome depends on the load of the machine.
+- **Plan file updated:** yes, [side-channels.md](side-channels.md#the-dudect-tests) and [milestones.md](milestones.md).
