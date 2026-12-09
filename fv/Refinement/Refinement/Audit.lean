@@ -21,6 +21,7 @@ import Refinement.SignBytes
 import Refinement.Paths
 import Refinement.Randomizer
 import Refinement.SignLayers
+import Refinement.Sign
 
 /-!
 # Audit
@@ -120,3 +121,4 @@ end Refinement.Audit
 #refinement_release Refinement.counter_refines : Refinement.CounterRefines
 #refinement_release Refinement.digit_sum_refines : Refinement.DigitSumRefines
 #refinement_release Refinement.signed_node_refines : Refinement.SignedNodeRefines
+#refinement_release Refinement.sign_refines : Refinement.SignRefines

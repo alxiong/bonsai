@@ -20,8 +20,8 @@ with the primitives `Hashes.blake2`.
 - `SignedNodeRefines` (OTS1): `sign::fors_sign` and `sign::tree` compute `signedNode`, the node
   that a one-time key signs. `Refinement/SignedNode.lean` proves it as `signed_node_refines`.
 - `SignRefines`: `sign::sign_honest`, which writes the signature of `SigningKey::sign`, computes
-  `Surface.Spec.Concrete.sign`. It is the target of RB-SIGN step 3 and has no proof: no theorem
-  of the package has this type, and `Refinement/Audit.lean` does not register it.
+  `Surface.Spec.Concrete.sign`, for every key that satisfies `KeyBuilt`.
+  `Refinement/Sign.lean` proves it as `sign_refines`.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
 `node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
@@ -127,7 +127,7 @@ def SignedNodeRefines : Prop :=
         node root = (signedNode Hashes.blake2 (seedsOf signer)
           (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
 
-/-! ## The full signer (target, not proven) -/
+/-! ## The full signer -/
 
 /-- What `SigningKey::build` establishes for a signing key, in the model without the `std`
 feature: its hashes are `Hashes::new` of its public seed, its public key starts with that seed,
@@ -143,7 +143,7 @@ def KeyBuilt (signer : sign.SigningKey) : Prop :=
       Result.ok ((signer.top, timings), ())
 
 /-- The Rust signer computes the signature of the specification, for every built key and every
-message. This statement is the target of RB-SIGN step 3. It is not proven.
+message (RB-SIGN step 3).
 
 `zpq_blake2_160.sign.sign_honest` is the Lean model of `sign::sign_honest` in `src/sign.rs`, which
 writes the signature that `SigningKey::sign` returns into a buffer of 7,812 bytes.
