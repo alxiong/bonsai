@@ -109,15 +109,6 @@ theorem prunedSubtree_snd (leaf : Nat → Id Node) (parent : Nat → Nat → Nod
 
 /-! ## `write_path` -/
 
-/-- Flipping the low bit keeps an index below an even bound. -/
-theorem xor_one_lt (n m : Nat) (h : n < 2 * m) : n ^^^ 1 < 2 * m := by
-  rcases Nat.even_or_odd n with he | ho
-  · rw [Nat.xor_one_of_even he]
-    obtain ⟨c, rfl⟩ := he
-    omega
-  · rw [Nat.xor_one_of_odd ho]
-    omega
-
 /-- Node `j` of the authentication path of a built leaf `x` in the tree of `p`. -/
 def pathNode (k : Seeds) (p : Position) (built x j : Nat) : Node :=
   if j < built then

@@ -54,7 +54,7 @@ theorem signed_node_refines : SignedNodeRefines := by
   have hsk := keyRel_seedsOf signer hnew
   refine ⟨?_, ?_⟩
   · intro digest out secret hleaves
-    obtain ⟨⟨pk, out', secret'⟩, heq, hpk⟩ := exists_ok_of_spec
+    obtain ⟨⟨pk, out', secret'⟩, heq, hpk, -⟩ := exists_ok_of_spec
       (fors_sign_spec signer (seedsOf signer) hsk digest hleaves out secret
         (Vector.replicate 18 0))
     exact ⟨pk, out', secret', heq, hpk⟩

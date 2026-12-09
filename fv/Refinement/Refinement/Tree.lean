@@ -28,6 +28,46 @@ theorem getElem!_append_lt {α : Type} [Inhabited α] (l : List α) (a : α) (j 
     (h : j < l.length) : (l ++ [a])[j]! = l[j]! := by
   simp [List.getElem?_append_left h]
 
+/-! ## Writing a field into a buffer -/
+
+/-- Writing at offset `i` keeps the bytes before `i`. -/
+theorem take_setSlice {α : Type} (l x : List α) (i : Nat) (h : i ≤ l.length) :
+    (l.setSlice! i x).take i = l.take i := by
+  simp [List.setSlice!, List.length_take, Nat.min_eq_left h]
+
+/-- Writing `x` at offset `i` puts `x` at offset `i`. -/
+theorem drop_take_setSlice {α : Type} (l x : List α) (i : Nat) (h : i + x.length ≤ l.length) :
+    ((l.setSlice! i x).drop i).take x.length = x := by
+  have h1 : min x.length (l.length - i) = x.length := by omega
+  simp [List.setSlice!, h1, List.length_take, Nat.min_eq_left (by omega : i ≤ l.length)]
+
+/-- Writing at offset `i` keeps the first `n ≤ i` bytes. -/
+theorem take_setSlice_le {α : Type} (l x : List α) (i n : Nat) (h : i ≤ l.length) (hn : n ≤ i) :
+    (l.setSlice! i x).take n = l.take n := by
+  have e := congrArg (List.take n) (take_setSlice l x i h)
+  simpa [List.take_take, Nat.min_eq_left hn] using e
+
+/-- A node before a written field is kept. -/
+theorem nodeAt_setSlice_before (l x : List U8) (i off : Nat) (hi : i ≤ l.length)
+    (h : off + 20 ≤ i) :
+    nodeAt (ofList (l.setSlice! i x)) off = nodeAt (ofList l) off := by
+  rw [← nodeAt_take _ i off h, take_setSlice l x i hi, nodeAt_take _ i off h]
+
+/-- A node inside a written field is the node of the field. -/
+theorem nodeAt_setSlice_inside (l x : List U8) (i j : Nat) (h : i + x.length ≤ l.length)
+    (hj : j + 20 ≤ x.length) :
+    nodeAt (ofList (l.setSlice! i x)) (i + j) = nodeAt (ofList x) j := by
+  rw [← nodeAt_drop, ← nodeAt_take _ x.length j hj, drop_take_setSlice l x i h]
+
+/-- A Rust node is the node at offset 0 of its bytes. -/
+theorem nodeAt_node (a : Std.Array U8 20#usize) : nodeAt (ofList a.val) 0 = node a :=
+  (node_eq_nodeAt a a.val 0 (by simp)).symm
+
+/-- A node inside a prefix that two buffers share is the same in both. -/
+theorem nodeAt_of_take_eq (l l' : List U8) (n off : Nat) (h : l'.take n = l.take n)
+    (hoff : off + 20 ≤ n) : nodeAt (ofList l') off = nodeAt (ofList l) off := by
+  rw [← nodeAt_take l' n off hoff, h, nodeAt_take l n off hoff]
+
 /-! ## Leaves -/
 
 /-- The loop of `SigningKey::fill_leaves`, from a state that holds the first leaves: leaf `j` of

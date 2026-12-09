@@ -58,6 +58,20 @@ theorem carry_root (l t : Nat) (hl : l < 1024) (hlow : l % 2 ^ 10 = 2 ^ 10 - 1) 
   subst this
   fin_cases g <;> simp
 
+/-- A sibling that is not the node of leaf `l` at height `h` is complete after `l + 1` leaves
+only if it was complete after `l` leaves. -/
+theorem path_step (c l h : Nat) (hh : h < 10) (hne : l / 2 ^ h ≠ c)
+    (hb : (c + 1) * 2 ^ h ≤ l + 1) : (c + 1) * 2 ^ h ≤ l := by
+  obtain ⟨f, rfl⟩ : ∃ f : Fin 10, f.val = h := ⟨⟨h, hh⟩, rfl⟩
+  fin_cases f <;> simp at hne hb ⊢ <;> omega
+
+/-- When the carry stops at height `h`, no node above `h` is completed by leaf `l`. -/
+theorem path_stop (c l h j : Nat) (hh : h < j) (hj : j < 10) (hlow : l % 2 ^ h = 2 ^ h - 1)
+    (hbit : l / 2 ^ h % 2 = 0) (hb : (c + 1) * 2 ^ j ≤ l + 1) : (c + 1) * 2 ^ j ≤ l := by
+  obtain ⟨f, rfl⟩ : ∃ f : Fin 10, f.val = h := ⟨⟨h, by omega⟩, rfl⟩
+  obtain ⟨g, rfl⟩ : ∃ g : Fin 10, g.val = j := ⟨⟨j, hj⟩, rfl⟩
+  fin_cases f <;> fin_cases g <;> simp at hh hlow hbit hb ⊢ <;> omega
+
 /-! ## One FORS tree -/
 
 /-- `SigningKey::fors_secret` writes the FORS secret at an absolute leaf index. -/
@@ -87,8 +101,20 @@ def Waiting (k : Seeds) (p : Position) (first n : Nat)
   ∀ h < 10, n / 2 ^ h % 2 = 1 →
     node waiting.val[h]! = forsNodeOf k p h (first / 2 ^ h + n / 2 ^ h - 1)
 
+/-- The index, in a tree, of the sibling at height `j` on the path of the leaf `chosen`. -/
+def sibIdx (chosen j : Nat) : Nat := chosen / 2 ^ j ^^^ 1
+
+/-- The siblings of the leaf `chosen` that are complete: below the height `h` of the carry
+after `l + 1` leaves, and from `h` after `l` leaves. Entry `j` of the path is then the node at
+height `j` and index `sibIdx chosen j` of the tree whose first leaf is `first`. -/
+def PathAt (k : Seeds) (p : Position) (first chosen l h : Nat)
+    (path : Std.Array (Std.Array U8 20#usize) 10#usize) : Prop :=
+  ∀ j < 10, (sibIdx chosen j + 1) * 2 ^ j ≤ (if j < h then l + 1 else l) →
+    node path.val[j]! = forsNodeOf k p j (first / 2 ^ j + sibIdx chosen j)
+
 /-- The inner loop of `SigningKey::fors_tree` for leaf `l`, from the carry at height `height`:
-it leaves the waiting nodes of `l + 1` leaves, and after the last leaf the root of the tree. -/
+it leaves the waiting nodes and the complete siblings of `l + 1` leaves, and after the last leaf
+the root of the tree. -/
 theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel hashes k.S)
     (key : hash.Position) (p : Position) (hk : PosRel key p) (first chosen : U32) (t : Nat)
     (ht : t < 18) (hfirst : first.val = 1024 * t) (l : Nat) (hl : l < 1024)
@@ -97,10 +123,13 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
     (hW : Waiting k p first.val l waiting) (hh : height.val ≤ 10)
     (hidx : index.val = l / 2 ^ height.val) (hlow : l % 2 ^ height.val = 2 ^ height.val - 1)
     (hnd : node nd = forsNodeOf k p height.val
-      (first.val / 2 ^ height.val + l / 2 ^ height.val)) :
+      (first.val / 2 ^ height.val + l / 2 ^ height.val))
+    (hP : PathAt k p first.val chosen.val l height.val path) :
     sign.SigningKey.fors_tree_loop0_loop0 hashes key first chosen path waiting tree_root nd
-      height index ⦃ _ waiting' root' =>
-      Waiting k p first.val (l + 1) waiting' ∧ (l + 1 = 1024 → node root' = forsNodeOf k p 10 t) ⦄ := by
+      height index ⦃ path' waiting' root' =>
+      Waiting k p first.val (l + 1) waiting' ∧
+      (l + 1 = 1024 → node root' = forsNodeOf k p 10 t) ∧
+      PathAt k p first.val chosen.val (l + 1) 0 path' ⦄ := by
   unfold sign.SigningKey.fors_tree_loop0_loop0
   apply loop.spec_decr_nat
     (measure := fun (q : Std.Array (Std.Array U8 20#usize) 10#usize × Std.Array U8 20#usize ×
@@ -110,9 +139,10 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
       q.2.2.1.val ≤ 10 ∧ q.2.2.2.val = l / 2 ^ q.2.2.1.val ∧
       l % 2 ^ q.2.2.1.val = 2 ^ q.2.2.1.val - 1 ∧
       node q.2.1 = forsNodeOf k p q.2.2.1.val
-        (first.val / 2 ^ q.2.2.1.val + l / 2 ^ q.2.2.1.val))
-  · rintro ⟨path, nd, height, index⟩ ⟨hh, hidx, hlow, hnd⟩
-    simp only at hh hidx hlow hnd ⊢
+        (first.val / 2 ^ q.2.2.1.val + l / 2 ^ q.2.2.1.val) ∧
+      PathAt k p first.val chosen.val l q.2.2.1.val q.1)
+  · rintro ⟨path, nd, height, index⟩ ⟨hh, hidx, hlow, hnd, hP⟩
+    simp only at hh hidx hlow hnd hP ⊢
     unfold sign.SigningKey.fors_tree_loop0_loop0.body
     simp only [global_simps]
     by_cases h10 : height = 10#usize
@@ -120,21 +150,52 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
       have h10v : height.val = 10 := by rw [h10]; rfl
       rw [h10v] at hlow hnd
       obtain ⟨e1, e2, e3⟩ := carry_root l t hl hlow
-      refine ⟨fun h hh' hbit => ?_, fun _ => ?_⟩
+      refine ⟨fun h hh' hbit => ?_, fun _ => ?_, fun j hj hb => ?_⟩
       · rw [e3 h hh'] at hbit
         omega
       · rw [hnd, hfirst, e2]
+      · refine hP j hj ?_
+        rw [h10v]
+        simpa [hj] using hb
     · simp only [h10, ↓reduceIte]
       have hlt : height.val < 10 := by
         have : height.val ≠ 10 := fun e => h10 (by scalar_tac)
         omega
       step
       step
-      apply WP.spec_bind (Pₘ := fun _ => True)
-      · split
-        · step
-        · exact (WP.spec_ok _).mpr trivial
-      intro path1 _
+      have hi1 : i1.val = sibIdx chosen.val height.val := by
+        rw [i1_post, UScalar.val_xor, i_post, Nat.shiftRight_eq_div_pow]
+        rfl
+      apply WP.spec_bind
+        (Pₘ := fun path1 => PathAt k p first.val chosen.val l (height.val + 1) path1)
+      · by_cases hidx1 : index = i1
+        · simp only [hidx1, ↓reduceIte]
+          step as ⟨path1, hpath1⟩
+          intro j hj hb
+          rw [hpath1, Std.Array.set_val_eq]
+          by_cases hje : j = height.val
+          · subst hje
+            rw [getElem!_set_self _ _ _ (by scalar_tac), hnd, ← hi1, ← hidx1, hidx]
+          · rw [getElem!_set_ne _ _ _ _ (by omega)]
+            refine hP j hj ?_
+            by_cases hjh : j < height.val
+            · simpa [hjh, show j < height.val + 1 by omega] using hb
+            · simpa [hjh, show ¬ j < height.val + 1 by omega] using hb
+        · simp only [hidx1, ↓reduceIte]
+          refine (WP.spec_ok _).mpr fun j hj hb => hP j hj ?_
+          by_cases hje : j = height.val
+          · subst hje
+            have hne : l / 2 ^ height.val ≠ sibIdx chosen.val height.val := by
+              intro e
+              apply hidx1
+              have : index.val = i1.val := by rw [hidx, hi1, e]
+              scalar_tac
+            simp only [Nat.lt_irrefl, ↓reduceIte]
+            exact path_step _ _ _ hlt hne (by simpa using hb)
+          · by_cases hjh : j < height.val
+            · simpa [hjh, show j < height.val + 1 by omega] using hb
+            · simpa [hjh, show ¬ j < height.val + 1 by omega] using hb
+      intro path1 hP1
       step
       have hi2 : i2.val = l / 2 ^ height.val % 2 := by
         rw [i2_post, UScalar.val_and, hidx]
@@ -146,17 +207,22 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
         step
         have hav : a.val = waiting.val.set height.val nd := by
           rw [a_post, Std.Array.set_val_eq]
-        refine ⟨fun j hj hb => ?_, fun e => absurd e c2⟩
-        rw [hav]
-        rcases Nat.lt_trichotomy j height.val with hjl | hje | hjg
-        · rw [c3 j hjl] at hb
-          omega
-        · subst hje
-          rw [getElem!_set_self _ _ _ (by scalar_tac), hnd, c1]
-          rfl
-        · rw [getElem!_set_ne _ _ _ _ (by omega)]
-          rw [c4 j hjg hj] at hb ⊢
-          exact hW j hj hb
+        refine ⟨fun j hj hb => ?_, fun e => absurd e c2, fun j hj hb => hP1 j hj ?_⟩
+        · rw [hav]
+          rcases Nat.lt_trichotomy j height.val with hjl | hje | hjg
+          · rw [c3 j hjl] at hb
+            omega
+          · subst hje
+            rw [getElem!_set_self _ _ _ (by scalar_tac), hnd, c1]
+            rfl
+          · rw [getElem!_set_ne _ _ _ _ (by omega)]
+            rw [c4 j hjg hj] at hb ⊢
+            exact hW j hj hb
+        · have hb' : (sibIdx chosen.val j + 1) * 2 ^ j ≤ l + 1 := by simpa using hb
+          by_cases hjh : j < height.val + 1
+          · simpa [hjh] using hb'
+          · simp only [hjh, ↓reduceIte]
+            exact path_stop _ _ _ _ (by omega) hj hlow hbit hb'
       · simp only [hz, ↓reduceIte]
         have hbit : l / 2 ^ height.val % 2 = 1 := by
           have : i2.val ≠ 0 := fun e => hz (by scalar_tac)
@@ -178,7 +244,7 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
         step
         step with Hashes.h_spec hashes k.S hS a _ a_post a1 nd
         have hh1 : height1.val = height.val + 1 := height1_post
-        refine ⟨by omega, ?_, by rw [hh1]; exact c1, ?_, by omega⟩
+        refine ⟨by omega, ?_, by rw [hh1]; exact c1, ?_, by rw [hh1]; exact hP1, by omega⟩
         · rw [index1_post, hidx, hh1, Nat.shiftRight_eq_div_pow, Nat.pow_one]
           exact c2
         · have hi5 : i5.val = first.val / 2 ^ (height.val + 1) + l / 2 ^ (height.val + 1) := by
@@ -204,7 +270,7 @@ theorem fors_tree_carry_spec (hashes : hash.Hashes) (k : Seeds) (hS : HashesRel 
             rw [hnd, hfirst, c3]
           rw [node1_post, hh1, hi3, hi5, ha1, hnd']
           rfl
-  · exact ⟨hh, hidx, hlow, hnd⟩
+  · exact ⟨hh, hidx, hlow, hnd, hP⟩
 
 /-- The outer loop of `SigningKey::fors_tree`, from a state that holds the waiting nodes of the
 leaves done: after the last leaf, `tree_root` is the root of the tree. -/
@@ -214,9 +280,11 @@ theorem fors_tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
     (secret : Std.Array U8 20#usize) (path waiting : Std.Array (Std.Array U8 20#usize) 10#usize)
     (tree_root : Std.Array U8 20#usize) (hend : iter.end.val = 1024)
     (hstart : iter.start.val ≤ 1024) (hW : Waiting k p first.val iter.start.val waiting)
-    (hroot : iter.start.val = 1024 → node tree_root = forsNodeOf k p 10 t) :
+    (hroot : iter.start.val = 1024 → node tree_root = forsNodeOf k p 10 t)
+    (hP : PathAt k p first.val chosen.val iter.start.val 0 path) :
     sign.SigningKey.fors_tree_loop0 iter signer key first chosen secret path waiting tree_root
-      ⦃ _ _ root => node root = forsNodeOf k p 10 t ⦄ := by
+      ⦃ _ path' root => node root = forsNodeOf k p 10 t ∧
+        PathAt k p first.val chosen.val 1024 0 path' ⦄ := by
   unfold sign.SigningKey.fors_tree_loop0
   apply loop.spec_decr_nat
     (measure := fun (q : core.ops.range.Range U32 × Std.Array U8 20#usize ×
@@ -226,9 +294,10 @@ theorem fors_tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
       Std.Array (Std.Array U8 20#usize) 10#usize × Std.Array (Std.Array U8 20#usize) 10#usize ×
       Std.Array U8 20#usize) =>
       q.1.end.val = 1024 ∧ q.1.start.val ≤ 1024 ∧ Waiting k p first.val q.1.start.val q.2.2.2.1 ∧
-      (q.1.start.val = 1024 → node q.2.2.2.2 = forsNodeOf k p 10 t))
-  · rintro ⟨it, secret, path, waiting, tree_root⟩ ⟨hend, hstart, hW, hroot⟩
-    simp only at hend hstart hW hroot ⊢
+      (q.1.start.val = 1024 → node q.2.2.2.2 = forsNodeOf k p 10 t) ∧
+      PathAt k p first.val chosen.val q.1.start.val 0 q.2.2.1)
+  · rintro ⟨it, secret, path, waiting, tree_root⟩ ⟨hend, hstart, hW, hroot, hP⟩
+    simp only at hend hstart hW hroot hP ⊢
     unfold sign.SigningKey.fors_tree_loop0.body
     have hS := hsk.hashes
     step
@@ -246,26 +315,55 @@ theorem fors_tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
         (by simp) (by simp [Nat.mod_one]) (by
           rw [hnd, hsecret1, hi]
           simp [forsNodeOf, forsLeafNode, forsLeaf])
-        as ⟨path1, waiting1, root1, hW1, hroot1⟩
-      refine ⟨by rw [o_post1]; exact hend, by omega, ?_, ?_, by omega⟩
+        hP as ⟨path1, waiting1, root1, hW1, hroot1, hP1⟩
+      refine ⟨by rw [o_post1]; exact hend, by omega, ?_, ?_, ?_, by omega⟩
       · rw [hst]
         exact hW1
       · intro e
         exact hroot1 (by omega)
+      · rw [hst]
+        exact hP1
     · simp only [hlt, ↓reduceIte] at o_post
       obtain ⟨rfl, hst⟩ := o_post
       simp only [WP.spec_ok]
-      exact hroot (by omega)
-  · exact ⟨hend, hstart, hW, hroot⟩
+      have he : it.start.val = 1024 := by omega
+      rw [← he]
+      exact ⟨hroot he, hP⟩
+  · exact ⟨hend, hstart, hW, hroot, hP⟩
+
+/-- Flipping the low bit keeps an index below an even bound. -/
+theorem xor_one_lt (n m : Nat) (h : n < 2 * m) : n ^^^ 1 < 2 * m := by
+  rcases Nat.even_or_odd n with he | ho
+  · rw [Nat.xor_one_of_even he]
+    obtain ⟨c, rfl⟩ := he
+    omega
+  · rw [Nat.xor_one_of_odd ho]
+    omega
+
+/-- Every sibling on the path of a leaf below 1024 is complete after 1024 leaves. -/
+theorem sib_bound (chosen j : Nat) (hc : chosen < 1024) (hj : j < 10) :
+    (sibIdx chosen j + 1) * 2 ^ j ≤ 1024 := by
+  have hx : sibIdx chosen j < 2 * 2 ^ (9 - j) := by
+    apply xor_one_lt
+    apply Nat.div_lt_of_lt_mul
+    rw [← Nat.mul_assoc, ← Nat.pow_succ, ← Nat.pow_add,
+      show j + 1 + (9 - j) = 10 by omega]
+    exact hc
+  obtain ⟨g, rfl⟩ : ∃ g : Fin 10, g.val = j := ⟨⟨j, hj⟩, rfl⟩
+  generalize sibIdx chosen g.val = c at hx ⊢
+  fin_cases g <;> simp at hx ⊢ <;> omega
 
 /-- `SigningKey::fors_tree` returns the root of the FORS tree `t`, whose first leaf has the
-absolute index `1024 t`, whatever leaf is opened. -/
+absolute index `1024 t`, and the siblings of the leaf `chosen` of that tree. -/
 @[step]
 theorem fors_tree_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel signer k)
     (key : hash.Position) (p : Position) (hk : PosRel key p) (first chosen : U32) (t : Nat)
-    (ht : t < 18) (hfirst : first.val = 1024 * t) (secret : Std.Array U8 20#usize) :
+    (ht : t < 18) (hfirst : first.val = 1024 * t) (hc : chosen.val < 1024)
+    (secret : Std.Array U8 20#usize) :
     sign.SigningKey.fors_tree signer key first chosen secret ⦃ r =>
-      node r.1.1 = forsNodeOf k p 10 t ⦄ := by
+      node r.1.1 = forsNodeOf k p 10 t ∧
+      ∀ j < 10, node r.1.2.val[j]! =
+        forsNodeOf k p j (first.val / 2 ^ j + sibIdx chosen.val j) ⦄ := by
   unfold sign.SigningKey.fors_tree
   simp only [global_simps]
   step as ⟨i, hi⟩
@@ -273,42 +371,79 @@ theorem fors_tree_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sign
   step with fors_tree_loop_spec signer k hsk key p hk first chosen t ht hfirst
     { start := 0#u32, «end» := i } secret _ _ _ hi' (by simp)
     (fun h _ hb => by simp at hb) (fun e => by simp at e)
-    as ⟨secret1, path1, root1, hroot⟩
-  exact hroot
+    (fun j hj hb => by simp at hb)
+    as ⟨secret1, path1, root1, hroot, hpath⟩
+  refine ⟨hroot, fun j hj => hpath j hj ?_⟩
+  simpa using sib_bound chosen.val j hc hj
 
 /-! ## The eighteen trees -/
 
-/-- The loop of `sign::fors_sign` that writes the ten siblings of one proof returns. -/
+/-- The loop of `sign::fors_sign` that writes the ten siblings of one proof, from a state that
+holds the first ones: it keeps the bytes before them. -/
 theorem fors_path_loop_spec (out : Std.Array U8 3960#usize)
     (path : Std.Array (Std.Array U8 20#usize) 10#usize) (proof height : Usize)
-    (hp : proof.val + 220 ≤ 3960) (hh : height.val ≤ 10) :
-    sign.fors_sign_loop0_loop0 out path proof height ⦃ _ => True ⦄ := by
+    (hp : proof.val + 220 ≤ 3960) (hh : height.val ≤ 10)
+    (hinv : ∀ j < height.val, nodeAt (ofArray out) (proof.val + 20 * (1 + j)) =
+      node path.val[j]!) :
+    sign.fors_sign_loop0_loop0 out path proof height ⦃ r =>
+      r.val.take (proof.val + 20) = out.val.take (proof.val + 20) ∧
+      ∀ j < 10, nodeAt (ofArray r) (proof.val + 20 * (1 + j)) = node path.val[j]! ⦄ := by
   unfold sign.fors_sign_loop0_loop0
   apply loop.spec_decr_nat
     (measure := fun (q : Std.Array U8 3960#usize × Usize) => 10 - q.2.val)
-    (inv := fun (q : Std.Array U8 3960#usize × Usize) => q.2.val ≤ 10)
-  · rintro ⟨out, height⟩ hh
-    simp only at hh ⊢
+    (inv := fun (q : Std.Array U8 3960#usize × Usize) => q.2.val ≤ 10 ∧
+      q.1.val.take (proof.val + 20) = out.val.take (proof.val + 20) ∧
+      ∀ j < q.2.val, nodeAt (ofArray q.1) (proof.val + 20 * (1 + j)) = node path.val[j]!)
+  · rintro ⟨out', height⟩ ⟨hh, htake, hinv⟩
+    simp only at hh htake hinv ⊢
     unfold sign.fors_sign_loop0_loop0.body
     simp only [global_simps]
     by_cases hlt : height < 10#usize
     · simp only [hlt, ↓reduceIte]
       have hlt' : height.val < 10 := by scalar_tac
       step*
+      have hval : (index_mut_back s2).val = out'.val.setSlice! sibling.val a.val := by
+        rw [s_post2, s2_post, s1_post, Std.Array.val_to_slice]
+      have hsib : sibling.val = proof.val + 20 * (1 + height.val) := by scalar_tac
+      refine ⟨by omega, ?_, ?_, by omega⟩
+      · rw [hval, take_setSlice_le _ _ _ _ (by scalar_tac) (by omega)]
+        exact htake
+      · intro j hj
+        show nodeAt (ofList (index_mut_back s2).val) _ = _
+        rw [hval]
+        by_cases hje : j = height.val
+        · subst hje
+          have e := nodeAt_setSlice_inside out'.val a.val sibling.val 0 (by scalar_tac)
+            (by scalar_tac)
+          rw [Nat.add_zero] at e
+          rw [← hsib, e, nodeAt_node, a_post, getElem!_pos path.val _ (by scalar_tac)]
+        · rw [nodeAt_setSlice_before _ _ _ _ (by scalar_tac) (by omega)]
+          exact hinv j (by omega)
     · simp only [hlt, ↓reduceIte, WP.spec_ok]
-  · exact hh
+      have he : height.val = 10 := by scalar_tac
+      exact ⟨htake, fun j hj => hinv j (by omega)⟩
+  · exact ⟨hh, rfl, hinv⟩
 
-/-- The loop of `sign::fors_sign` over the trees, from a state that holds the first roots: root
-`j` is the root of FORS tree `j`. -/
+/-- Proof `t` of a FORS signature in the buffer `out`, for the opened leaves `lv`: the secret of
+leaf `lv t` of tree `t` at offset `220 t`, then its ten siblings. -/
+def ForsProofAt (k : Seeds) (p : Position) (lv : Nat → Nat) (out : List U8) (t : Nat) : Prop :=
+  nodeAt (ofList out) (220 * t) = Id.run (forsSecret Hashes.blake2 k p (1024 * t + lv t)) ∧
+  ∀ j < 10, nodeAt (ofList out) (220 * t + 20 * (1 + j)) =
+    forsNodeOf k p j (1024 * t / 2 ^ j + sibIdx (lv t) j)
+
+/-- The loop of `sign::fors_sign` over the trees, from a state that holds the first roots and
+proofs: root `j` is the root of FORS tree `j`. -/
 theorem fors_sign_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel signer k)
     (key : hash.Position) (p : Position) (hk : PosRel key p)
     (leaves : Std.Array U32 18#usize) (hleaves : ∀ t < 18, leaves.val[t]!.val < 1024)
     (iter : core.ops.range.Range Usize) (out : Std.Array U8 3960#usize)
     (secret : Std.Array U8 20#usize) (roots : Std.Array (Std.Array U8 20#usize) 18#usize)
     (hend : iter.end = 18#usize) (hstart : iter.start.val ≤ 18)
-    (hinv : ∀ j < iter.start.val, node roots.val[j]! = forsNodeOf k p 10 j) :
-    sign.fors_sign_loop0 iter signer leaves out secret key roots ⦃ _ _ rts =>
-      ∀ j < 18, node rts.val[j]! = forsNodeOf k p 10 j ⦄ := by
+    (hinv : ∀ j < iter.start.val, node roots.val[j]! = forsNodeOf k p 10 j)
+    (hout : ∀ j < iter.start.val, ForsProofAt k p (fun t => leaves.val[t]!.val) out.val j) :
+    sign.fors_sign_loop0 iter signer leaves out secret key roots ⦃ out' _ rts =>
+      (∀ j < 18, node rts.val[j]! = forsNodeOf k p 10 j) ∧
+      ∀ j < 18, ForsProofAt k p (fun t => leaves.val[t]!.val) out'.val j ⦄ := by
   unfold sign.fors_sign_loop0
   apply loop.spec_decr_nat
     (measure := fun (q : core.ops.range.Range Usize × Std.Array U8 3960#usize ×
@@ -316,9 +451,10 @@ theorem fors_sign_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
     (inv := fun (q : core.ops.range.Range Usize × Std.Array U8 3960#usize ×
       Std.Array U8 20#usize × Std.Array (Std.Array U8 20#usize) 18#usize) =>
       q.1.end = 18#usize ∧ q.1.start.val ≤ 18 ∧
-      ∀ j < q.1.start.val, node q.2.2.2.val[j]! = forsNodeOf k p 10 j)
-  · rintro ⟨it, out, secret, roots⟩ ⟨hend, hstart, hinv⟩
-    simp only at hend hstart hinv ⊢
+      (∀ j < q.1.start.val, node q.2.2.2.val[j]! = forsNodeOf k p 10 j) ∧
+      ∀ j < q.1.start.val, ForsProofAt k p (fun t => leaves.val[t]!.val) q.2.1.val j)
+  · rintro ⟨it, out, secret, roots⟩ ⟨hend, hstart, hinv, hout⟩
+    simp only at hend hstart hinv hout ⊢
     unfold sign.fors_sign_loop0.body
     simp only [global_simps]
     step
@@ -336,7 +472,7 @@ theorem fors_sign_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
         rw [hchosen]
         exact this
       step with fors_tree_spec signer k hsk key p hk first chosen it.start.val hlt' hfirst'
-        secret
+        hch secret
       step as ⟨x, hx⟩
       step as ⟨i, hi⟩
       step as ⟨proof, hproof⟩
@@ -347,24 +483,52 @@ theorem fors_sign_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel
       step
       step
       step
+      have hval : (index_mut_back s2).val = out.val.setSlice! proof.val secret2.val := by
+        rw [s_post2, s2_post, s1_post, Std.Array.val_to_slice]
       step with fors_path_loop_spec _ path proof 0#usize (by omega) (by simp)
+        as ⟨out2, hout2take, hout2path⟩
       step as ⟨roots1, hroots1⟩
       have hl : it.start.val < roots.val.length := by scalar_tac
-      refine ⟨by rw [o_post1, hend], by omega, ?_, by omega⟩
-      intro j hj
-      rw [hroots1, Std.Array.set_val_eq]
-      by_cases hje : j = it.start.val
-      · subst hje
-        rw [getElem!_set_self _ _ _ hl, tree_root_post]
-      · rw [getElem!_set_ne _ _ _ _ (Ne.symm hje)]
-        exact hinv j (by omega)
+      have hkeep : ∀ off, off + 20 ≤ proof.val →
+          nodeAt (ofList out2.val) off = nodeAt (ofList out.val) off := fun off hoff => by
+        rw [nodeAt_of_take_eq _ _ _ off hout2take (by omega), hval,
+          nodeAt_setSlice_before _ _ _ _ (by scalar_tac) hoff]
+      refine ⟨by rw [o_post1, hend], by omega, ?_, ?_, by omega⟩
+      · intro j hj
+        rw [hroots1, Std.Array.set_val_eq]
+        by_cases hje : j = it.start.val
+        · subst hje
+          rw [getElem!_set_self _ _ _ hl, tree_root_post]
+        · rw [getElem!_set_ne _ _ _ _ (Ne.symm hje)]
+          exact hinv j (by omega)
+      · intro j hj
+        by_cases hje : j = it.start.val
+        · subst hje
+          have hlv : (leaves.val[it.start.val]!).val = chosen.val := by
+            rw [hchosen, getElem!_pos leaves.val _ (by scalar_tac)]
+          refine ⟨?_, fun h hh => ?_⟩
+          · have e := nodeAt_setSlice_inside out.val secret2.val proof.val 0 (by scalar_tac)
+              (by scalar_tac)
+            rw [Nat.add_zero] at e
+            rw [← hproof', nodeAt_of_take_eq _ _ _ proof.val hout2take (by omega), hval, e,
+              nodeAt_node, hsecret2, hi1, hfirst']
+            simp only [hlv]
+          · have e := hout2path h hh
+            rw [← hproof', show nodeAt (ofList out2.val) _ = nodeAt (ofArray out2) _ from rfl, e,
+              tree_root_post1 h hh, hfirst']
+            simp only [hlv]
+        · obtain ⟨h1, h2⟩ := hout j (by omega)
+          refine ⟨?_, fun h hh => ?_⟩
+          · rw [hkeep _ (by omega)]
+            exact h1
+          · rw [hkeep _ (by omega)]
+            exact h2 h hh
     · simp only [hlt, ↓reduceIte] at o_post
       obtain ⟨rfl, hst⟩ := o_post
       simp only [WP.spec_ok]
       have h18 : it.start.val = 18 := by scalar_tac
-      intro j hj
-      exact hinv j (by omega)
-  · exact ⟨hend, hstart, hinv⟩
+      exact ⟨fun j hj => hinv j (by omega), fun j hj => hout j (by omega)⟩
+  · exact ⟨hend, hstart, hinv, hout⟩
 
 /-- The FORS public key of the specification is T of the eighteen tree roots. -/
 theorem forsSign_fst_eq (k : Seeds) (p : Position) (indices : Vector Nat 18) :
@@ -385,16 +549,19 @@ whatever leaves the digest opens. -/
 theorem fors_sign_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel signer k)
     (digest : hash.MessageDigest) (hleaves : ∀ t < 18, digest.fors_leaves.val[t]!.val < 1024)
     (out : Std.Array U8 3960#usize) (secret : Std.Array U8 20#usize) (indices : Vector Nat 18) :
-    sign.fors_sign signer digest out secret ⦃ pk _ _ =>
-      node pk = (forsSign Hashes.blake2 k (position 0 (u32 digest.index)) indices).run.1 ⦄ := by
+    sign.fors_sign signer digest out secret ⦃ pk out' _ =>
+      node pk = (forsSign Hashes.blake2 k (position 0 (u32 digest.index)) indices).run.1 ∧
+      ∀ t < 18, ForsProofAt k (position 0 (u32 digest.index))
+        (fun t => digest.fors_leaves.val[t]!.val) out'.val t ⦄ := by
   unfold sign.fors_sign
   have hS := hsk.hashes
   simp only [global_simps]
   step as ⟨key, hkey⟩
   step with fors_sign_loop_spec signer k hsk key (position 0 (u32 digest.index)) hkey
     digest.fors_leaves hleaves { start := 0#usize, «end» := 18#usize } out secret _ rfl
-    (by simp) (by simp) as ⟨out1, secret1, roots1, hroots⟩
+    (by simp) (by simp) (by simp) as ⟨out1, secret1, roots1, hroots, hproofs⟩
   step with compress_roots_spec signer.hashes k.S hS key _ hkey roots1 as ⟨pk, hpk⟩
+  refine ⟨?_, hproofs⟩
   rw [hpk, nodes_eq_ofFn roots1 _ hroots, forsSign_fst_eq]
   rfl
 
