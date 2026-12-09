@@ -31,6 +31,7 @@ import ROM.HiddenBound
 import ROM.Assembly
 import ROM.SharedAssembly
 import ROM.SharedPrfAssembly
+import ROM.B6CDigit
 
 /-!
 # Audit
@@ -302,6 +303,13 @@ theorem regular_release_shared_prf :
   Surface.Statements.RegularBound (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
+
+/-! ## B6-C (stretch goal, not a release statement)
+
+The loss of the digit hash G in the compression model (`fv/plans/stretch-b6.md`): the chaining
+values of the first blocks of G for one public seed collide with probability at most `2^-160`. -/
+
+#print axioms ROM.B6C.prEvent_digitCollision_le
 
 /-! ## Roadmap report (advisory) -/
 
