@@ -553,3 +553,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Refinement/Refinement/SignerStatement.lean` states `CounterRefines`, `DigitSumRefines` and `SignedNodeRefines`, and `Audit.lean` checks `counter_refines`, `digit_sum_refines` and `signed_node_refines` as it checks `verify_refines`. `SignedNodeRefines` is about `sign::fors_sign` and `sign::tree`, the two functions that return the node. It has two premises: the hashes of the key are `Hashes::new` of its public seed, and the FORS indices of the digest are below 1024. The proofs import `Bonsai.SpecLemmas` and `Bonsai.Ots`.
 - **Reason:** the digit sum is part of the counter search, so it belongs to step 2. `sign_found`, which passes the node to the counter search, does not translate yet, so the statement stops at the functions that compute the node. `SigningKey::build` establishes the first premise and `hash::message_digest` the second.
 - **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [review-guide.md](review-guide.md#ci).
+
+## Leakage: the trace is the log of the hash calls
+
+- **Date:** 2026-12-09.
+- **Plan:** [side-channels.md](side-channels.md) ran the specification in a trace monad that records hash calls, branch decisions and memory indices.
+- **Implementation:** `Bonsai/Leakage.lean` takes the log of `Hashes.logging`, the trace that the extraction proofs use, and observes each evaluated point through the decoder of the public seed: role, address, primitive, input length and counter. Addresses stand for the memory indices. Branch decisions are not recorded separately. Each branch of `sign` but one decides which call follows; the exception is the selection of the siblings of an authentication path in `subtree`, whose selectors `selectors_sign` shows to be fields of the public shape. The inventory of branches is a table in the plan file, read from the code.
+- **Reason:** the specification is generic only in the monad of the hashes, and `Surface/` is not changed for a proof. A monad that records branches needs a second definition of every function of `Surface/Spec/Sign.lean`, with a proof that it agrees with the first.
+- **Plan file updated:** yes, [side-channels.md](side-channels.md).
+
+## Leakage: the trace depends on more than the signature and the count
+
+- **Date:** 2026-12-09.
+- **Plan:** [side-channels.md](side-channels.md) said that the trace of `sign` depends only on the signature and the number of rejected randomizer candidates.
+- **Implementation:** `observation_sign` gives the trace as `leak H mode pk M σ r`. Besides the signature and the count $r$, it takes the key mode (a custody key builds full trees), the public key and the message (the digest gives J and the FORS indices, and the length of the message is the input length of the randomizer and of I), and the hash family: the number of steps of each chain is a digit of the digit hash, which the signature does not contain and `leak` recomputes as the verifier does. All of these are public. With them fixed, the trace is a function of $r$ alone, and $r = 0$ for a custody key.
+- **Reason:** the claim of the plan holds when "depends on the signature" means "is computable from the public key, the message and the signature with the public hash, for a known key mode". As a function of the signature and the count alone it fails for a statement over all hash families: the first call has `44 + |M|` input bytes (`leak_head`), and under a hash family that ignores its inputs a custody key signs two messages of different lengths with the same signature and the same count (`observation_sign_depends_on_message`).
+- **Plan file updated:** yes, [side-channels.md](side-channels.md).
+
+## Leakage: PROB1 is about the accepted digest
+
+- **Date:** 2026-12-09.
+- **Plan:** [side-channels.md](side-channels.md) said that PROB1 shows that in the random-oracle experiment the rejection count is independent of the accepted randomizer.
+- **Implementation:** `ROM/LeakageCount.lean` proves that the accepted digest is independent of the pair of the count and the accepted randomizer, and uniform on the live digests, on the event that the search accepts at a randomizer at which the state of the oracle caches no live digest (`prEvent_search_digest`), from every state. From a state without live digests there is no exception (`prEvent_findRandomizer_count_fresh`). The independence of the count and the accepted randomizer is not proven.
+- **Reason:** the digest is what the signature reveals beyond the randomizer: the position J and the FORS indices are bits of it. The exception is needed: at a randomizer with a prepared live digest the search accepts a digest that the adversary knows. The count and the randomizer are not independent from every state: with a live digest prepared at one randomizer, the ratio of the joint probabilities at that randomizer and at a fresh one depends on the count.
+- **Plan file updated:** yes, [side-channels.md](side-channels.md) and [lemmas.md](lemmas.md).

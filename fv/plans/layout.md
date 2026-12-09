@@ -84,6 +84,7 @@ fv/
     HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events: `path_evaluated`
     ForgedTrace.lean         -- verification evaluates the forged calls of the collision events: `forged_evaluated`
     SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
+    Leakage.lean             -- LEAK: the observation of a hash call and of a run; `Leaks`; `leak`; `observation_sign`
     Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets
     -- cells (RB-R2)
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
@@ -134,6 +135,8 @@ fv/
     CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
     CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
     CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
+    -- the leakage statement
+    LeakageCount.lean        -- LEAK, PROB1 for the leaked count: the accepted digest is independent of the number of rejected randomizers
     -- the assembly
     Assembly.lean            -- DIRECT: `win_cases`, `bound_of_coverage`, `custodyBound`, `regularBound`
     -- planned, header only
