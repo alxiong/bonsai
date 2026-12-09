@@ -107,6 +107,7 @@ fv/
     Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point
     CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history that keeps some honest answers: `prEvent_keptHit_le`, and `prEvent_coveredHit_le` for a history that keeps all
     CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`
+    JointPotential.lean      -- potentials that add: `Credit`, `Credit.or`; a fresh hit charged at the points of a class, with a pair hit, on one budget: `prEvent_freshHit_or_pairHit_le`
     -- the experiment
     Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript; `zeroOut`
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
@@ -143,8 +144,11 @@ fv/
     LeakageCount.lean        -- LEAK, PROB1 for the leaked count: the accepted digest is independent of the number of rejected randomizers
     -- the assembly
     Assembly.lean            -- DIRECT: `win_cases`, `bound_of_coverage`, `custodyBound`, `regularBound`
+    -- the shared-budget finish (proof-shared-budget.md)
+    SharedBudget.lean        -- one target per point (`Shared.jointTarget`); the target hits on one budget, with the guessed randomizers of a custody key: `prEvent_targetWin_le`, `prEvent_targetWin_or_guess_le`
+    SharedRegular.lean       -- regular keys: the accepted randomizers charged at the digest points, on the budget of the target hits: `prEvent_targetWin_or_badAt_le`
+    SharedAssembly.lean      -- the assembly of the shared-budget finish: `sharedBound_custody`, `sharedBound_regular`, `custodyBoundShared`, `regularBoundShared`
     -- planned, header only
-    SharedBudget.lean        -- the research target c ≤ 2 (proof-shared-budget.md)
     B1.lean                  -- B1 (compositional finish)
     B2.lean                  -- B2 (compositional finish)
     B4.lean                  -- B4 (compositional finish)

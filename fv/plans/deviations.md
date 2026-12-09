@@ -665,3 +665,41 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Refinement.sign_encodes : Refinement.SignEncodes` (`Refinement/Refinement/Encode.lean`) states that the bytes are `Signature.encode` of that signature. `Refinement.encode_of_decode` proves that a byte string that decodes to a signature is the encoding of that signature. `SignRefines` is unchanged.
 - **Reason:** `Signature.decode` reads every field at its offset, and the fields cover the 7,812 bytes, so the decoded form determines the bytes. The second statement names the bytes that `SigningKey::sign` returns.
 - **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md), [review-guide.md](review-guide.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-full-signer).
+
+## Shared budget: the events of the run share one budget, with $c = \tfrac{25}{8}$ and $c = \tfrac{59}{16}$
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-shared-budget.md](proof-shared-budget.md) stated the shared-budget finish as one bound on the union of all events, with R3 and R4 under one budget and the result $c = 2$. [milestones.md](milestones.md) had it as not started, and [layout.md](layout.md) had `ROM/SharedBudget.lean` as a header-only file.
+- **Implementation:** the events that are bounded in the run of the direct finish itself share one budget. `ROM/JointPotential.lean` adds potentials (`ROM.Credit.or`). `ROM/SharedBudget.lean` designates one target per point and bounds the collisions of F, H and T, the digit-hash collision and the preimage of a derived sibling together by $q/2^{160}$, with the guessed randomizers of a custody key on the same budget. `ROM/SharedRegular.lean` bounds the target hits and the accepted randomizers of a regular key together by $q/(2^{160} - (q + 2^{32}))$. `ROM/SharedAssembly.lean` adds the hidden inputs, the query keyed by SK.prf and the covered digests. The release theorems `custody_release_shared` and `regular_release_shared` have $c = \tfrac{25}{8} + 2/2^{160}$ (about 158.36 bits) and $c = \tfrac{59}{16} + 2/2^{160}$ (about 158.12 bits); `custody_release` and `regular_release` are unchanged.
+- **Reason:** the three classes that stay additive are not events of one experiment with a constant bound per query. The hidden inputs are bounded in the deferred label game and the query keyed by SK.prf in the oblivious run, and the rate of the covered digests depends on the signing history. A query to F costs $2 \cdot 2^{-160}$ in every accounting, so the constant above $2$ is $1$ for SK.prf and $\tfrac18$ (custody) or $\tfrac14$ (regular) for the covered digests, and $\tfrac{7}{16}$ more for regular keys from the denominator $2^{160} - (q + 2^{32})$.
+- **Plan file updated:** yes, [proof-shared-budget.md](proof-shared-budget.md), [goals.md](goals.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [lemmas.md](lemmas.md), [layout.md](layout.md), [review-guide.md](review-guide.md), [open-items.md](open-items.md) and [PLAN.md](../PLAN.md).
+
+## Shared budget: the accounting gives 2 plus the excess of the covered fraction
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-shared-budget.md](proof-shared-budget.md) took, for queries to D, the coverage bound in expectation, and stated the result of the accounting as $c = 2$.
+- **Implementation:** the plan states the result as $c = 2 + \mathbb{E}[(X - 2 \cdot 2^{-160})^+] \cdot 2^{160}$ for the covered fraction $X$ of the final history, which NUM2 bounds by $2 + \tfrac18$ for custody keys and $2 + \tfrac14$ for regular keys.
+- **Reason:** the adversary sees the signing history before it chooses between queries to D and other queries. The rate of a query to D is a martingale in the history (`ROM.keptRate`), and the maximum of a constant and a martingale is a submartingale. The sum of the two rates is the bound that the mean of NUM2 supports; a smaller constant needs the excess of $X$ over the constant.
+- **Plan file updated:** yes, [proof-shared-budget.md](proof-shared-budget.md) and [open-items.md](open-items.md).
+
+## The generic-attack estimate bounds $c$ from below by 1.83
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-shared-budget.md](proof-shared-budget.md) estimated the cost of inverting a chain value and then finding one of 52 neighbouring digit vectors as about $2^{159.1}$, and concluded that $c < 2$ is out of reach for 20-byte nodes.
+- **Implementation:** the plan compares the attack with a linear bound through $\sup_q \mathrm{Adv}(q) \cdot 2^{160}/q$. In the order of the estimate the attack gives $c \ge 1.22$. With the digit search first, over the up to $53 \cdot 52 = 2756$ neighbours of all pairs of chains, and the inversion of the chain that the hit names second, it gives $c \ge 1.83$. The floor $c = 2$ is that of a bound on the union of the events.
+- **Reason:** the two steps must both succeed, so the advantage is quadratic for small $q$, and an expected cost of $2^{159.1}$ does not give $\mathrm{Adv}(q) \ge 2q/2^{160}$. The inversion has probability $2 \cdot 2^{-160}$ per query, and it is the last step only if the digit search is done before it.
+- **Plan file updated:** yes, [proof-shared-budget.md](proof-shared-budget.md), [goals.md](goals.md) and [open-items.md](open-items.md).
+
+## Shared budget: general forms of lemmas of the direct finish, in the new modules
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) has one home for each generic lemma: `ROM/Target.lean`, `ROM/CoveragePairs.lean`, `ROM/ProbLemmas.lean`, `Bonsai/Enc.lean` and `Numerics/Num3.lean`.
+- **Implementation:** the modules of the shared-budget finish hold general forms beside the lemmas of the direct finish, which are unchanged:
+  - `ROM.credit_freshHit` is `ROM.freshBad_step` with the count restricted to a class of points, and `ROM.credit_pair` is `ROM.pairBad_step` as a `Credit`;
+  - `ROM.Shared.siblingHit_of_residualWin` is `ROM.Sibling.targetHit_of_residualWin` with the address of the forged point stated;
+  - `ROM.Coverage.prEvent_body_rest_le` is `ROM.Coverage.prEvent_body_events_le` without the guessed randomizers;
+  - `ROM.Coverage.expected_guessCount_le` is `ROM.Coverage.expected_guessPot_le` with the count of the digest queries, and `ROM.Coverage.guessPot_record_le` is the case of `guessPot_step_le` at a point that is no digest point;
+  - `ROM.Shared.blake2s_of_decode_G` and `ROM.Shared.Returns` are statements about `Bonsai.Enc.decode`, and `ROM.tsum_prEvent_le_bind` is a statement about `ProbComp`;
+  - `ROM.shared_custody_linear_eq`, `ROM.shared_regular_linear_eq` and `ROM.div_le_mul_div_23` are arithmetic of the constants.
+- **Reason:** the shared-budget finish is in new files and leaves the modules of the direct finish as they are. A later tidy can move the general forms to the homes above and derive the special ones from them.
+- **Plan file updated:** yes, [layout.md](layout.md) lists the new modules.

@@ -166,6 +166,8 @@ The hop for K adds $q/2^{320}$. The bounds, for both key modes:
 | custody | $\tfrac{41}{8} + 2/2^{160}$ | $2 \cdot 2^{-1496310} + q \cdot q_s/2^{512} + (q + q_s)^2/2^{513}$ | about 157.64 |
 | regular | $\tfrac{109}{16} + 2/2^{160}$ | $2 \cdot 2^{-1496310} + 3(q + 2^{32} q_s)^2/2^{513}$ | about 157.23 |
 
+The shared-budget finish charges the first two events and the fifth, with the guessed or accepted randomizers of the sixth, to one query budget, and reaches $c = \tfrac{25}{8} + 2/2^{160}$ and $c = \tfrac{59}{16} + 2/2^{160}$ ([what is proven](proof-shared-budget.md#what-is-proven)).
+
 A possible refinement for regular keys is the sharp form `ROM.coverageBound_regular_sharp`. Its term for the guessed randomizers is $q/(2^{160} - (q + 2^{32}))$, and $\tfrac{25}{16} \cdot q/2^{160}$ bounds it wherever $\tfrac{45}{16} \cdot q/2^{160} < 1$. The total bound is below 1 only for smaller $q$, where the factor is closer to 1.
 
 ### Statements still to prove

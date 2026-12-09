@@ -18,7 +18,7 @@ The first milestone has two results that do not depend on each other and are dev
 - **V (verifier).** A byte-for-byte refinement theorem: for all inputs, the Rust verifier returns exactly what the specification's verifier returns, and never panics or overflows ([refinement with Aeneas](plans/rust-refinement.md#refinement-with-aeneas)).
 - **S (security, custody mode).** A complete proof, with no pending items, that Bonsai's custody mode is EU-CMA secure in the classical ROM. The proof follows [the game sequence](plans/proof-direct.md#the-game-sequence) and finishes each event directly in the ROM ([direct finish](plans/proof-direct.md#direct-finish)). Its bound is whatever constant the proof actually establishes, computed exactly by NUM3. Status: proven (`custody_release` in `Audit.lean`), with $c = \tfrac{41}{8} + 2/2^{160}$, a security level of about 157.64 bits.
 
-Regular mode then extends S with pruning and randomizer grinding. It is proven too (`regular_release`), with $c = \tfrac{109}{16} + 2/2^{160}$, about 157.23 bits. Reaching $c \le 2$ (159 bits) is a research target, and making the BLAKE2 modelling step B6 a theorem is a stretch goal. [milestones.md](plans/milestones.md) lists the order of work.
+Regular mode then extends S with pruning and randomizer grinding. It is proven too (`regular_release`), with $c = \tfrac{109}{16} + 2/2^{160}$, about 157.23 bits. Reaching $c \le 2$ (159 bits) is a research target; its proven part gives $c = \tfrac{25}{8} + 2/2^{160}$, about 158.36 bits, for custody keys (`custody_release_shared`) and $c = \tfrac{59}{16} + 2/2^{160}$, about 158.12 bits, for regular keys (`regular_release_shared`). Making the BLAKE2 modelling step B6 a theorem is a stretch goal. [milestones.md](plans/milestones.md) lists the order of work.
 
 ## Notation
 
@@ -64,7 +64,7 @@ Identifiers are global across all plan files. A task can name them without furth
 | [assumptions.md](plans/assumptions.md) | the notions for Bonsai, the random-oracle declaration, signer hypotheses and exhaustion semantics | writing `Surface/` definitions |
 | [proof-direct.md](plans/proof-direct.md) | the game sequence and the direct finish (milestone S) | working on the custody or regular security proof |
 | [proof-coverage.md](plans/proof-coverage.md) | FORS coverage: the arithmetic (NUM2) and the adaptive argument (B3) | working on ITSR, coverage or numerics |
-| [proof-shared-budget.md](plans/proof-shared-budget.md) | the shared-budget accounting toward $c \le 2$, and the provisional attack estimate | working on the research target |
+| [proof-shared-budget.md](plans/proof-shared-budget.md) | the shared-budget accounting toward $c \le 2$, its proven part, what stays additive, and the provisional attack estimate | working on the research target |
 | [proof-compositional.md](plans/proof-compositional.md) | the standard-model theorem T6-B and its generic bounds | working on the literature-shaped theorem |
 | [stretch-b6.md](plans/stretch-b6.md) | B6 as a theorem over ideal BLAKE2 compressions | working on the hash-modelling step |
 | [layout.md](plans/layout.md) | directory layout, Lake libraries, statements-first rule, axiom policy | creating files or modules |

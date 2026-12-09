@@ -20,13 +20,15 @@ where:
 - $c$ and $c_0$ are explicit finite constants (`ℝ≥0` in `Surface.Statements.SecurityLevel`). The statement has content only while $c \cdot (q + c_0) < 2^{160}$, so a reader of a release theorem checks the values of $c$ and $c_0$;
 - $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: collisions of the 512-bit stage I, and exhausted counter searches. The key-guess terms $q/2^{320}$ (the 320-bit key K, and the second term of each guess of SK.seed and SK.prf) are linear in $q$ and equal $2^{-160}$ at $q = 2^{160}$, so they are counted in $c$, each adding $2^{-160}$ to it, and $\eta$ keeps only the terms of the stage I ($q \cdot q_s/2^{512}$ and $(q + q_s)^2/2^{513}$ for custody keys, $3(q + 2^{32} q_s)^2/2^{513}$ for regular keys) and the exhaustion terms; NUM3 fixes the constants.
 
-The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S and its regular-mode extension make this precise, with the $c$ that the proof reaches and $c_0 = 0$: $c = \tfrac{41}{8} + 2/2^{160}$ for custody keys (`custody_release`), so $\lambda \approx 157.64$, and $c = \tfrac{109}{16} + 2/2^{160}$ for regular keys (`regular_release`), so $\lambda \approx 157.23$.
+The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S and its regular-mode extension make this precise, with the $c$ that the proof reaches and $c_0 = 0$: $c = \tfrac{41}{8} + 2/2^{160}$ for custody keys (`custody_release`), so $\lambda \approx 157.64$, and $c = \tfrac{109}{16} + 2/2^{160}$ for regular keys (`regular_release`), so $\lambda \approx 157.23$. The shared-budget finish lowers the constants to $c = \tfrac{25}{8} + 2/2^{160}$ for custody keys (`custody_release_shared`), so $\lambda \approx 158.36$, and $c = \tfrac{59}{16} + 2/2^{160}$ for regular keys (`regular_release_shared`), so $\lambda \approx 158.12$.
 
 ## Research target
 
 A sharper accounting may reach $c \le 2$, so $\lambda \ge 159$ (G160). It charges each oracle query once across all events, instead of charging every event against the full budget ([accounting](proof-shared-budget.md#accounting)).
 
-This is a research target, not a milestone. It depends on adaptive arguments that no source states for this construction. A generic-attack estimate suggests that the factor 2 cannot be removed ([generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional)), but that estimate is provisional.
+It is proven for the events that are bounded in the run of the direct finish itself: the collisions of F, H and T, the digit-hash collision, the preimage of a derived sibling and the guessed or accepted randomizers share one budget, with $c = \tfrac{25}{8} + 2/2^{160}$ for custody keys and $c = \tfrac{59}{16} + 2/2^{160}$ for regular keys ([what is proven](proof-shared-budget.md#what-is-proven)). The hidden inputs, the query keyed by SK.prf and the covered digests are added ([what stays additive](proof-shared-budget.md#what-stays-additive)).
+
+The rest is a research target, not a milestone. It depends on adaptive arguments that no source states for this construction. A generic-attack estimate gives $c \ge 1.83$ for every bound of this form, and $c = 2$ is the floor of a bound on the union of the events ([generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional)); the estimate is provisional.
 
 The goal is classical. With $n = 160$, generic quantum search reaches about $2^{80}$ (`docs/security.md`), and quantum bounds are out of scope.
 
@@ -37,7 +39,7 @@ Every finish uses the game sequence of T6 (the hop table of the notes, with Bons
 | Finish | How each event is bounded | Expected $c$ | Status |
 | --- | --- | --- | --- |
 | Direct | In the ROM, each event against the full budget, then summed. | The sum of per-event constants, computed by NUM3 and proven: about 5.125 (custody) and 6.8125 (regular). | milestones S and 5, proven |
-| Shared budget | In the ROM, all events together, each query charged once. | 2 | research target |
+| Shared budget | In the ROM, the events of one experiment together, each query charged once; the events of other experiments added. | 2 as the target. Proven: $\tfrac{25}{8} + 2/2^{160}$, about 3.125 (custody), and $\tfrac{59}{16} + 2/2^{160}$, about 3.6875 (regular). | the target hits and the randomizers on one budget: proven (`custody_release_shared`, `regular_release_shared`); $c \le 2$: research target |
 | Compositional | Through the standard-model theorem T6-B and the generic bounds B1 to B6, as Figure 1 draws it. | $\approx 2^{4.5}$ | optional |
 
 The direct finish comes first because it avoids the hardest standard-model steps: the UD hybrid of T1 and T2, the DSPR argument of L6, and the FORS-secret bound L7, whose source is not in the papers folder. In the ROM, an unrevealed honest value is a fresh random value, and the events these steps handle become preimage events at a known point.
