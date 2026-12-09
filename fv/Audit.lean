@@ -23,6 +23,7 @@ import ROM.CollisionBound
 import ROM.Direct
 import ROM.Exhaustion
 import ROM.Digit
+import ROM.CoverageBound
 import Pending
 
 /-!

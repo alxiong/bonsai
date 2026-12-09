@@ -3,6 +3,7 @@ import ROM.CoverageLemma
 import ROM.CoverageIdeal
 import ROM.HiddenQueries
 import Bonsai.DigestUniform
+import Roadmap.Attr
 
 /-!
 # FORS coverage in the adaptive game, custody keys (B3)
@@ -803,6 +804,7 @@ open Coverage in
 most `q` with at most `qs ≤ 2^28` signing queries, the probability that it wins the run of the
 direct finish of a custody key with a covered digest is at most
 `q / 2^163 + (q / 2^160 + q / 2^320) + q / 2^160 + q · qs / 2^512 + (q + qs)² / 2^513`. -/
+@[roadmap "B3"]
 theorem coverageBound_custody : CoverageBound .custody Coverage.custodyCoverBound := by
   intro A q qs hs hA
   have hqs : qs ≤ 2 ^ 28 := hs.budget
