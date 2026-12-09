@@ -18,7 +18,9 @@ Plan: fv/plans/lemmas.md (R5), fv/plans/proof-direct.md (organization in Lean)
   return the values of `Bonsai.Honest`, and every evaluation they make is classified. They hold
   in both key modes: in the tree of a regular key the built slice consists of nodes of the full
   tree, and above it each parent is H of the leftmost node and the derived sibling, the two
-  children that `Bonsai.L3P.prunedNode` names.
+  children that `Bonsai.L3P.prunedNode` names. These parents are the tree nodes of
+  `HonestCall.treeNode`: `xmssTree` evaluates H at the nodes of the built slice and at the
+  leftmost nodes above it, and at no other node of the tree.
 - `classified_keyGen`, `classified_sign`, `classified_structureAt`, `classified_structureOn`:
   every evaluation of key generation, of signing and of the honest structure is `Classified`.
 -/
@@ -113,6 +115,8 @@ theorem HonestCall.eq_of_tweak_eq {H : Hashes Id} {k : Seeds} {c c' : Call}
       obtain ⟨hl, ht, -, -, hb, hc⟩ := address_eq hA
       have b := h16 p.layer
       have b' := h16 p'.layer
+      have s := builtHeight_le k.mode p.layer
+      have s' := builtHeight_le k.mode p'.layer
       have e : h + 1 = h' + 1 := toUInt32_inj (by omega) (by omega) hb
       obtain rfl : h = h' := by omega
       have c : i < 2 ^ 16 :=
@@ -396,8 +400,7 @@ theorem logs_xmssTree (p : Position) :
   refine logs_prunedSubtree _ _ _ _ _ (height p.layer) (fun i _ => logs_otsLeaf _) ?_ ?_ ?_
     (height p.layer) (Nat.le_refl _)
   · intro h i hh hi
-    have hc := HonestCall.treeNode (H := H) (k := k) p h i (by omega)
-      (Nat.lt_of_lt_of_le hi (Nat.pow_le_pow_right (by decide) (by omega)))
+    have hc := HonestCall.treeNode (H := H) (k := k) p h i (by omega) hi
     simp only [Honest.treeNode] at hc
     rw [L3P.prunedNode_of_le _ _ _ _ (Nat.le_of_lt hh) (Or.inr hh),
       L3P.prunedNode_of_le _ _ _ _ (Nat.le_of_lt hh) (Or.inr hh)] at hc

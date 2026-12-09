@@ -21,7 +21,10 @@ are evaluated by the honest structure, R5); `fv/plans/lemmas.md` (R5, ENC4).
   (`natural_structureAt`, `natural_structureOn`).
 - `HonestCall H k c`: `c` is an honest call of F, H or T of the key with seeds `k`: a one-time or
   FORS secret, a chain step, a one-time public key, a tree node, a FORS leaf, a FORS node or a
-  FORS public key, at any position, with the honest values of `Bonsai.Honest` as payload.
+  FORS public key, at any position, with the honest values of `Bonsai.Honest` as payload. A tree
+  node is a node that the key builds: in the built slice of its tree, or the leftmost node above
+  it. So no honest call of H is at the address of a derived sibling
+  (`Bonsai.Classified.offSibling`).
 - `Classified H k q`: the evaluation `q` is a call of the key, and an honest call if its role is
   F, H or T.
 - `PathCall H k J c`: `c` is one of the honest calls that the collision events of the extraction
@@ -113,12 +116,11 @@ inductive HonestCall (H : Hashes Id) (k : Seeds) : Call → Prop
   /-- The public key of the one-time key at `p`. -/
   | otsKey (p : Position) :
     HonestCall H k (.T k.S p.otsPublicKey (Honest.chainEnds H k p).toArray)
-  /-- The node at height `h + 1` and index `i` of the tree of `p`, at every index of the full
-  tree. For a regular key this includes nodes outside the built slice, which no computation
-  evaluates; `PathCall` names only nodes that the key builds. One call per address (R5) holds for
-  the larger set. -/
+  /-- The node at height `h + 1` and index `i` of the tree of `p` that the key builds: a node of
+  the built slice, or, from the built height up, the leftmost node (the exponent is then 0 and
+  `i = 0`). For a custody key these are the nodes of the full tree. -/
   | treeNode (p : Position) (h i : ℕ) (hh : h < height p.layer)
-    (hi : i < 2 ^ (height p.layer - (h + 1))) :
+    (hi : i < 2 ^ (builtHeight k.mode p.layer - (h + 1))) :
     HonestCall H k (.H k.S (p.treeNode (h + 1) i) (Honest.treeNode H k p h (2 * i))
       (Honest.treeNode H k p h (2 * i + 1)))
   /-- The FORS secret at absolute index `x` of the FORS instance at `p`. -/

@@ -26,8 +26,10 @@ Plan: `fv/plans/proof-direct.md` (organization in Lean).
   that satisfies `Q` and a log whose entries all satisfy `P`. The rules are `Logs.pure`,
   `Logs.bind`, `Logs.map`, `Logs.mono`, `Logs.ofFnM` and `Logs.forM`; `Logs.trace` gives the trace and
   `logs_query` is the statement for one evaluation. A lemma `logs_f` states `Logs` for the
-  function `f`. `Bonsai/Classify.lean` uses it with `P := Classified H k`, and
-  `Bonsai/SiblingCalls.lean` with `P := OffSibling mode S`.
+  function `f`. `Bonsai/Classify.lean` uses it with `P := Classified H k`,
+  `Bonsai/DigitCalls.lean` with `P := DigitOk H k` and `Bonsai/MsgCalls.lean` with
+  `P := MsgOk H sk M`. `Bonsai/SiblingCalls.lean` needs no run of its own: `OffSibling` follows
+  from `Classified`, evaluation by evaluation.
 -/
 
 namespace Bonsai
