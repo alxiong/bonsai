@@ -49,7 +49,8 @@ fv/
     Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
     Bits.lean                -- bits, digits and FORS indices: the one home of the lemmas about `bit`, `bits`, `digit`
     Positions.lean           -- `position`, the path `pathPos`, `sigLayer`, `Live`, live positions and the mask
-    SpecLemmas.lean          -- counter search, Merkle trees and chains (through Roadmap.L2, L3 and L3P), signer and verifier components, codec
+    Codec.lean               -- the codec of signatures and public keys: `ReadsAt`, sizes, `decode_encode`, `verify_eq_true_iff` (namespace `Bonsai.SpecLemmas`)
+    SpecLemmas.lean          -- counter search, Merkle trees and chains (through Roadmap.L2, L3 and L3P), signer and verifier components; imports Bits, Positions, Sizes and Codec
     Ots.lean                 -- OTS1, OTS2
     Honest.lean              -- the honest structure: the values an honest signer computes, per position
     Extraction.lean          -- a verifying signature shows one of the extraction events
