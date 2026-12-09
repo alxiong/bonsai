@@ -11,7 +11,7 @@ a live position. The adversary can prepare randomizers for a message before the 
 Only the accepted randomizer matters, so only the prepared randomizers whose digest is already
 known and live matter: the finite set `L`.
 
-- `Dirty sk s`: a non-honest query is keyed by SK.prf, or a first-stage digest equals the
+- `Dirty sk s`: a point keyed by SK.prf was sampled by a non-honest owner, or a first-stage digest equals the
   first-stage input of an older digest point, or two first-stage digests collide.
 - `SearchInv`: the hypotheses on the state before the candidate `c` of a search for `M` with
   `fuel` candidates left. The randomizer points of these candidates are not cached, the known
@@ -494,7 +494,10 @@ theorem prEvent_first20_mem_le (T : Finset Node) :
 /-- **The randomizer search of a regular key against prepared randomizers** (PROB1 in the
 random-oracle model). From a state before the candidate `c`, the search ends in a state that is
 not dirty with a randomizer of `L` with probability at most `K`, for every finite `K` with
-`#L / 2^160 ≤ 2^-9 * K * (1 - τ / 2^160)`. The number of candidates left does not enter. -/
+`#L / 2^160 ≤ 2^-9 * K * (1 - τ / 2^160)`. The number of candidates left enters only through
+`τ`, which bounds the known randomizers and the candidates left together (`SearchInv.known`).
+The subtraction is truncated: for `τ ≥ 2^160` the hypothesis forces `L` to be empty. The caller
+has `τ = q + 2^32 < 2^160`. -/
 theorem prEvent_search_le (hmode : sk.mode = .regular) {K : ℝ≥0∞} (hKtop : K ≠ ⊤)
     (hK : (L.card : ℝ≥0∞) / 2 ^ 160 ≤ 1 / 2 ^ 9 * K * (1 - τ / 2 ^ 160))
     (h : SearchInv sk M L τ fuel c s) :

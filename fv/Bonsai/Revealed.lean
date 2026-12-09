@@ -56,7 +56,8 @@ def history (H : Hashes Id) (pk : PublicKey) (signed : List (Bytes × Option Byt
 
 /-- **A revealed FORS secret.** The signing history with the digests `Ds` reveals the FORS secret
 at position `J`, tree `t` and leaf index `x`: some digest of the history has position `J` and
-FORS index `x` at tree `t`. The signature of that digest contains the secret. -/
+FORS index `x` at tree `t`. The signature of that digest contains the secret. The index `x` is
+not bounded: for `x ≥ 2^10` no history reveals it. -/
 def Revealed (Ds : List (Vector UInt8 64)) (J : UInt32) (t : Fin 18) (x : ℕ) : Prop :=
   ∃ D ∈ Ds, positionJ D = J ∧ (forsIndices D)[t] = x
 
@@ -81,7 +82,9 @@ theorem covered_iff_revealed (Ds : List (Vector UInt8 64)) (D : Vector UInt8 64)
 
 /-- **An unrevealed honest secret in a signature.** At the position `J` and the FORS `indices`,
 some FORS secret of the signature `σ` is the honest secret at a leaf that the signing history
-with digests `Ds` does not reveal. -/
+with digests `Ds` does not reveal. The statement is meant for indices below `2^10`, such as the
+FORS indices of a digest, which is how `ROM.UnrevealedWin` uses it: an index from `2^10` is never
+revealed and names a leaf of another tree. -/
 def UnrevealedSecret (H : Hashes Id) (k : Seeds) (Ds : List (Vector UInt8 64)) (J : UInt32)
     (indices : Vector ℕ 18) (σ : Signature) : Prop :=
   ∃ t : Fin 18, ¬ Revealed Ds J t indices[t] ∧

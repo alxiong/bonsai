@@ -20,7 +20,7 @@ owners, with no condition.
   answer whose tag is rejected leaves the history unchanged, so the number of honest queries does
   not enter.
 - `avgCov₂_le_of_live`: for `drawC` uniform on the signatures of NUM2 and `drawH` uniform on the
-  signatures at live positions, this coverage is `Numerics.Num2.avgCoveredFraction`.
+  signatures at live positions, this coverage is at most `Numerics.Num2.avgCoveredFraction`.
 -/
 
 open OracleSpec OracleComp ENNReal

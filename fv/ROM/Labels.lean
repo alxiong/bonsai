@@ -40,7 +40,10 @@ open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 /-- **The parent of a cell.** The cell at the address `A` is the answer of F at `A`; its parent
 is the cell whose value is the honest payload of that call. A chain step above step 0 has the
 step below as parent, step 0 has the one-time secret of the chain, and a FORS leaf has the FORS
-secret of the leaf. At every other address there is no parent. -/
+secret of the leaf. At every other address there is no parent: at the two secret addresses,
+where the honest payload is SK.seed, and also at the addresses of the other types and of FORS
+nodes above the leaves, where no honest call of F exists. The step word of a chain address is not
+bounded here, so a chain address at a step beyond the last one has a parent too. -/
 def par (A : Address) : Option Address :=
   match A.type with
   | .chain => some (if A.c = 0 then { A with type := .otsSecret } else { A with c := A.c - 1 })
@@ -187,7 +190,10 @@ def Linked (lab : LabCache) (A : Address) (X : Node) : Prop :=
   ∃ c, par A = some c ∧ lab c = some X
 
 /-- **The honest payload.** `X` is the honest payload of F at `A` for the secret `s` and the
-labels `lab`: the label of the parent of `A`, or `s` if `A` has no parent. -/
+labels `lab`: the label of the parent of `A`, or `s` if `A` has no parent. An address without
+parent need not be a secret address (`par`), so `Expected s lab A s` also holds at addresses at
+which no honest call of F exists. The events built from it are larger for that, and their bounds
+hold: each logged call of F is charged once, whatever its address. -/
 def Expected (s : Node) (lab : LabCache) (A : Address) (X : Node) : Prop :=
   expPayload s lab A = some X
 
@@ -281,8 +287,10 @@ def labMergeFn (S s : Node) (main : hashSpec.QueryCache) (lab : LabCache) :
 def labMerge (S s : Node) (main : hashSpec.QueryCache) (lab : LabCache) : hashSpec.QueryCache :=
   .ofFn (labMergeFn S s main lab)
 
-/-- **A conflict.** The main cache holds the point of F at some address with its honest payload.
-The merged cache reads the label there, so the entry of the main cache is not seen. -/
+/-- **A conflict.** The main cache holds the point of F at some address with the payload that
+`Expected` gives: the label of the parent, or `s` at an address without parent. At the address of
+an honest call this is its honest payload, and the merged cache reads the label there, so the
+entry of the main cache is not seen. -/
 def LabConflict (S s : Node) (main : hashSpec.QueryCache) (lab : LabCache) : Prop :=
   ∃ A X, Expected s lab A X ∧ main (.blake2s (fBytes S A X)) ≠ none
 

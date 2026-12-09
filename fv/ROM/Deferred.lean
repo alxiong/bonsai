@@ -17,11 +17,12 @@ hidden; the hidden-input events); `fv/plans/roadblocks.md` (RB-R2).
   of the masked game.
 - `prEvent_mask_eq_defer`: an event of the final state of the masked game has the probability of
   the event after the deferred game and the fill.
-- `prEvent_defer_conflict_le`: for a computation with at most `q` hash queries of non-honest
-  owners, run in the deferred game, then filled, and then a secret `s` drawn independently with
-  point probabilities at most `1 / 2^160`: a conflict has probability at most `q / 2^160`. Each
-  logged call of F is charged once: when the label of the parent of its address is drawn, or, at
-  an address without parent, when `s` is drawn.
+- `prEvent_mask_conflict_le`: for a computation with at most `q` hash queries of non-honest
+  owners, run in the masked game, and a secret `s` drawn independently with point probabilities
+  at most `1 / 2^160`: a conflict has probability at most `q / 2^160`. The proof passes to the
+  deferred game and the fill, and draws `s` last. Each logged call of F is charged once: when
+  the label of the parent of its address is drawn, or, at an address without parent, when `s`
+  is drawn.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -229,9 +230,9 @@ theorem intertwines_fill (S : Node) :
   · simp only [labImpl_run_inr, fillRun_eq, bind_map_left]
     exact evalDist_labStep_fillB S o t st.1 fun u b => f u (b, qlogStep o t st.2)
 
-/-- **The masked game is the deferred game and the fill.** An event of the output and the final
-state of the masked game, from no labels, has the probability of the event after the run of the
-deferred game and the fill. -/
+/-- **The masked game is the deferred game and the fill.** An event of the final state of the
+masked game, from no labels, has the probability of the event after the run of the deferred game
+and the fill. -/
 theorem prEvent_mask_eq_defer (S : Node) {α : Type} (oa : OracleComp ownedGameSpec α)
     (main₀ : hashSpec.QueryCache) (P : LState (Address → Bool) → Prop) :
     Pr{let z ← (simulateQ (labImpl S maskOps) oa).run ((main₀, ∅, fun _ => false), [])}[P z.2] =

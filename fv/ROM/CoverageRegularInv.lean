@@ -14,8 +14,9 @@ Plan: `fv/plans/proof-coverage.md` (B3, regular keys).
   settled by the cache, and every message-dependent point with an honest owner was sampled by the
   signing oracle at a candidate of a signed message before which no candidate is live.
 - `BadAt sk s M`: the digest point of the accepted candidate of `M` has a non-honest owner.
-- `LivePt sk signed s p`: `p` is the first-stage point of a prepared live pair: a message outside
-  `signed` and a randomizer whose digest is known and live. `pairs` is their number.
+- `LivePt sk P s p`, for a predicate `P` on messages (the signed ones): `p` is the first-stage
+  point of a prepared live pair, a message outside `P` and a randomizer whose digest is known
+  and live. `pairs` is their number.
 - `regInv_ext`, `regInv_sign`: the invariant is kept by other owners and by the signing oracle.
 - `pairs_record_le`: a fresh sample of another owner adds at most one live pair, and only if it
   is a live digest, unless the state becomes dirty.

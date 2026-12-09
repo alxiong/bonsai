@@ -113,7 +113,10 @@ inductive HonestCall (H : Hashes Id) (k : Seeds) : Call → Prop
   /-- The public key of the one-time key at `p`. -/
   | otsKey (p : Position) :
     HonestCall H k (.T k.S p.otsPublicKey (Honest.chainEnds H k p).toArray)
-  /-- The node at height `h + 1` and index `i` of the tree of `p`. -/
+  /-- The node at height `h + 1` and index `i` of the tree of `p`, at every index of the full
+  tree. For a regular key this includes nodes outside the built slice, which no computation
+  evaluates; `PathCall` names only nodes that the key builds. One call per address (R5) holds for
+  the larger set. -/
   | treeNode (p : Position) (h i : ℕ) (hh : h < height p.layer)
     (hi : i < 2 ^ (height p.layer - (h + 1))) :
     HonestCall H k (.H k.S (p.treeNode (h + 1) i) (Honest.treeNode H k p h (2 * i))
