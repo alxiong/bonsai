@@ -1,4 +1,4 @@
-//! The address checks A1 to A3 of `fv/plans/address-uniqueness.md`.
+//! The address checks A1 to A4 of `fv/plans/address-uniqueness.md`.
 //!
 //! - A1: each address helper is injective on the fields it encodes. The Kani harnesses under
 //!   `cfg(kani)` prove it for all inputs (`cargo kani`). The unit tests check the same
@@ -8,6 +8,8 @@
 //! - A3: the same at chosen positions: the first and last leaf of every layer and every FORS
 //!   tree, each pruning boundary of a regular key, position 0, `2^32 - 1` and bit 31 for a
 //!   custody key, and a deterministic random sweep over positions and messages.
+//! - A4: the calls that the address log records equal those of the Lean specification, in
+//!   `differential.rs`.
 use crate::hash::{Kind, Position};
 use crate::params::HEIGHTS;
 
@@ -241,6 +243,9 @@ mod injectivity {
 }
 
 #[cfg(all(test, feature = "sign"))]
+mod differential;
+
+#[cfg(all(test, feature = "sign"))]
 mod log_checks {
     use crate::hash::{fold_path, Hashes, MessageDigest, Node, Position, Reader};
     use crate::log::{Log, Oracle, Report};
@@ -254,7 +259,7 @@ mod log_checks {
     use std::{vec, vec::Vec};
 
     /// Deterministic random bytes: BLAKE2b-512 of a label and a counter.
-    fn random(label: &str, counter: u64) -> [u8; 64] {
+    pub(super) fn random(label: &str, counter: u64) -> [u8; 64] {
         Blake2b512::new()
             .chain_update(label)
             .chain_update(counter.to_be_bytes())
@@ -285,7 +290,7 @@ mod log_checks {
         crate::hash::message_digest(&signature[..N].try_into().unwrap(), &public_key, message).index
     }
 
-    fn digest(index: u32, fors_leaves: [u32; FORS_TREES]) -> MessageDigest {
+    pub(super) fn digest(index: u32, fors_leaves: [u32; FORS_TREES]) -> MessageDigest {
         MessageDigest {
             fors_leaves,
             grind: 0,
@@ -309,7 +314,7 @@ mod log_checks {
     }
 
     /// Whether `signature` is valid for `digest`: verification after the message digest.
-    fn verifies_at(
+    pub(super) fn verifies_at(
         public_key: &[u8; PUBLIC_KEY_BYTES],
         digest: &MessageDigest,
         signature: &[u8; SIGNATURE_BYTES],
@@ -377,7 +382,7 @@ mod log_checks {
     /// Every position whose leaf is the first or the last that a key of `mode` signs with, in
     /// every layer. For a regular key the last leaf is the last before the pruning boundary.
     /// Custody adds the positions with only bit 31 set and with every bit but bit 31.
-    fn edge_positions(mode: KeyMode) -> Vec<u32> {
+    pub(super) fn edge_positions(mode: KeyMode) -> Vec<u32> {
         let mut positions = vec![0];
         let mut shift = 0;
         for (layer, height) in HEIGHTS.into_iter().enumerate() {
@@ -396,7 +401,7 @@ mod log_checks {
     }
 
     /// FORS leaves: the first in every tree, the last in every tree, and alternating.
-    fn edge_leaves(pattern: usize) -> [u32; FORS_TREES] {
+    pub(super) fn edge_leaves(pattern: usize) -> [u32; FORS_TREES] {
         let last = (1 << FORS_HEIGHT) - 1;
         core::array::from_fn(|tree| match pattern % 4 {
             0 => 0,
@@ -423,7 +428,7 @@ mod log_checks {
         })
     }
 
-    fn random_message(label: &str, counter: u64) -> Vec<u8> {
+    pub(super) fn random_message(label: &str, counter: u64) -> Vec<u8> {
         let bytes = random(label, counter);
         let length = usize::from(bytes[0]) % 64 + usize::from(bytes[1] % 4) * 64;
         (0..length)

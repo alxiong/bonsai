@@ -14,6 +14,11 @@
 //! qualified. It keeps the full input of every BLAKE2b call. F, H and the digit hash are the only
 //! BLAKE2s-256 calls, and their inputs are told apart by length (section 3 of `docs/spec.md`), so
 //! the log keeps only their lengths.
+//!
+//! A log made by [`Log::transcribing`] also passes every call, in call order, to a
+//! [`Transcript`] as the [`Point`] it evaluates: the primitive, its key and its exact input, as
+//! `Point` of `fv/Surface/Spec/Hash.lean` has them. Check A4 compares this transcript with the
+//! calls of the Lean specification (`src/uniqueness/differential.rs`).
 #![cfg_attr(not(feature = "sign"), allow(dead_code))]
 
 use crate::hash::{inner_hash, Address, Kind, Node, Position};
@@ -23,6 +28,7 @@ use crate::params::{
 use blake2::{digest::Mac, Blake2b512, Blake2bMac512, Blake2s256, Digest};
 use core::cell::RefCell;
 use std::{
+    boxed::Box,
     collections::{hash_map::Entry, BTreeMap, BTreeSet, HashMap},
     format,
     hash::{DefaultHasher, Hasher},
@@ -54,6 +60,43 @@ pub(crate) enum Oracle {
     /// A regular key's derived right sibling, keyed by SK.prf.
     Sibling,
 }
+
+/// A BLAKE2 primitive of the specification, named as the constructors of `Point` in
+/// `fv/Surface/Spec/Hash.lean`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Primitive {
+    /// BLAKE2s-256: F, H and the digit hash.
+    Blake2s,
+    /// Unkeyed BLAKE2b-512: T, the message digest and the parameter hash.
+    Blake2b,
+    /// BLAKE2b-512 with a 40-byte key: the secret seeds.
+    Blake2bKey40,
+    /// BLAKE2b-512 with a 20-byte key, SK.prf: the randomizer and derived siblings.
+    Blake2bKey20,
+}
+
+impl Primitive {
+    /// The name of the constructor of `Point`.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Primitive::Blake2s => "blake2s",
+            Primitive::Blake2b => "blake2b",
+            Primitive::Blake2bKey40 => "blake2bKey40",
+            Primitive::Blake2bKey20 => "blake2bKey20",
+        }
+    }
+}
+
+/// One evaluation of a primitive: the primitive, its key (empty for the unkeyed ones) and the
+/// exact input bytes.
+pub(crate) struct Point<'a> {
+    pub primitive: Primitive,
+    pub key: &'a [u8],
+    pub input: &'a [u8],
+}
+
+/// Receives every recorded call, in call order.
+pub(crate) type Transcript = Box<dyn FnMut(Point<'_>)>;
 
 /// A role: an oracle, and for T also the address type, since T has one input length for the
 /// FORS roots and one for the chain ends.
@@ -150,6 +193,8 @@ pub(crate) struct Log {
     calls: BTreeMap<Oracle, u64>,
     violations: Vec<String>,
     violation_count: usize,
+    /// Where every recorded call goes, if anywhere.
+    transcript: Option<Transcript>,
 }
 
 /// What [`Log::check`] found.
@@ -172,6 +217,26 @@ std::thread_local! {
 }
 
 impl Log {
+    /// An empty log that also passes every call it records to `transcript`.
+    pub(crate) fn transcribing(transcript: Transcript) -> Self {
+        Log {
+            transcript: Some(transcript),
+            ..Log::default()
+        }
+    }
+
+    /// Passes a call to the transcript: `primitive` keyed by `key` on the concatenation of
+    /// `input`.
+    fn point(&mut self, primitive: Primitive, key: &[u8], input: &[&[u8]]) {
+        if let Some(transcript) = self.transcript.as_mut() {
+            transcript(Point {
+                primitive,
+                key,
+                input: &input.concat(),
+            });
+        }
+    }
+
     /// Runs `run` and adds every hash call it makes on this thread to the log.
     pub(crate) fn record<R>(&mut self, run: impl FnOnce() -> R) -> R {
         let log = core::mem::take(self);
@@ -436,8 +501,23 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 /// T also enters the BLAKE2b inputs.
 pub(crate) fn tree_hash(oracle: Oracle, pk_seed: &Node, address: &Address, nodes: &[Node]) {
     with_log(|log| {
-        log.seed(pk_seed);
         let block = if oracle == Oracle::T { 128 } else { 64 };
+        let primitive = match oracle {
+            Oracle::T => Primitive::Blake2b,
+            _ => Primitive::Blake2s,
+        };
+        let padding = [0; 128 - N];
+        log.point(
+            primitive,
+            &[],
+            &[
+                pk_seed,
+                &padding[..block - N],
+                address,
+                nodes.as_flattened(),
+            ],
+        );
+        log.seed(pk_seed);
         let kind = (oracle == Oracle::T).then_some(address[9]);
         log.role((oracle, kind), block + address.len() + nodes.len() * N);
         log.address(oracle, address);
@@ -482,6 +562,7 @@ pub(crate) fn digit_hash(
         log.seed(pk_seed);
         let address = key.address(Kind::WotsChain, [key.leaf, 0, 0]);
         let input = [WOTS_LABEL, pk_seed, &address, node, counter].concat();
+        log.point(Primitive::Blake2s, &[], &[&input]);
         log.role((Oracle::Digits, None), input.len());
         log.address(Oracle::Digits, &address);
         if let Some((_, words)) = search {
@@ -525,6 +606,8 @@ pub(crate) fn message_digest(
         let first = [MESSAGE_LABEL, randomizer, public_key, message].concat();
         let inner = inner_hash(randomizer, public_key, message);
         let second = [DIGEST_LABEL, randomizer, &public_key[..N], &inner, &[0; 4]].concat();
+        log.point(Primitive::Blake2b, &[], &[&first]);
+        log.point(Primitive::Blake2b, &[], &[&second]);
         log.role((Oracle::Message, None), first.len() - message.len());
         log.role((Oracle::Digest, None), second.len());
         log.blake2b_input(Function::Blake2b512, Oracle::Message, first);
@@ -535,6 +618,7 @@ pub(crate) fn message_digest(
 /// Records an unkeyed BLAKE2b-512 call of `input` that gave `output`.
 pub(crate) fn blake2b(oracle: Oracle, input: &[u8], output: &[u8; 64]) {
     with_log(|log| {
+        log.point(Primitive::Blake2b, &[], &[input]);
         if Blake2b512::digest(input)[..] != output[..] {
             log.violation(format!("{oracle:?} output is not BLAKE2b-512 of its input"));
         }
@@ -553,6 +637,11 @@ pub(crate) fn keyed(
     message_bytes: usize,
 ) {
     with_log(|log| {
+        match key.len() {
+            40 => log.point(Primitive::Blake2bKey40, key, &[message]),
+            20 => log.point(Primitive::Blake2bKey20, key, &[message]),
+            length => log.violation(format!("{oracle:?} with a {length}-byte key")),
+        }
         let mut mac = Blake2bMac512::new_from_slice(key).expect("a BLAKE2b key fits one block");
         mac.update(message);
         if mac.finalize().into_bytes()[..] != tag[..] {
