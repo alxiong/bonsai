@@ -393,3 +393,11 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Pending.lean` defines `ROM.OpenStatements`, a structure with one field per open statement, and proves `ROM.bound_of_openStatements : Statements.Bound mode 2 0 η` from it, with the proven bounds of the digit-hash collision and the exhausted search filled in. No file contains `sorry`, and `ci_checks.py` checks every file. `ROM.Pending` has the single field `residual`.
 - **Reason:** the build runs with `--wfail`, and a `sorry` is a warning. A theorem proven by `sorry` can be used by accident; a hypothesis cannot be dropped. The release check already rejects a theorem with a hypothesis. The collision classes of regular keys are proven.
 - **Plan file updated:** yes, [roadblocks.md](roadblocks.md#mechanism), [proof-direct.md](proof-direct.md#the-assembly), [layout.md](layout.md) and [review-guide.md](review-guide.md#ci).
+
+## One home for the lemmas about the specification
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) listed `Bonsai/SpecLemmas.lean` and `Bonsai/Honest.lean` side by side.
+- **Implementation:** the two files, with `Bonsai/L1_wotsC.lean` and `Bonsai/Sizes.lean`, each had their own copy of the lemmas about bits and digits, of the path of positions (`pathPos`, `SpecLemmas.pathPosition`, `Sizes.layerPosition`), of `isLive_iff`, of chain composition, of the tree functions and of the counter search. There is now one copy: `Bonsai/Bits.lean` and `Bonsai/Positions.lean` are new, in the namespace `Bonsai`; `SpecLemmas.lean` states its tree and chain lemmas with `Roadmap.L3.node`, `Bonsai.L3P.spine` and `Roadmap.L2.chain` and has no recursive definition of its own; `Honest.lean` imports `SpecLemmas.lean` and `Ots.lean`; `Ots.counterAt` and `Ots.chainsAt` are `Bonsai.sigLayer`.
+- **Reason:** the files were written in parallel. A lemma proven twice under two names is found by half of its users.
+- **Plan file updated:** yes, [layout.md](layout.md).
