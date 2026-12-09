@@ -582,7 +582,11 @@ theorem NInv.sign {sk : SecretKey} (hS : sk.S = S) (hs : sk.skSeed = s)
           exact lt_irrefl _ ht'
     | secret p x =>
       refine ⟨not_hidChain_of_type (.inl rfl), fun hans => ?_⟩
-      obtain ⟨rc, R, D, t, hfr, rfl, rfl⟩ := secretRead_sign _ sk M p x (mem_cellReads hr)
+      obtain ⟨rc, R, D, t, hfr, rfl, hx⟩ := secretRead_sign _ sk M p x (mem_cellReads hr)
+      -- `subst x`, not the pattern `rfl` on `hx`: the pattern first brings the right-hand side
+      -- `2 ^ forsHeight * t + (forsIndices D)[t]` to weak head normal form, which evaluates
+      -- `forsIndices D`.
+      subst x
       have hne := hans _ (List.mem_append_right _ (List.mem_singleton_self _))
       obtain ⟨σ, hσ⟩ : ∃ σ, z.1 = some σ := by
         cases hz1 : z.1 with
