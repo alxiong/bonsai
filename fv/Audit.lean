@@ -163,23 +163,18 @@ open ENNReal NNReal ROM in
 and every adversary that makes at most `q` hash queries, including those that verify its output,
 and at most `qs ≤ 2^28` signing queries, the EU-CMA advantage is at most
 
-  `c · q / 2^160 + 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`, `c = 49/8 + 3 / 2^160`.
+  `c · q / 2^160 + 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`, `c = 41/8 + 2 / 2^160`.
 
 The last three terms are together at most `2^-160` for `q ≤ 2^160`. The constant `c` is about
-6.125, so the security level `160 − log₂ c` is about 157.39 bits. -/
-theorem custody_release : Surface.Statements.CustodyBound (49 / 8 + 3 / 2 ^ 160) 0 fun q qs =>
+5.125, so the security level `160 − log₂ c` is about 157.64 bits. -/
+theorem custody_release : Surface.Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
   have hE : exhaustionBits = 1496310 := rfl
-  refine custodyBound_of_hidden_of_eq (cH := 2) (kH := 2) (ηH := fun _ _ => 1 / 2 ^ exhaustionBits)
-    (hiddenChainBound .custody) (unrevealedQueryBound .custody) (fun q _ => le_of_eq ?_)
-    (fun _ _ _ _ => Numerics.Num3.one_div_two_pow_le (le_trans (by norm_num) le_exhaustionBits))
-    (le_of_eq ?_) fun q qs => ?_
-  · simp only [div_eq_mul_inv, ENNReal.coe_ofNat]; ring
-  · norm_num
-  · rw [hE]; generalize (2 : ℝ≥0∞) ^ 1496310 = x
-    simp only [div_eq_mul_inv]; ring
+  have h := custodyBound
+  rw [hE] at h
+  exact h
 
-#release custody_release : Surface.Statements.CustodyBound (49 / 8 + 3 / 2 ^ 160) 0 fun q qs =>
+#release custody_release : Surface.Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
   2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513
 
 /-! ## Roadmap report (advisory) -/
