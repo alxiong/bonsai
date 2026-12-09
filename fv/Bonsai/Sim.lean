@@ -1,0 +1,219 @@
+import Bonsai.Calls
+
+/-!
+# Congruence of the honest computations in the hash functions
+
+The honest computations of the specification use their secrets in a fixed way: SK.seed only as
+the payload of F at the addresses of one-time and FORS secrets, and SK.prf only as the key of the
+randomizer and of the derived siblings. So two hash families with two sets of secrets that give
+the same secret derivations, and the same values of the public roles at the addresses that the
+honest computations use, give the same key generation, the same honest structure and the same
+signatures.
+
+Plan: `fv/plans/proof-direct.md` (the game sequence, hops G−1 to G2; organization in Lean, key
+guesses); `fv/plans/roadblocks.md` (RB-R2).
+
+- `Sim H H' k k'`: the hash family `H'` with the seeds `k'` simulates `H` with `k`. The seeds
+  have the same mode and public seed. The roles F at chain and FORS-leaf addresses, G, H, T, I
+  and D agree as functions of their inputs. The one-time and FORS secrets, the derived siblings
+  and the randomizers agree as computations, each with its own secret.
+- `Sim.keyGenRoot`, `Sim.structureOn`, `Sim.sign`: the root of the top tree, the honest
+  structure and the signatures agree.
+
+Everything here holds in every monad. There is no oracle and no probability. The three key hops
+of the direct finish instantiate `Sim`: the secret is set by the hash family on one side and by
+the seeds on the other (`ROM/KeyHops.lean`).
+-/
+
+namespace Bonsai
+
+open Surface.Spec
+
+variable {m : Type → Type} [Monad m]
+
+/-- **`H'` with the seeds `k'` simulates `H` with the seeds `k`** on the honest computations:
+the public roles agree at the addresses that the honest computations use, and each secret
+derivation agrees, with the secret of its side. -/
+structure Sim (H H' : Hashes m) (k k' : Seeds) : Prop where
+  /-- The key modes are equal. -/
+  mode : k'.mode = k.mode
+  /-- The public seeds are equal. -/
+  S : k'.S = k.S
+  /-- F at chain-step addresses. -/
+  chainStep : ∀ (p : Position) (i s : ℕ) (X : Node),
+    H'.F k.S (p.chainStep i s) X = H.F k.S (p.chainStep i s) X
+  /-- F at FORS-leaf addresses. -/
+  forsLeaf : ∀ (p : Position) (x : ℕ) (X : Node),
+    H'.F k.S (p.forsNode 0 x) X = H.F k.S (p.forsNode 0 x) X
+  /-- The digit hash. -/
+  roleG : ∀ (A : Address) (V : Node) (c : UInt32), H'.G k.S A V c = H.G k.S A V c
+  /-- H. -/
+  roleH : ∀ (A : Address) (L R : Node), H'.H k.S A L R = H.H k.S A L R
+  /-- T. -/
+  roleT : ∀ (A : Address) (X : Array Node), H'.T k.S A X = H.T k.S A X
+  /-- The first digest stage. -/
+  roleI : ∀ (R : Node) (pk : PublicKey) (M : Bytes), H'.I R pk M = H.I R pk M
+  /-- The digest. -/
+  roleD : ∀ (R : Node) (digestI : Vector UInt8 64), H'.D R k.S digestI = H.D R k.S digestI
+  /-- The one-time secrets, each side with its SK.seed. -/
+  otsSecret : ∀ (p : Position) (i : ℕ),
+    H'.F k.S (p.otsSecret i) k'.skSeed = H.F k.S (p.otsSecret i) k.skSeed
+  /-- The FORS secrets, each side with its SK.seed. -/
+  forsSecret : ∀ (p : Position) (x : ℕ),
+    H'.F k.S (p.forsSecret x) k'.skSeed = H.F k.S (p.forsSecret x) k.skSeed
+  /-- The derived siblings, each side with its SK.prf. -/
+  sibling : ∀ A : Address, H'.sibling k'.skPrf k.S A = H.sibling k.skPrf k.S A
+  /-- The randomizers, each side with its SK.prf. -/
+  randomizer : ∀ (M : Bytes) (c : UInt32),
+    H'.randomizer k'.skPrf k.S M c = H.randomizer k.skPrf k.S M c
+
+namespace Sim
+
+variable {H H' : Hashes m} {k k' : Seeds}
+
+/-! ### One-time keys -/
+
+theorem chain_eq (h : Sim H H' k k') (p : Position) (i : ℕ) (X : Node) (a b : ℕ) :
+    chain H' k.S p i X a b = chain H k.S p i X a b := by
+  simp only [chain, h.chainStep]
+
+theorem otsSecret_eq (h : Sim H H' k k') (p : Position) (i : ℕ) :
+    Surface.Spec.otsSecret H' k' p i = Surface.Spec.otsSecret H k p i := by
+  simp only [Surface.Spec.otsSecret, h.S, h.otsSecret]
+
+theorem otsChainValue_eq (h : Sim H H' k k') (p : Position) (i s : ℕ) :
+    otsChainValue H' k' p i s = otsChainValue H k p i s := by
+  simp only [otsChainValue, h.S, h.otsSecret_eq, h.chain_eq]
+
+theorem otsPublicKey_eq (h : Sim H H' k k') (p : Position) (ends : Vector Node 53) :
+    otsPublicKey H' k.S p ends = otsPublicKey H k.S p ends := by
+  simp only [otsPublicKey, h.roleT]
+
+theorem otsLeaf_eq (h : Sim H H' k k') (p : Position) : otsLeaf H' k' p = otsLeaf H k p := by
+  simp only [otsLeaf, h.S, h.otsChainValue_eq, h.otsPublicKey_eq]
+
+/-! ### Trees -/
+
+theorem treeParent_eq (h : Sim H H' k k') (p : Position) :
+    treeParent H' k.S p = treeParent H k.S p := by
+  funext j i L R
+  simp only [treeParent, h.roleH]
+
+theorem derivedSibling_eq (h : Sim H H' k k') (p : Position) :
+    derivedSibling H' k.S k'.skPrf p = derivedSibling H k.S k.skPrf p := by
+  funext j
+  simp only [derivedSibling, h.sibling]
+
+theorem xmssTree_eq (h : Sim H H' k k') (p : Position) : xmssTree H' k' p = xmssTree H k p := by
+  simp only [xmssTree, h.S, h.mode, h.otsLeaf_eq, h.treeParent_eq, h.derivedSibling_eq]
+
+theorem xmssRoot_eq (h : Sim H H' k k') (layer : Fin 3) (tree : UInt32) :
+    xmssRoot H' k' layer tree = xmssRoot H k layer tree := by
+  simp only [xmssRoot, h.xmssTree_eq]
+
+/-! ### FORS -/
+
+theorem forsSecret_eq (h : Sim H H' k k') (p : Position) (x : ℕ) :
+    Surface.Spec.forsSecret H' k' p x = Surface.Spec.forsSecret H k p x := by
+  simp only [Surface.Spec.forsSecret, h.S, h.forsSecret]
+
+theorem forsLeaf_eq (h : Sim H H' k k') (p : Position) (x : ℕ) (secret : Node) :
+    Surface.Spec.forsLeaf H' k.S p x secret = Surface.Spec.forsLeaf H k.S p x secret := by
+  simp only [Surface.Spec.forsLeaf, h.forsLeaf]
+
+theorem forsParent_eq (h : Sim H H' k k') (p : Position) :
+    forsParent H' k.S p = forsParent H k.S p := by
+  funext j i L R
+  simp only [forsParent, h.roleH]
+
+theorem forsPublicKey_eq (h : Sim H H' k k') (p : Position) (roots : Vector Node 18) :
+    forsPublicKey H' k.S p roots = forsPublicKey H k.S p roots := by
+  simp only [forsPublicKey, h.roleT]
+
+theorem forsTree_eq (h : Sim H H' k k') (p : Position) (t index : ℕ) :
+    forsTree H' k' p t index = forsTree H k p t index := by
+  simp only [forsTree, h.S, h.forsSecret_eq, h.forsLeaf_eq, h.forsParent_eq]
+
+theorem forsSign_eq (h : Sim H H' k k') (p : Position) (indices : Vector ℕ 18) :
+    forsSign H' k' p indices = forsSign H k p indices := by
+  simp only [forsSign, h.S, h.forsTree_eq, h.forsSecret_eq, h.forsPublicKey_eq]
+
+/-! ### One-time signatures -/
+
+theorem digitHash_eq (h : Sim H H' k k') (p : Position) (V : Node) (c : UInt32) :
+    digitHash H' k.S p V c = digitHash H k.S p V c := by
+  simp only [digitHash, h.roleG]
+
+theorem otsAttempt_eq (h : Sim H H' k k') (p : Position) (V : Node) :
+    otsAttempt H' k.S p V = otsAttempt H k.S p V := by
+  funext c
+  simp only [otsAttempt, h.digitHash_eq]
+
+theorem otsCounter_eq (h : Sim H H' k k') (p : Position) (V : Node) :
+    otsCounter H' k.S p V = otsCounter H k.S p V := by
+  simp only [otsCounter, h.otsAttempt_eq]
+
+theorem otsSign_eq (h : Sim H H' k k') (p : Position) (V : Node) :
+    otsSign H' k' p V = otsSign H k p V := by
+  simp only [otsSign, h.S, h.otsCounter_eq, h.otsChainValue_eq]
+
+theorem xmssSign_eq (h : Sim H H' k k') (p : Position) (V : Node) :
+    xmssSign H' k' p V = xmssSign H k p V := by
+  simp only [xmssSign, h.otsSign_eq, h.xmssTree_eq]
+
+theorem signedNode_eq (h : Sim H H' k k') (p : Position) :
+    signedNode H' k' p = signedNode H k p := by
+  unfold signedNode
+  split <;> simp only [h.forsSign_eq, h.xmssRoot_eq]
+
+/-! ### The honest structure -/
+
+theorem structureAt_eq (h : Sim H H' k k') (J : UInt32) :
+    structureAt H' k' J = structureAt H k J := by
+  simp only [structureAt, h.S, h.forsSign_eq, h.xmssTree_eq, h.signedNode_eq, h.otsCounter_eq]
+
+/-- **The honest structure agrees.** -/
+theorem structureOn_eq (h : Sim H H' k k') (positions : List UInt32) :
+    structureOn H' k' positions = structureOn H k positions := by
+  have hf : structureAt H' k' = structureAt H k := funext h.structureAt_eq
+  simp only [structureOn, hf]
+
+/-! ### Signing -/
+
+theorem messageDigest_eq (h : Sim H H' k k') (R root : Node) (M : Bytes) :
+    messageDigest H' R { S := k.S, root } M = messageDigest H R { S := k.S, root } M := by
+  simp only [messageDigest, h.roleI, h.roleD]
+
+end Sim
+
+/-- The signing key with the seeds `k` and the root `root`. -/
+def keyOf (k : Seeds) (root : Node) : SecretKey := { k with root }
+
+namespace Sim
+
+variable {H H' : Hashes m} {k k' : Seeds}
+
+theorem randomizerCandidate_eq (h : Sim H H' k k') (root : Node) (M : Bytes) :
+    randomizerCandidate H' (keyOf k' root) M = randomizerCandidate H (keyOf k root) M := by
+  funext c
+  simp only [randomizerCandidate, keyOf, SecretKey.publicKey, h.S, h.mode, h.randomizer,
+    h.messageDigest_eq]
+  rfl
+
+theorem findRandomizer_eq (h : Sim H H' k k') (root : Node) (M : Bytes) :
+    findRandomizer H' (keyOf k' root) M = findRandomizer H (keyOf k root) M := by
+  simp only [findRandomizer, h.randomizerCandidate_eq]
+
+theorem signDetail_eq (h : Sim H H' k k') (root : Node) (M : Bytes) :
+    signDetail H' (keyOf k' root) M = signDetail H (keyOf k root) M := by
+  simp only [signDetail, h.findRandomizer_eq]
+  simp only [keyOf, h.forsSign_eq, h.xmssSign_eq]
+
+/-- **The signatures agree.** -/
+theorem sign_eq (h : Sim H H' k k') (root : Node) (M : Bytes) :
+    sign H' (keyOf k' root) M = sign H (keyOf k root) M := by
+  simp only [sign, h.signDetail_eq]
+
+end Sim
+
+end Bonsai
