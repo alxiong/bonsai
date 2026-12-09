@@ -350,3 +350,11 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `ROM/SecretsSplit.lean` defines `ROM.CoveredWin` and `ROM.UnrevealedWin` and proves `ROM.residual_secretsHonest_le`: the field `residual` of `ROM.Pending` at `secretsHonest` follows from `ROM.CoverageBound` and `ROM.UnrevealedBound`, with the sum of their bounds. `ROM.residual_hiddenChainValue_le` does the same for `hiddenChainValue` from `ROM.HiddenChainBound`. `ROM/Direct.lean` and `ROM.Pending` are unchanged.
 - **Reason:** `ROM/Digit.lean`, `ROM/Exhaustion.lean` and the new modules import `ROM/Direct.lean` for `directRun` and `ResidualWin`, so the register cannot name their statements. The release assembly applies `ROM.direct_bound` to the fields that these modules derive.
 - **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-assembly).
+
+## The constants of a release statement are finite
+
+- **Date:** 2026-12-09.
+- **Plan:** [goals.md](goals.md) spoke of explicit constants $c$ and $c_0$. `Surface.Statements.SecurityLevel`, `CustodyBound` and `RegularBound` took them in `ℝ≥0∞`.
+- **Implementation:** the three definitions take `c c₀ : ℝ≥0`. `Surface.Statements.Bound` still takes them in `ℝ≥0∞`, and `ROM.direct_bound` is unchanged. The header of `Surface/Statements.lean` says how to read a release statement.
+- **Reason:** in `ℝ≥0∞` the statement `CustodyBound ⊤ 1 0` is true of every scheme, and so is any statement whose constant evaluates to `⊤`, such as `1 / 0`. A release theorem at such a constant would pass the release check. A finite type excludes it.
+- **Plan file updated:** yes, [goals.md](goals.md).

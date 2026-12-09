@@ -17,7 +17,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: nothing else; thi
 
 where:
 
-- $c$ and $c_0$ are explicit constants;
+- $c$ and $c_0$ are explicit finite constants (`ℝ≥0` in `Surface.Statements.SecurityLevel`). The statement has content only while $c \cdot (q + c_0) < 2^{160}$, so a reader of a release theorem checks the values of $c$ and $c_0$;
 - $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: guessing the 320-bit key K, collisions of the 512-bit stage I, and exhausted counter searches.
 
 The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S makes this precise, with the $c$ that the proof reaches.

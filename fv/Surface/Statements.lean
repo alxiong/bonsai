@@ -12,13 +12,25 @@ Plan: `fv/plans/layout.md` (statements first); `fv/plans/goals.md` (security lev
 - `Bound mode c c₀ η` is the EU-CMA bound of `fv/plans/goals.md` for a key mode, with the
   constants `c`, `c₀` and the lower-order term `η` as parameters.
 - `LowerOrder mode η` is the condition on `η`: at most `2^-160` up to `2^160` hash queries.
-- `SecurityLevel mode c c₀ η` is both: the mode has security level `160 − log₂ c`.
-  `CustodyBound` and `RegularBound` are its two instances.
+- `SecurityLevel mode c c₀ η` is both, for finite constants `c` and `c₀`: the mode has security
+  level `160 − log₂ c`. `CustodyBound` and `RegularBound` are its two instances.
 - `Complete mode` is completeness of the specification, for arbitrary hash functions.
 
 The constants are parameters, not definitions of this file. A release theorem states
 `CustodyBound c c₀ η` at the values that the proof establishes, so the definitions here do not
 change when the values do.
+
+**Reading a release statement.** `CustodyBound c c₀ η` says: for every adversary within the
+resources, `advantage ≤ c · (q + c₀) / 2^160 + η q qs`, and `η q qs ≤ 2^-160` whenever
+`q ≤ 2^160`. Its content is in the values of `c` and `c₀`:
+
+- `c` and `c₀` have type `ℝ≥0`, so neither is infinite. `Bound` takes them in `ℝ≥0∞`, where
+  `c = ⊤` makes the bound hold for every scheme.
+- The bound says nothing once `c · (q + c₀) ≥ 2^160`, since an advantage is at most 1. A
+  statement with `c · c₀ ≥ 2^160` is true of every scheme.
+- `η` is an arbitrary function, and `LowerOrder` is the only condition on it. `Bound` alone, with
+  `η` unconstrained, holds for every scheme (take `η = 1`), and so it is not a release
+  statement.
 
 The refinement statement for the Rust verifier (`verify_refines`) mentions extracted Rust code and
 lives in the separate package `fv/Refinement/`.
@@ -29,7 +41,7 @@ theorem `Complete mode` is stated in a module below the ROM line or in `Audit.le
 completeness proof of `Bonsai/Functional.lean`.
 -/
 
-open ENNReal
+open ENNReal NNReal
 
 namespace Surface.Statements
 
@@ -54,15 +66,15 @@ def LowerOrder (mode : Mode) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ q qs : ℕ, q ≤ 2 ^ 160 → SignerHyp mode qs → η q qs ≤ 1 / 2 ^ 160
 
 /-- A key of mode `mode` has security level `160 − log₂ c` (`fv/plans/goals.md`): the bound holds
-with constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/
-def SecurityLevel (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+with finite constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/
+def SecurityLevel (mode : Mode) (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
   Bound mode c c₀ η ∧ LowerOrder mode η
 
-/-- The custody release statement, at constants `c`, `c₀` and lower-order term `η`. -/
-def CustodyBound (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .custody c c₀ η
+/-- The custody release statement, at finite constants `c`, `c₀` and lower-order term `η`. -/
+def CustodyBound (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .custody c c₀ η
 
-/-- The regular release statement, at constants `c`, `c₀` and lower-order term `η`. -/
-def RegularBound (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .regular c c₀ η
+/-- The regular release statement, at finite constants `c`, `c₀` and lower-order term `η`. -/
+def RegularBound (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevel .regular c c₀ η
 
 /-! ## Functional correctness -/
 
