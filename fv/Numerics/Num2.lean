@@ -406,7 +406,7 @@ theorem coverageBound_custody_eq :
   norm_num
 
 /-- NUM2, custody keys: the bound at `n = 2^28` is at most `2^-163`. -/
-theorem coverageBound_custody :
+theorem coverageBound_custody_le :
     coverageBound 18 (2 ^ 10) (2 ^ 32) (2 ^ 32) (2 ^ 28) ≤ 1 / 2 ^ 163 := by
   rw [coverageBound_custody_eq]
   norm_num
@@ -425,7 +425,7 @@ theorem coverageBound_regular_eq :
   norm_num
 
 /-- NUM2, regular keys: the bound at `n = 2^21` is at most `2^-162`. -/
-theorem coverageBound_regular :
+theorem coverageBound_regular_le :
     coverageBound 18 (2 ^ 10) (2 ^ 23) (2 ^ 32) (2 ^ 21) ≤ 1 / 2 ^ 162 := by
   rw [coverageBound_regular_eq]
   norm_num
@@ -444,7 +444,7 @@ theorem avgCoveredFraction_custody_le_sharp {Pos Live : Type*} [Fintype Pos] [De
     avgCoveredFraction e 18 (2 ^ 10) n ≤ 1 / 2 ^ 163 := by
   refine (avgCoveredFraction_le e n (by norm_num) (by norm_num) (by rw [hLive]; norm_num)).trans ?_
   rw [hLive, hPos]
-  exact (coverageBound_mono _ _ _ _ hn).trans coverageBound_custody
+  exact (coverageBound_mono _ _ _ _ hn).trans coverageBound_custody_le
 
 /-- NUM2, custody keys: the expected covered fraction is at most `2^-160` for every
 `n ≤ 2^28`. -/
@@ -463,7 +463,7 @@ theorem avgCoveredFraction_regular_le_sharp {Pos Live : Type*} [Fintype Pos] [De
     avgCoveredFraction e 18 (2 ^ 10) n ≤ 1 / 2 ^ 162 := by
   refine (avgCoveredFraction_le e n (by norm_num) (by norm_num) (by rw [hLive]; norm_num)).trans ?_
   rw [hLive, hPos]
-  exact (coverageBound_mono _ _ _ _ hn).trans coverageBound_regular
+  exact (coverageBound_mono _ _ _ _ hn).trans coverageBound_regular_le
 
 /-- NUM2, regular keys: the expected covered fraction is at most `2^-160` for every
 `n ≤ 2^21`. -/
