@@ -1,6 +1,7 @@
 import Bonsai.Extraction
 import Bonsai.Enc
 import Bonsai.Logged
+import Bonsai.Natural
 
 /-!
 # The honest and forged calls of the roles F, H and T
@@ -16,7 +17,8 @@ are evaluated by the honest structure, R5); `fv/plans/lemmas.md` (R5, ENC4).
   `Bonsai/Logged.lean` with the predicates `Runs` and `Logs` on logged runs.
 - `structureAt H k J` is the honest structure on the path of the position `J` as a computation in
   any monad, built from `forsSign`, `xmssTree`, `signedNode` and `otsCounter`; `structureOn` is
-  its iteration over a list of positions.
+  its iteration over a list of positions. Both commute with monad morphisms
+  (`natural_structureAt`, `natural_structureOn`).
 - `HonestCall H k c`: `c` is an honest call of F, H or T of the key with seeds `k`: a one-time or
   FORS secret, a chain step, a one-time public key, a tree node, a FORS leaf, a FORS node or a
   FORS public key, at any position, with the honest values of `Bonsai.Honest` as payload.
@@ -63,6 +65,37 @@ def structureOn (H : Hashes m) (k : Seeds) (positions : List UInt32) : m Unit :=
   positions.forM (structureAt H k)
 
 end Structure
+
+/-! ## Naturality of the honest structure -/
+
+section Structure
+
+variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n)
+  (H : Hashes m)
+
+/-- `structureAt` commutes with monad morphisms. -/
+@[simp] theorem map_structureAt (k : Seeds) (J : UInt32) :
+    F (structureAt H k J) = structureAt (H.map F) k J := by
+  simp [structureAt]
+
+/-- `structureOn` commutes with monad morphisms. -/
+@[simp] theorem map_structureOn (k : Seeds) (positions : List UInt32) :
+    F (structureOn H k positions) = structureOn (H.map F) k positions := by
+  unfold structureOn
+  rw [map_forM]
+  exact congrArg _ (funext fun J => map_structureAt F H k J)
+
+end Structure
+
+/-- `structureAt` is natural in the monad. -/
+theorem natural_structureAt (k : Seeds) (J : UInt32) :
+    Natural fun _ _ H => structureAt H k J :=
+  ⟨fun F H => map_structureAt F H k J⟩
+
+/-- `structureOn` is natural in the monad. -/
+theorem natural_structureOn (k : Seeds) (positions : List UInt32) :
+    Natural fun _ _ H => structureOn H k positions :=
+  ⟨fun F H => map_structureOn F H k positions⟩
 
 /-! ## Honest calls -/
 

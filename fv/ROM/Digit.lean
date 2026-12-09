@@ -336,21 +336,12 @@ theorem logs_otsCounter_digit (H : Hashes Id) (p : Position) :
 
 variable (f)
 
-/-- `xmssTree` is natural in the monad. -/
-theorem xmssTree_natural (p : Position) : Natural fun _ _ H => xmssTree H k p :=
-  ⟨fun F H => map_xmssTree F H k p⟩
-
-/-- `otsChainValue` is natural in the monad. -/
-theorem otsChainValue_natural (p : Position) (i s : ℕ) :
-    Natural fun _ _ H => otsChainValue H k p i s :=
-  ⟨fun F H => map_otsChainValue F H k p i s⟩
-
 /-- The logged run of `forsSign` has no digit-hash evaluation. -/
 theorem logs_forsSign_digit (p : Position) (indices : Vector ℕ 18) {P : Query → Prop}
     (hP : ∀ q, isDigitPoint q.point = false → P q) :
     Logs P (forsSign (Hashes.ofTable f).logging k p indices)
       (fun a => a = (forsSign (Hashes.ofTable f) k p indices).run) :=
-  logs_of_congr f (forsSign_natural k p indices) (forsSign_congr (agreeOffG_quiet f) k p indices)
+  logs_of_congr f (natural_forsSign k p indices) (forsSign_congr (agreeOffG_quiet f) k p indices)
     hP
 
 /-- The logged run of `xmssTree` has no digit-hash evaluation. -/
@@ -358,7 +349,7 @@ theorem logs_xmssTree_digit (p : Position) {P : Query → Prop}
     (hP : ∀ q, isDigitPoint q.point = false → P q) :
     Logs P (xmssTree (Hashes.ofTable f).logging k p)
       (fun a => a = (xmssTree (Hashes.ofTable f) k p).run) :=
-  logs_of_congr f (xmssTree_natural k p) (xmssTree_congr (agreeOffG_quiet f) k p) hP
+  logs_of_congr f (natural_xmssTree k p) (xmssTree_congr (agreeOffG_quiet f) k p) hP
 
 /-- The logged run of `signedNode` has no digit-hash evaluation, and returns the honest signed
 node. -/
@@ -366,7 +357,7 @@ theorem logs_signedNode_digit (p : Position) {P : Query → Prop}
     (hP : ∀ q, isDigitPoint q.point = false → P q) :
     Logs P (signedNode (Hashes.ofTable f).logging k p)
       (fun a => a = Honest.signedNode (Hashes.ofTable f) k p) :=
-  logs_of_congr f (signedNode_natural k p) (signedNode_congr (agreeOffG_quiet f) k p) hP
+  logs_of_congr f (natural_signedNode k p) (signedNode_congr (agreeOffG_quiet f) k p) hP
 
 /-- **The digit-hash evaluations of the honest structure on a path are search evaluations.** -/
 theorem logs_structureAt_digit (J : UInt32) :
@@ -407,7 +398,7 @@ theorem logs_otsSign_digit (p : Position) :
   rintro (_ | ⟨counter, d⟩) -
   · exact Logs.pure trivial
   · refine Logs.bind (Q := fun _ => True) ?_ fun _ _ => Logs.pure trivial
-    exact (Logs.ofFnM fun i : Fin 53 => logs_of_congr f (otsChainValue_natural k p i d[i])
+    exact (Logs.ofFnM fun i : Fin 53 => logs_of_congr f (natural_otsChainValue k p i d[i])
       (otsChainValue_congr (agreeOffG_quiet f) k p i d[i]) hP).mono fun _ _ => trivial
 
 /-- The logged run of `xmssSign` for the node that the one-time key signs. -/
@@ -430,7 +421,7 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
       (fun _ => True) := by
   have hP := fun q => digitOk_of_not_digit (H := Hashes.ofTable f) (k := sk.toSeeds) q
   unfold signDetail
-  refine Logs.bind (logs_of_congr f (findRandomizer_natural sk M)
+  refine Logs.bind (logs_of_congr f (natural_findRandomizer sk M)
     (findRandomizer_congr (agreeOffG_quiet f) sk M) hP) ?_
   rintro (_ | ⟨rc, R, D⟩) -
   · exact Logs.pure trivial
@@ -443,7 +434,7 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
     rw [Bonsai.Ots.signedNode_pathPos_zero,
       Bonsai.SpecLemmas.forsSign_fst_congr _ _ _ _ (forsIndices D)]
     exact congrArg Prod.fst hfs
-  refine Logs.bind (logs_value f (xmssSign_natural _ _ _)
+  refine Logs.bind (logs_value f (natural_xmssSign _ _ _)
     (logs_xmssSign_digit f _ (pathPos (positionJ D) 0))) ?_
   rintro (_ | ⟨layer0, V1⟩) h0
   · exact Logs.pure trivial
@@ -453,7 +444,7 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
       (Bonsai.pathPos (positionJ D) 1)).run
     rw [Bonsai.Ots.signedNode_pathPos_one]
     exact Bonsai.Ots.xmssSign_root _ _ _ _ _ _ h0.symm
-  refine Logs.bind (logs_value f (xmssSign_natural _ _ _)
+  refine Logs.bind (logs_value f (natural_xmssSign _ _ _)
     (logs_xmssSign_digit f _ (pathPos (positionJ D) 1))) ?_
   rintro (_ | ⟨layer1, V2⟩) h1
   · exact Logs.pure trivial
@@ -648,17 +639,17 @@ theorem targetHit_of_residualWin
       searchSettled_of_structureAt (forM_option_mem hstruct (mem_allPositions J)) ℓ
     have hVf : Honest.signedNode (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.toSeeds
         (pathPos J ℓ) = V :=
-      (signedNode_natural _ _).ofTable_of_ofCache hV hf'
+      (natural_signedNode _ _).ofTable_of_ofCache hV hf'
     have hVf₁ : Honest.signedNode (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
-        (pathPos J ℓ) = V := (signedNode_natural _ _).ofTable_of_ofCache hV hf₁
+        (pathPos J ℓ) = V := (natural_signedNode _ _).ofTable_of_ofCache hV hf₁
     have hrf : Honest.counter (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.toSeeds
         (pathPos J ℓ) = r := by
       rw [Honest.counter, hVf]
-      exact (otsCounter_natural _ _ _).ofTable_of_ofCache hr hf'
+      exact (natural_otsCounter _ _ _).ofTable_of_ofCache hr hf'
     have hrf₁ : Honest.counter (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
         (pathPos J ℓ) = r := by
       rw [Honest.counter, hVf₁]
-      exact (otsCounter_natural _ _ _).ofTable_of_ofCache hr hf₁
+      exact (natural_otsCounter _ _ _).ofTable_of_ofCache hr hf₁
     obtain rfl : r = some (c, d) := hrf.symm.trans counter
     -- the accepted digit hash is cached at the end of the phase
     have hatt : otsAttempt (Hashes.ofCache y.2.cache) z.1.sk.S (pathPos J ℓ) V c =

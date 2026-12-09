@@ -53,7 +53,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 
 /-! ## Maps of points that keep the primitive -/
 

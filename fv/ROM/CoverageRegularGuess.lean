@@ -178,7 +178,7 @@ theorem prEvent_sign_bad_le (hmode : sk.mode = .regular) (h : RegInv sk signed s
   have hfind : searchFrom (randomizerCandidate signH sk M) (2 ^ 32) 0 =
       simulateQ (ownedRomImpl Owner hashSpec)
         (tagged .sign (findRandomizer Hashes.oracle sk M)) :=
-    (simulateQ_ownedRomImpl_tagged (findRandomizer_natural sk M) .sign).symm
+    (simulateQ_ownedRomImpl_tagged (natural_findRandomizer sk M) .sign).symm
   rw [hfind]
   refine prEvent_bind_le_prefix _ _ _ (EndsIn sk L) fun a ha b hb hE => ?_
   -- the state at the end of the search
@@ -188,7 +188,7 @@ theorem prEvent_sign_bad_le (hmode : sk.mode = .regular) (h : RegInv sk signed s
   obtain ⟨hlog₂, hle₂⟩ := le_of_mem_support_run _ hb
   obtain ⟨hrun, ext, hlog, hown⟩ := tagged_run Owner.sign _ (a := a.1) (s' := a.2) ha
   have hset : Settled sk a.2 M a.1 :=
-    settled_of_ofCache hmode ((findRandomizer_natural sk M).ofCache_of_mem_support_run hrun)
+    settled_of_ofCache hmode ((natural_findRandomizer sk M).ofCache_of_mem_support_run hrun)
   have hclean₁ : ¬ Dirty sk a.2 := fun hd => hE.1 (hd.mono hlog₂ hle₂)
   obtain ⟨c, y, x, d, hc, hf, hl, o, ho, hon⟩ := hE.2.of_le hset hs₁ hsb hlog₂ hle₂
   refine ⟨hclean₁, ?_⟩

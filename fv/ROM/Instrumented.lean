@@ -42,7 +42,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 
 /-! ## The experiment with owners -/
 

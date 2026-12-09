@@ -156,7 +156,7 @@ def ownedHashes (o : Owner) : Hashes (OracleComp ownedGameSpec) :=
 
 /-- A specification function run by the owner `o` is the function with the hash functions of
 `o`. -/
-theorem Natural.tagged_eq {α : Type} {g : (m : Type → Type) → [Monad m] → Hashes m → m α}
+theorem _root_.Bonsai.Natural.tagged_eq {α : Type} {g : (m : Type → Type) → [Monad m] → Hashes m → m α}
     (hg : Natural g) (o : Owner) :
     tagged o (g (OracleComp gameSpec) Hashes.oracle) = g (OracleComp ownedGameSpec) (ownedHashes o) :=
   hg.simulateQ_oracle (tagImpl hashSpec o)

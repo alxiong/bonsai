@@ -69,11 +69,6 @@ that sibling. There is no target under another public seed. -/
 def siblingTarget (H : Hashes Id) (k : Seeds) (w : Node × Address) : Option Node :=
   if w.1 = k.S then some (H.sibling k.skPrf k.S w.2).run else none
 
-/-- `derivedSibling` is natural in the monad. -/
-theorem derivedSibling_natural (S prf : Node) (p : Position) (h : ℕ) :
-    Natural fun _ _ H => derivedSibling H S prf p h :=
-  ⟨fun F H => map_derivedSibling F H S prf p h⟩
-
 variable {mode : Mode} {A : Adversary}
 
 /-- **An honestly sampled point is not an H call at the address of a derived sibling.** In a run
@@ -173,10 +168,10 @@ theorem targetHit_of_residualWin
       (by rw [pathPos_layer] at hb; exact hb) below
     have hvf : (derivedSibling (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S z.1.sk.skPrf
         (pathPos J ℓ) (j + 1)).run = v :=
-      (derivedSibling_natural _ _ _ _).ofTable_of_ofCache hv hf'
+      (natural_derivedSibling _ _ _ _).ofTable_of_ofCache hv hf'
     have hvf₁ : (derivedSibling (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.S z.1.sk.skPrf
         (pathPos J ℓ) (j + 1)).run = v :=
-      (derivedSibling_natural _ _ _ _).ofTable_of_ofCache hv hf₁
+      (natural_derivedSibling _ _ _ _).ofTable_of_ofCache hv hf₁
     have htgt : siblingTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
         (z.1.sk.S, (pathPos J ℓ).treeNode (j + 1) 1) = some v := by
       rw [siblingTarget, ite_eq_left rfl]

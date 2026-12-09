@@ -115,7 +115,7 @@ variable [LawfulMonad m]
 /-! ## Vectors of computations -/
 
 /-- Mapping the entries of `Vector.ofFnM` is `Vector.ofFnM` of the mapped computations. -/
-theorem map_ofFnM {α β : Type} {n : ℕ} (f : α → β) (g : Fin n → m α) :
+theorem ofFnM_map {α β : Type} {n : ℕ} (f : α → β) (g : Fin n → m α) :
     Vector.map f <$> Vector.ofFnM g = Vector.ofFnM fun i => f <$> g i := by
   induction n with
   | zero => simp only [Vector.ofFnM_zero, map_pure, Vector.map_empty]
@@ -147,7 +147,7 @@ theorem otsAttempt_clamp (H : Hashes m) (S : Node) (p : Position) (V : Node) (c 
   split <;> simp only [Option.map_some, Option.map_none, clamp_digits]
 
 /-- Mapping the results of a counter search is the search over the mapped attempts. -/
-theorem map_searchFrom {α β : Type} (f : α → β) (attempt : UInt32 → m (Option α)) (fuel : ℕ)
+theorem searchFrom_map {α β : Type} (f : α → β) (attempt : UInt32 → m (Option α)) (fuel : ℕ)
     (c : UInt32) :
     Option.map (Prod.map id f) <$> searchFrom attempt fuel c =
       searchFrom (fun c => Option.map f <$> attempt c) fuel c := by
@@ -163,7 +163,7 @@ theorem map_searchFrom {α β : Type} (f : α → β) (attempt : UInt32 → m (O
 /-- The counter search gives cut digits. -/
 theorem otsCounter_clamp (H : Hashes m) (S : Node) (p : Position) (V : Node) :
     Option.map (Prod.map id clamp) <$> otsCounter H S p V = otsCounter H S p V := by
-  simp only [otsCounter, smallestCounter, map_searchFrom, otsAttempt_clamp]
+  simp only [otsCounter, smallestCounter, searchFrom_map, otsAttempt_clamp]
 
 namespace Cells
 
@@ -229,7 +229,7 @@ theorem forsSign_fst (H : Hashes m) (C : Cells m) (k : Seeds) (p : Position)
           (fun _ => tree.1) <$>
             ((fun _ => ()) <$> C.forsSecret p (2 ^ forsHeight * t + indices[t]))) >>=
         forsPublicKey H k.S p := by
-  have e := map_ofFnM (fun x : Node × ForsProof => x.1) fun t : Fin 18 => do
+  have e := ofFnM_map (fun x : Node × ForsProof => x.1) fun t : Fin 18 => do
     let (root, path) ← forsTree H C k p t indices[t]
     let secret ← C.forsSecret p (2 ^ forsHeight * t + indices[t])
     return (root, ({ secret, path } : ForsProof))

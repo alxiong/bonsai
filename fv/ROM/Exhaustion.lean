@@ -260,7 +260,7 @@ end Search
 
 section Ots
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai.Prob
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Prob
 
 /-- A digit-hash answer that does not qualify. Only answers of BLAKE2s points are digit
 hashes. -/
@@ -362,17 +362,7 @@ end Ots
 
 section Experiment
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai.Prob
-
-/-- `signedNode` is natural in the monad. -/
-theorem signedNode_natural (k : Seeds) (p : Position) :
-    Natural fun _ _ H => signedNode H k p :=
-  ⟨fun F H => map_signedNode F H k p⟩
-
-/-- `otsCounter` is natural in the monad. -/
-theorem otsCounter_natural (S : Node) (p : Position) (V : Node) :
-    Natural fun _ _ H => otsCounter H S p V :=
-  ⟨fun F H => map_otsCounter F H S p V⟩
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Prob
 
 /-- **The honest counter search at `p` is exhausted, as read from the cache `c`.** The cache
 settles the node `V` that the one-time key at `p` signs (OTS1), and the counter search for `V`
@@ -418,7 +408,7 @@ theorem prEvent_bind_otsExhausted_le {α β : Type}
     (prEvent_otsCounter_eq_none_owned_le_of_fresh (key y.1).S p V (ob y.1) y.2 hfr)
   obtain ⟨V', hV', hex⟩ := h
   rw [hkey z hz] at hV' hex
-  have hmono := (signedNode_natural (key y.1) p).ofCache_mono (le_of_mem_support_run _ hz).2 hV
+  have hmono := (natural_signedNode (key y.1) p).ofCache_mono (le_of_mem_support_run _ hz).2 hV
   obtain rfl : V = V' := Option.some.inj (hmono.symm.trans hV')
   exact hex
 
@@ -464,9 +454,9 @@ theorem otsExhausted_of_counter_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
     (h : Bonsai.Honest.counter (Hashes.ofTable f) k p = none) : OtsExhausted k p c := by
   obtain ⟨V, r, hV, hr⟩ := hsettled
   have hV' : (signedNode (Hashes.ofTable f) k p).run = V :=
-    (signedNode_natural k p).ofTable_of_ofCache hV hf
+    (natural_signedNode k p).ofTable_of_ofCache hV hf
   have hr' : (otsCounter (Hashes.ofTable f) k.S p V).run = r :=
-    (otsCounter_natural k.S p V).ofTable_of_ofCache hr hf
+    (natural_otsCounter k.S p V).ofTable_of_ofCache hr hf
   have : r = none := by
     rw [← hr', ← hV']
     exact h
@@ -498,21 +488,6 @@ theorem otsCounter_of_xmssSign_eq_none {c : hashSpec.QueryCache} {k : Seeds} {p 
     cases h
 
 
-/-- `forsSign` is natural in the monad. -/
-theorem forsSign_natural (k : Seeds) (p : Position) (indices : Vector ℕ 18) :
-    Natural fun _ _ H => forsSign H k p indices :=
-  ⟨fun F H => map_forsSign F H k p indices⟩
-
-/-- `xmssSign` is natural in the monad. -/
-theorem xmssSign_natural (k : Seeds) (p : Position) (V : Node) :
-    Natural fun _ _ H => xmssSign H k p V :=
-  ⟨fun F H => map_xmssSign F H k p V⟩
-
-/-- `findRandomizer` is natural in the monad. -/
-theorem findRandomizer_natural (sk : SecretKey) (M : Bytes) :
-    Natural fun _ _ H => findRandomizer H sk M :=
-  ⟨fun F H => map_findRandomizer F H sk M⟩
-
 /-- **An exhausted signature computation is an exhausted search.** If `signDetail`, read from the
 cache `c`, ends without a signature, then the randomizer search read from `c` is exhausted, or
 for some one-time key on the path of some position the counter search read from `c`, for the
@@ -533,7 +508,7 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
     refine .inr ⟨positionJ D, ?_⟩
     obtain ⟨⟨V0, fors⟩, hfs, h⟩ := Option.bind_eq_some_iff.mp h
     dsimp only at h
-    have hfs' := (forsSign_natural _ _ _).ofTable_of_ofCache hfs hf
+    have hfs' := (natural_forsSign _ _ _).ofTable_of_ofCache hfs hf
     have hV0 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
         (Bonsai.pathPos (positionJ D) 0) = V0 := by
       change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPos (positionJ D) 0)).run = V0
@@ -549,7 +524,7 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
     | some y0 =>
       obtain ⟨layer0, V1⟩ := y0
       dsimp only at h
-      have h0' := (xmssSign_natural _ _ _).ofTable_of_ofCache h0 hf
+      have h0' := (natural_xmssSign _ _ _).ofTable_of_ofCache h0 hf
       have hV1 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
           (Bonsai.pathPos (positionJ D) 1) = V1 := by
         change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPos (positionJ D) 1)).run = V1
@@ -564,7 +539,7 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
       | some y1 =>
         obtain ⟨layer1, V2⟩ := y1
         dsimp only at h
-        have h1' := (xmssSign_natural _ _ _).ofTable_of_ofCache h1 hf
+        have h1' := (natural_xmssSign _ _ _).ofTable_of_ofCache h1 hf
         have hV2 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
             (Bonsai.pathPos (positionJ D) 2) = V2 := by
           change (signedNode (Hashes.ofTable f) sk.toSeeds
@@ -707,8 +682,8 @@ theorem searchSettled_directRun {z : Transcript × OwnedCache Owner hashSpec}
   obtain ⟨c₀, hle, hgc, -⟩ := exists_cache_of_natural_pre natural_honestStructure hz
   obtain ⟨V, r, hV, hr⟩ :=
     searchSettled_of_structureAt (forM_option_mem hgc (mem_allPositions J)) ℓ
-  exact ⟨V, r, (signedNode_natural _ _).ofCache_mono hle hV,
-    (otsCounter_natural _ _ _).ofCache_mono hle hr⟩
+  exact ⟨V, r, (natural_signedNode _ _).ofCache_mono hle hV,
+    (natural_otsCounter _ _ _).ofCache_mono hle hr⟩
 
 /-- **Some one-time counter search is exhausted, as read from the cache `c`**: for some one-time
 key on some path and some node `V`, `c` holds the digit hashes of `V` for all `2^32` counters,

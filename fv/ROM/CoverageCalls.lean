@@ -346,7 +346,7 @@ theorem logs_forsSign_msg (k : Seeds) (p : Position) (indices : Vector ℕ 18) {
     (hP : ∀ q, isMsgPoint k.S q.point = false → P q) :
     Logs P (forsSign (Hashes.ofTable f).logging k p indices)
       (fun a => a = (forsSign (Hashes.ofTable f) k p indices).run) :=
-  logs_of_congr k.S f (forsSign_natural k p indices)
+  logs_of_congr k.S f (natural_forsSign k p indices)
     (forsSign_congr (agreeOffMsg_quiet k.S f) p indices) hP
 
 /-- The logged run of `xmssSign` has no message-dependent evaluation. -/
@@ -354,7 +354,7 @@ theorem logs_xmssSign_msg (k : Seeds) (p : Position) (V : Node) {P : Query → P
     (hP : ∀ q, isMsgPoint k.S q.point = false → P q) :
     Logs P (xmssSign (Hashes.ofTable f).logging k p V)
       (fun a => a = (xmssSign (Hashes.ofTable f) k p V).run) :=
-  logs_of_congr k.S f (xmssSign_natural k p V)
+  logs_of_congr k.S f (natural_xmssSign k p V)
     (xmssSign_congr (agreeOffMsg_quiet k.S f) p V) hP
 
 /-- **The message-dependent evaluations of signing are evaluations of the randomizer search.** -/

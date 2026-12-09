@@ -54,6 +54,7 @@ fv/
     Ots.lean                 -- OTS1, OTS2
     Honest.lean              -- the honest structure: the values an honest signer computes, per position
     Extraction.lean          -- a verifying signature shows one of the extraction events
+    Natural.lean             -- naturality of the specification: `Hashes.map`, the lemmas `map_fn`, `Natural g` and `natural_fn`
     Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every evaluation) with their rules
     Calls.lean               -- honest and forged calls of F, H and T; `structureAt`
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
@@ -68,11 +69,12 @@ fv/
     DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
     CellReads.lean           -- the cells that key generation, the honest structure and signing read
+    CellsNatural.lean        -- naturality of the computations over cells: `Cells.map`, `map_cells_fn`
     CellsSim.lean            -- congruence of the computations over cells in the public roles and the cells they read
     SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
     L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
-    Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
+    Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript
     Collision.lean           -- the random oracle with owners; collisions at honest points (generic, proof-direct.md)
     Presample.lean           -- sampling the random oracle in advance (generic)
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
@@ -99,7 +101,6 @@ fv/
     KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`
     SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2)
     HiddenQueries.lean       -- the hidden-input events as logged queries; the two statements of RB-R2
-    CellsNatural.lean        -- naturality of the computations over cells in the monad
     Labels.lean              -- cells named by address, their parents, labels, the merged cache, conflicts
     LabelGames.lean          -- the faithful, masked and deferred label games; random oracle to faithful to masked
     Deferred.lean            -- the masked game is the deferred game and a fill; a conflict has probability at most q/2^160

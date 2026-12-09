@@ -317,7 +317,7 @@ theorem hidEvent_of_unrevealedSecretQueried
     have hsign := (transcriptWith_reads_cache (mem_support_run_transcriptWith hz')).2.1 e' he'
     have hd := signDetail_of_sign_eq_none hsign hnone
     rcases exhausted_of_signDetail_eq_none (tableOf_agrees z.2.1.cache) hd with hr | ⟨J, ℓ, hex⟩
-    · exact (hfr ((findRandomizer_natural _ _).ofTable_of_ofCache hr (tableOf_agrees _))).elim
+    · exact (hfr ((natural_findRandomizer _ _).ofTable_of_ofCache hr (tableOf_agrees _))).elim
     · rw [← (sk_S_mode_of_mem_support hz').1]
       exact ⟨J, ℓ, _, hex⟩
 

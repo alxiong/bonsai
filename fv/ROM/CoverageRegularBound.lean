@@ -514,7 +514,7 @@ theorem regular_events_of_coveredWin (hA : A.QueryBound q qs)
   obtain ⟨_, hsd, -⟩ := Option.bind_eq_some_iff.mp hr
   unfold signDetail at hsd
   obtain ⟨found, hfound, -⟩ := Option.bind_eq_some_iff.mp hsd
-  have hfr' := (findRandomizer_natural z.1.sk e.1).ofTable_of_ofCache hfound hf
+  have hfr' := (natural_findRandomizer z.1.sk e.1).ofTable_of_ofCache hfound hf
   obtain rfl : found = some (det.randomizerCounter, det.signature.R, D) := hfr'.symm.trans hfr
   rcases settled_of_ofCache hmode hfound with ⟨c, y, x', d', hres, hc, hfst, hl⟩ | ⟨hnone, -⟩
   · obtain ⟨-, hres⟩ := Prod.mk.inj (Option.some.inj hres)

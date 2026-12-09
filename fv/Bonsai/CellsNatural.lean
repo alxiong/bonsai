@@ -1,4 +1,3 @@
-import ROM.Bridge
 import Bonsai.Cells
 
 /-!
@@ -6,18 +5,17 @@ import Bonsai.Cells
 
 The cells of a key are transported along a monad morphism (`Cells.map`), and every honest
 computation over cells commutes with monad morphisms: `F (Cells.fn H C …) =
-Cells.fn (H.map F) (C.map F) …` (`map_cells_fn`, one simp lemma per computation). The cells of
-the specification are transported to the cells of the specification (`cells_ofHashes_map`).
+Cells.fn (H.map F) (C.map F) …` (`map_cells_fn`, one simp lemma per computation).
 
 These lemmas serve the label games of RB-R2. Plan: `fv/plans/proof-direct.md`.
 -/
 
-namespace ROM
+namespace Bonsai
 
-open Surface Surface.Spec Bonsai
+open Surface Surface.Spec
 
 /-- The cells `C` transported along the monad morphism `F`. -/
-def _root_.Bonsai.Cells.map {m n : Type → Type} [Monad m] [Monad n] (F : m →ᵐ n) (C : Cells m) :
+def Cells.map {m n : Type → Type} [Monad m] [Monad n] (F : m →ᵐ n) (C : Cells m) :
     Cells n where
   chainValue p i t := F (C.chainValue p i t)
   forsSecret p x := F (C.forsSecret p x)
@@ -68,7 +66,9 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 @[simp] theorem map_cells_structureOn (k : Seeds) (positions : List UInt32) :
     F (Cells.structureOn H C k positions) =
       Cells.structureOn (H.map F) (C.map F) k positions := by
-  simp [Cells.structureOn]
+  unfold Cells.structureOn
+  rw [map_forM]
+  exact congrArg _ (funext fun J => map_cells_structureAt F H C k J)
 
 @[simp] theorem map_cells_signDetail (sk : SecretKey) (M : Bytes) :
     F (Cells.signDetail H C sk M) = Cells.signDetail (H.map F) (C.map F) sk M := by
@@ -79,19 +79,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
     F (Cells.sign H C sk M) = Cells.sign (H.map F) (C.map F) sk M := by
   simp [Cells.sign]
 
-/-- The cells of the specification for `H`, transported along `F`, are the cells of the
-specification for `H.map F`. -/
-theorem cells_ofHashes_map (k : Seeds) :
-    (Cells.ofHashes H k).map F = Cells.ofHashes (H.map F) k := by
-  simp only [Cells.map, Cells.ofHashes, Cells.mk.injEq]
-  refine ⟨?_, ?_, ?_⟩
-  · funext p i t
-    exact map_otsChainValue F H k p i t
-  · funext p x
-    exact map_forsSecret F H k p x
-  · funext p x
-    simp
-
 end Naturality
 
-end ROM
+end Bonsai

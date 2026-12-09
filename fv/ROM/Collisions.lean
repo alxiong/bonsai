@@ -228,7 +228,7 @@ theorem exists_mem_run_logImpl_of_sampled {α : Type} (oa : OracleComp hashSpec 
 oracle from the cache `c`, ends with the cache `c'`, then every point that `c'` holds and `c` does
 not is an evaluation of the function with the logging hash functions of any table that agrees
 with `c'`. -/
-theorem Natural.sampled_mem_trace {α : Type}
+theorem _root_.Bonsai.Natural.sampled_mem_trace {α : Type}
     {g : (m : Type → Type) → [Monad m] → Hashes m → m α} (hg : Natural g)
     {c c' : hashSpec.QueryCache} {a : α}
     (h : (a, c') ∈ support
@@ -433,35 +433,6 @@ theorem honest_point_mem_trace
   · simp [OwnedCache.empty] at hm
 
 end Provenance
-
-/-! ## Naturality of the honest structure -/
-
-section Structure
-
-variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n)
-  (H : Hashes m)
-
-/-- `structureAt` commutes with monad morphisms. -/
-@[simp] theorem map_structureAt (k : Seeds) (J : UInt32) :
-    F (structureAt H k J) = structureAt (H.map F) k J := by
-  simp [structureAt]
-
-/-- `structureOn` commutes with monad morphisms. -/
-@[simp] theorem map_structureOn (k : Seeds) (positions : List UInt32) :
-    F (structureOn H k positions) = structureOn (H.map F) k positions := by
-  simp [structureOn]
-
-end Structure
-
-/-- `structureAt` is natural in the monad. -/
-theorem natural_structureAt (k : Seeds) (J : UInt32) :
-    Natural fun _ _ H => structureAt H k J :=
-  ⟨fun F H => map_structureAt F H k J⟩
-
-/-- `structureOn` is natural in the monad. -/
-theorem natural_structureOn (k : Seeds) (positions : List UInt32) :
-    Natural fun _ _ H => structureOn H k positions :=
-  ⟨fun F H => map_structureOn F H k positions⟩
 
 /-! ## The bound, for a tweak that depends on the public seed -/
 
