@@ -465,3 +465,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** no statement of the direct finish is open in either key mode. `ROM.OpenStatements` is deleted, and the assembly is in `ROM/Assembly.lean`. The Lake globs, `ci_checks.py`, `Roadmap/Attr.lean` and the workflow no longer name `Pending`.
 - **Reason:** without open statements the file is an ordinary module above the ROM line.
 - **Plan file updated:** yes, [layout.md](layout.md), [roadblocks.md](roadblocks.md#mechanism) and [review-guide.md](review-guide.md#ci).
+
+## A4 compares with the Lean specification on fixed inputs
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) compared the A2 log with the log of `Surface/Spec/Trace.lean`, and before that with the Python implementation, with proptest or cargo-fuzz over (seed, message).
+- **Implementation:** the tests of `src/uniqueness/differential.rs` compare with the executable `tracedump` only, on fixed inputs: a regular key with six messages, the eight regular edge positions of A3, and a custody key with one message and three positions with bit 31 at its edges. The Python implementation has no log, and the crate has no proptest or cargo-fuzz dependency.
+- **Reason:** the Lean specification is the reference; a Python log would compare the signer with a second implementation of it. The edge positions are where shift and mask bugs appear, which random seeds rarely reach, and a regular signature costs the dump about 1 s, so the inputs are chosen rather than sampled. A3 adds no dependency to the crate, and neither does A4.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md).
+
+## A4 compares the hypertree parents as a multiset and accounts for the top tree
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) compared the two logs call by call.
+- **Implementation:** every call is compared in order except H at address type 2, which is compared as a multiset per operation. Each signature of the specification ends with the calls of key generation's top tree, which must equal those of key generation in order.
+- **Reason:** Rust builds each hypertree tree level by level and the specification's `subtree` recursively, so the parents come in another order. Rust keeps the top tree from key generation, and the specification's `xmssSign` rebuilds it in every signature. Both are differences of order and of recomputation, not of the points evaluated.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md#the-comparison-of-a4).
+
+## The dump adds a signer at a chosen position and a streaming log
+
+- **Date:** 2026-12-09.
+- **Plan:** [address-uniqueness.md](address-uniqueness.md) took the Lean log from `Surface/Spec/Trace.lean`, which has only `verifyTrace`.
+- **Implementation:** `fv/TraceDump.lean` runs `keyGen` and `sign` under `Hashes.logging` of `Surface/Spec/Trace.lean`. It defines two helpers of its own: `signAt`, the body of `signDetail` after the randomizer search, for the forced positions of A3, and `emitting`, which writes each call as it happens and replaces `Hashes.logging` with `--stream`. `Surface/` is unchanged.
+- **Reason:** a message search reaches a given position, such as 0 or $2^{32} - 1$, only after about $2^{32}$ digests, and the Rust tests sign there through the test-only `sign_digest`. A custody top tree is about 28 million calls, too many for the log in memory. Files in `Surface/` need a review, and the helpers serve only the test.
+- **Plan file updated:** yes, [address-uniqueness.md](address-uniqueness.md#the-comparison-of-a4) and [layout.md](layout.md).

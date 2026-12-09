@@ -12,7 +12,7 @@ All of them live in `Surface/`, which contains no proofs and is guarded by `fv/R
 
 ```
 fv/
-  lakefile.toml              -- libraries BonsaiSpec and BonsaiProofs, executable vectors; requires VCVio
+  lakefile.toml              -- libraries BonsaiSpec and BonsaiProofs, executables vectors and tracedump; requires VCVio
   lean-toolchain             -- the toolchain VCVio pins (leanprover/lean4:v4.36.0)
   lake-manifest.json         -- exact revisions of VCVio, Mathlib and their dependencies
   scripts/ci_checks.py       -- the source-text gates of review-guide.md (CI)
@@ -116,6 +116,7 @@ fv/
     Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
+  TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
     Extracted/               -- the generated Lean model of the verifier
@@ -132,8 +133,9 @@ fv/
 Lake libraries:
 
 - `BonsaiSpec`: `Surface/Spec` and `Surface/Blake2.lean`. It imports only Std and is executable. A reviewer compares it with `docs/spec.md`.
-- `BonsaiProofs`: everything else except `Vectors.lean`. It imports Mathlib and VCVio.
+- `BonsaiProofs`: everything else except `Vectors.lean` and `TraceDump.lean`. It imports Mathlib and VCVio.
 - The executable `vectors`, with root `Vectors.lean`. It imports `Surface.Spec.Concrete`. `vectors --out FILE` writes `vectors/kat.json`, and `vectors --check FILE` regenerates it and compares the result byte for byte; CI runs the check ([where the checks run](review-guide.md#ci)).
+- The executable `tracedump`, with root `TraceDump.lean`. It imports `Surface.Spec.Concrete`, runs `keyGen` and `sign` at BLAKE2 under `Hashes.logging` and prints every hash call, for the address check A4 ([address uniqueness](address-uniqueness.md#the-comparison-of-a4)). Its helpers `signAt` and `emitting` live in the file, outside `Surface/`. CI builds it and runs the regular tests of A4 ([where the checks run](review-guide.md#ci)).
 
 All files are plain Lean files, not `module` files. A `module` file cannot import a plain one, and the proofs import the plain specification. A plain file that imports Mathlib, which is built as modules, gets a warning unless its library sets `allowNonModules = true`, and `--wfail` turns the warning into an error. `BonsaiProofs` sets it.
 
