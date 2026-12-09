@@ -116,16 +116,23 @@ def Classified (H : Hashes Id) (k : Seeds) (q : Query) : Prop :=
 
 /-- The honest calls of F, H and T that the collision events of `Bonsai.Event` name at the
 position `J`: on the path of `J`, the tree nodes, the one-time public keys and the chain steps of
-each layer, and the nodes, leaves and public key of the FORS instance at `J`. -/
+each layer, and the nodes, leaves and public key of the FORS instance at `J`.
+
+Every call is one that the key builds, in either mode. A tree node is in the built slice of its
+tree or is the leftmost node above it (`slice`), and a one-time key is at a leaf of the built
+slice (`live`). For a custody key these conditions hold at every position. `structureAt`
+evaluates every call of `PathCall` (`Bonsai.path_evaluated`). -/
 inductive PathCall (H : Hashes Id) (k : Seeds) (J : UInt32) : Call → Prop
-  | tree (ℓ : Fin 3) (j : ℕ) (hj : j < height ℓ) :
+  | tree (ℓ : Fin 3) (j : ℕ) (hj : j < height ℓ)
+    (slice : (pathPos J ℓ).leaf.toNat / 2 ^ (j + 1) <
+      2 ^ (builtHeight k.mode (pathPos J ℓ).layer - (j + 1))) :
     PathCall H k J (.H k.S
       ((pathPos J ℓ).treeNode (j + 1) ((pathPos J ℓ).leaf.toNat / 2 ^ (j + 1)))
       (Honest.treeNode H k (pathPos J ℓ) j (2 * ((pathPos J ℓ).leaf.toNat / 2 ^ (j + 1))))
       (Honest.treeNode H k (pathPos J ℓ) j (2 * ((pathPos J ℓ).leaf.toNat / 2 ^ (j + 1)) + 1)))
-  | otsKey (ℓ : Fin 3) :
+  | otsKey (ℓ : Fin 3) (live : Live k (pathPos J ℓ)) :
     PathCall H k J (.T k.S (pathPos J ℓ).otsPublicKey (Honest.chainEnds H k (pathPos J ℓ)).toArray)
-  | chain (ℓ : Fin 3) (i : Fin 53) (s : ℕ) (hs : s < chainSteps) :
+  | chain (ℓ : Fin 3) (i : Fin 53) (s : ℕ) (hs : s < chainSteps) (live : Live k (pathPos J ℓ)) :
     PathCall H k J (.F k.S ((pathPos J ℓ).chainStep i s) (Honest.chainValue H k (pathPos J ℓ) i s))
   | forsTree (j i : ℕ) (hj : j < forsHeight) (hi : i < 18 * 2 ^ (forsHeight - (j + 1))) :
     PathCall H k J (.H k.S ((pathPos J 0).forsNode (j + 1) i)

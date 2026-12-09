@@ -208,10 +208,13 @@ for the layer. Each event compares the values that verification computes (`Bonsa
 the honest values at `p` (`Bonsai.Honest`). -/
 inductive XmssEvent (H : Hashes Id) (k : Seeds) (p : Position) (V' : Node) {h : ℕ}
     (sig : XmssSig h) : Prop
-  /-- **H collision at an honest tree node** (L3; hop G3 → G3.1). At the node at height `j + 1`
-  on the path of the leaf of `p`, the honest value is H of the honest children, and the children
-  that verification computes are different and have the same H. -/
+  /-- **H collision at an honest tree node** (L3, L3P; hop G3 → G3.1). The node at height `j + 1`
+  on the path of the leaf of `p` is one that the key builds: a node of the built slice, or the
+  leftmost node above it (`slice`; for a custody key, every node of the path). There the honest
+  value is H of the honest children, and the children that verification computes are different
+  and have the same H. -/
   | treeCollision (j : Fin h)
+    (slice : p.leaf.toNat / 2 ^ (j.val + 1) < 2 ^ (builtHeight k.mode p.layer - (j.val + 1)))
     (honest : Honest.treeNode H k p (j + 1) (p.leaf.toNat / 2 ^ (j.val + 1)) =
       (H.H k.S (p.treeNode (j + 1) (p.leaf.toNat / 2 ^ (j.val + 1)))
         (Honest.treeNode H k p j (2 * (p.leaf.toNat / 2 ^ (j.val + 1))))
@@ -366,7 +369,7 @@ theorem xmss_sound (H : Hashes Id) (k : Seeds) (p : Position)
     rw [hroot, hlen]
     rfl
   rcases L3P.pruned_fold_cases _ _ _ _ _ _ _ hleaf hfold with
-    ⟨hlive, hx⟩ | ⟨j, L, R, hc⟩ | ⟨h, hb, hh, hidx, hnode⟩
+    ⟨hlive, hx⟩ | ⟨j, L, R, hslice, hc⟩ | ⟨h, hb, hh, hidx, hnode⟩
   · -- The leaf is in the built slice and is the honest one-time public key.
     have hleafEq : Forged.otsLeaf H k.S p V' sig = Honest.otsLeaf H k p := by
       rw [hx]
@@ -421,7 +424,7 @@ theorem xmss_sound (H : Hashes Id) (k : Seeds) (p : Position)
     have hL : L = (Forged.treeChildren H k.S p V' sig ⟨j, hj⟩).1 := congrArg Prod.fst hcomp
     have hR : R = (Forged.treeChildren H k.S p V' sig ⟨j, hj⟩).2 := congrArg Prod.snd hcomp
     subst hL hR
-    exact .treeCollision ⟨j, hj⟩ hpar (.H _ _ _ _ _ _ hne heq)
+    exact .treeCollision ⟨j, hj⟩ hslice hpar (.H _ _ _ _ _ _ hne heq)
   · -- The path leaves the built slice.
     right
     cases hmode : k.mode with

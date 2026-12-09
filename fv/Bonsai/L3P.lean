@@ -115,6 +115,27 @@ theorem isParent_spine {h : ℕ} (hh : built ≤ h) :
   rw [prunedNode_zero, prunedNode_zero, spine_succ_of_le leaf parent sibling built hh,
     prunedNode_sibling leaf parent sibling built hh (by omega)]
 
+/-- The positions that hold a parent, in one condition: the position at height `h + 1` and index
+`i` with `i < 2^(built − (h + 1))` is in the built slice, or it is the leftmost position above
+it. -/
+theorem isParent_of_lt_built {h i : ℕ} (hi : i < 2 ^ (built - (h + 1))) :
+    IsParent parent (prunedNode leaf parent sibling built) h i := by
+  rcases Nat.lt_or_ge h built with hlt | hge
+  · exact isParent_slice leaf parent sibling built hlt hi
+  · obtain rfl : i = 0 := by
+      rw [show built - (h + 1) = 0 by omega] at hi
+      omega
+    exact isParent_spine leaf parent sibling built hge
+
+omit leaf parent sibling in
+/-- On the path of a built leaf, the index at height `j + 1` satisfies the condition of
+`isParent_of_lt_built`. -/
+theorem div_lt_of_lt_built {idx : ℕ} (hidx : idx < 2 ^ built) (j : ℕ) :
+    idx / 2 ^ (j + 1) < 2 ^ (built - (j + 1)) := by
+  apply Nat.div_lt_of_lt_mul
+  rw [← Nat.pow_add]
+  exact Nat.lt_of_lt_of_le hidx (Nat.pow_le_pow_right (by omega) (by omega))
+
 /-- Every position on the path of a built leaf is a parent. -/
 theorem isParent_of_lt {idx : ℕ} (hidx : idx < 2 ^ built) (j : ℕ) :
     IsParent parent (prunedNode leaf parent sibling built) j (idx / 2 ^ (j + 1)) := by
@@ -134,15 +155,18 @@ theorem isParent_of_lt {idx : ℕ} (hidx : idx < 2 ^ built) (j : ℕ) :
 index `idx`, computes the root of the pruned tree. Then one of:
 
 * the leaf is in the built slice and `x` is the honest leaf with that index;
-* at some level of the path, at a position whose honest value is a parent, the computed children
-  differ from the honest children and have the same parent (the event of L3);
+* at some level `j` of the path, at a position whose honest value is a parent, the computed
+  children differ from the honest children and have the same parent (the event of L3). The
+  position is in the built slice or is the leftmost position above it:
+  `idx / 2^(j+1) < 2^(built − (j+1))`;
 * the path leaves the built slice: at some height `h ≥ built` it passes the position of the
   derived sibling, index 1, and the node it computes there is the value of that sibling. -/
 @[roadmap "L3P"]
 theorem pruned_fold_cases (idx : ℕ) (x : α) (path : List α) (hidx : idx < 2 ^ path.length)
     (hfold : fold parent 0 idx x path = prunedNode leaf parent sibling built path.length 0) :
     (idx < 2 ^ built ∧ x = leaf idx) ∨
-    (∃ j L R, PathCollision parent (prunedNode leaf parent sibling built) 0 idx x path j L R) ∨
+    (∃ j L R, idx / 2 ^ (j + 1) < 2 ^ (built - (j + 1)) ∧
+      PathCollision parent (prunedNode leaf parent sibling built) 0 idx x path j L R) ∨
     (∃ h, built ≤ h ∧ h < path.length ∧ idx / 2 ^ h = 1 ∧
       nodeAt parent 0 idx x path h = sibling h) := by
   have htop : fold parent 0 idx x path =
@@ -164,7 +188,8 @@ theorem pruned_fold_cases (idx : ℕ) (x : α) (path : List α) (hidx : idx < 2 
           · rw [hb0] at hlt; omega
           · exact hb
         exact prunedNode_of_le leaf parent sibling built (Nat.zero_le _) (Or.inr hb)
-    · exact Or.inr (Or.inl hc)
+    · obtain ⟨j, L, R, hc⟩ := hc
+      exact Or.inr (Or.inl ⟨j, L, R, div_lt_of_lt_built built hlt j, hc⟩)
   · right
     have hne : idx ≠ 0 := by
       have := Nat.two_pow_pos built
@@ -183,12 +208,15 @@ theorem pruned_fold_cases (idx : ℕ) (x : α) (path : List α) (hidx : idx < 2 
               (Nat.pow_le_pow_right (by omega) (Nat.succ_le_succ hj)))
           rw [h0, Nat.zero_add]
           exact isParent_spine leaf parent sibling built (Nat.le_trans hbuilt hj)) htop with
-      hx | ⟨j, L, R, -, hc⟩
+      hx | ⟨j, L, R, hj, hc⟩
     · right
       refine ⟨idx.log2, hbuilt, hlen, hdiv, ?_⟩
       rw [hx, hdiv, Nat.zero_add]
       exact prunedNode_sibling leaf parent sibling built hbuilt (by omega)
-    · exact Or.inl ⟨j, L, R, hc⟩
+    · refine Or.inl ⟨j, L, R, ?_, hc⟩
+      rw [Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hhi
+        (Nat.pow_le_pow_right (by omega) (Nat.succ_le_succ hj)))]
+      exact Nat.two_pow_pos _
 
 /-- L3P for a tree that is built in full (`built` at least the height of the tree, as for a
 custody key): the path does not leave the built slice, and the result is L3. -/
@@ -198,9 +226,9 @@ theorem pruned_fold_cases_of_le (idx : ℕ) (x : α) (path : List α) (hidx : id
     x = leaf idx ∨
     ∃ j L R, PathCollision parent (prunedNode leaf parent sibling built) 0 idx x path j L R := by
   rcases pruned_fold_cases leaf parent sibling built idx x path hidx hfold with
-    ⟨-, hx⟩ | hc | ⟨h, hb, hh, -, -⟩
+    ⟨-, hx⟩ | ⟨j, L, R, -, hc⟩ | ⟨h, hb, hh, -, -⟩
   · exact Or.inl hx
-  · exact Or.inr hc
+  · exact Or.inr ⟨j, L, R, hc⟩
   · omega
 
 end Bonsai.L3P

@@ -97,16 +97,16 @@ theorem Event.collision_or_residual {H : Hashes Id} {k : Seeds} {J : UInt32}
   cases h with
   | xmss ℓ above root event =>
     cases event with
-    | treeCollision j honest collision =>
-      exact .inl ⟨_, _, collision, .tree ℓ j j.isLt, .tree ℓ j⟩
+    | treeCollision j slice honest collision =>
+      exact .inl ⟨_, _, collision, .tree ℓ j j.isLt slice, .tree ℓ j⟩
     | siblingPreimage j regular above' below index preimage =>
       exact .inr ⟨_, .siblingPreimage ℓ j regular above' below index preimage⟩
-    | otsKeyCollision live collision => exact .inl ⟨_, _, collision, .otsKey ℓ, .otsKey ℓ⟩
+    | otsKeyCollision live collision => exact .inl ⟨_, _, collision, .otsKey ℓ live, .otsKey ℓ⟩
     | searchExhausted live exhausted => exact .inr ⟨_, .searchExhausted ℓ live exhausted⟩
     | digitCollision live c d counter collision =>
       exact .inr ⟨_, .digitCollision ℓ live c d counter collision⟩
     | chainCollision live c d counter i below s ge lt collision =>
-      exact .inl ⟨_, _, collision, .chain ℓ i s lt, .chain ℓ i s ge lt⟩
+      exact .inl ⟨_, _, collision, .chain ℓ i s lt live, .chain ℓ i s ge lt⟩
     | hiddenChainValue live c d counter i below value =>
       exact .inr ⟨_, .hiddenChainValue ℓ live c d counter i below value⟩
   | fors live publicKey event =>

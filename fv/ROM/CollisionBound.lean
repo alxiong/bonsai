@@ -9,7 +9,7 @@ import Roadmap.Attr
 /-!
 # The collision classes of F, H and T
 
-For a custody key, the probability that the adversary's output shows a collision of F, H or T
+In either key mode, the probability that the adversary's output shows a collision of F, H or T
 against the honest structure is at most `q / 2^160`, with no hypothesis left. The six collision
 events of the extraction theorem for these roles share the one bound.
 
@@ -23,16 +23,16 @@ Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean); `fv/plan
   the classification of `Bonsai/Classify.lean`.
 - `CollisionWin z`: under some table that agrees with the final cache, the adversary's signature
   verifies and shows `Bonsai.CollisionEvent`.
-- `fhtCollision_of_collisionWin` (custody): the forged call is cached because the verification
-  evaluates it (`Bonsai.forged_evaluated`), and the honest call has an honest owner because the
-  honest structure evaluates it (`Bonsai.path_evaluated`).
+- `fhtCollision_of_collisionWin`: the forged call is cached because the verification evaluates
+  it (`Bonsai.forged_evaluated`), and the honest call has an honest owner because the honest
+  structure evaluates it (`Bonsai.path_evaluated`).
 - `prEvent_collisionWin_le` is the bound.
 
-Regular mode: R5 and the evaluation of the forged calls hold. The honest calls of
-`PathCall.tree`, `PathCall.otsKey` and `PathCall.chain` at a leaf outside the built slice are not
-evaluated by `structureAt`, which builds what the signer builds (`Bonsai.path_evaluated_of_built`
-covers the leaves inside). The bound for regular keys needs a phase that also evaluates the
-subtrees below the live height outside the slice.
+Regular mode: `structureAt` builds what the signer builds, the leaves of the built slice of each
+tree and the leftmost nodes above it. The collision events of the extraction theorem name only
+such calls: `Bonsai.PathCall` carries the conditions `slice` and `live`, which the extraction
+proves (`Bonsai.L3P.pruned_fold_cases`). A forged path through a leaf outside the built slice
+collides at a leftmost node above the slice or shows the residual event `siblingPreimage`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -162,28 +162,27 @@ def CollisionWin (z : Transcript × OwnedCache Owner hashSpec) : Prop :=
       (positionJ (messageDigest (Hashes.ofTable f) σ.R z.1.sk.publicKey z.1.M).run)
       (forsIndices (messageDigest (Hashes.ofTable f) σ.R z.1.sk.publicKey z.1.M).run) σ
 
-/-- In the custody experiment with the honest structure computed before the adversary, a
-collision of F, H or T in the adversary's output is a collision at an honest point of the final
-state: the forged call is evaluated by the verification, and the honest call is evaluated by the
-honest structure and so sampled by an honest owner. -/
-theorem fhtCollision_of_collisionWin {z : Transcript × OwnedCache Owner hashSpec}
+/-- In the experiment with the honest structure computed before the adversary, in either key
+mode, a collision of F, H or T in the adversary's output is a collision at an honest point of the
+final state: the forged call is evaluated by the verification, and the honest call is evaluated
+by the honest structure and so sampled by an honest owner. -/
+theorem fhtCollision_of_collisionWin {mode : Mode} {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-      (instrumented .custody A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
+      (instrumented mode A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
         fun _ => pure ())).run OwnedCache.empty))
     (h : CollisionWin z) : FHTCollision z.1.S z.2 := by
   obtain ⟨f, σ, hf, hσ, hver, honest, forged, hcoll, hpath, hforged⟩ := h
   have hreads := transcriptWith_reads_cache (mem_support_run_transcriptWith hz)
-  have hk : (keyGen (Hashes.ofTable f) z.1.K z.1.S .custody).run = z.1.sk :=
+  have hk : (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run = z.1.sk :=
     (natural_keyGen _ _ _).ofTable_of_ofCache hreads.1 hf
   have hS : z.1.sk.S = z.1.S := by rw [← hk]; rfl
-  have hmode : z.1.sk.toSeeds.mode = .custody := by rw [← hk]; rfl
   -- the honest call is evaluated by the honest structure
   obtain ⟨c, hle, hgc, hown⟩ := exists_cache_of_natural_pre natural_honestStructure hz
   have hJ := forM_option_mem hgc (mem_allPositions
     (positionJ (messageDigest (Hashes.ofTable f) σ.R z.1.sk.publicKey z.1.M).run))
   have htr := ((natural_structureAt _ _).trace_of_ofCache hJ
     (agreesWithFn_of_le hle hf)).2
-  obtain ⟨qh, hqh, hqp⟩ := path_evaluated (Hashes.ofTable f) _ hmode _ hpath
+  obtain ⟨qh, hqh, hqp⟩ := path_evaluated (Hashes.ofTable f) _ _ hpath
   have hhon : (c honest.point).isSome = true := by
     rw [← hqp, htr qh hqh]
     rfl
@@ -200,15 +199,15 @@ theorem fhtCollision_of_collisionWin {z : Transcript × OwnedCache Owner hashSpe
   exact hS ▸ fhtCollision_of_collision (logged_of_mem_support_run _ logged_empty hz) hf hcoll
     hpath.isTweaked hpath.ofSeed ho hlog hcached
 
-/-- **The collision classes of F, H and T, custody mode.** For an adversary of cost at most `q`,
-in the instrumented custody experiment with the honest structure of all positions computed before
-the adversary: the probability that the adversary's output shows a collision of F, H or T
+/-- **The collision classes of F, H and T**, in either key mode. For an adversary of cost at
+most `q`, in the instrumented experiment with the honest structure of all positions computed
+before the adversary: the probability that the adversary's output shows a collision of F, H or T
 against the honest structure is at most `q / 2^160`. The six collision events of the extraction
 theorem for these roles share this one bound. -/
 @[roadmap "DIRECT-COLL"]
-theorem prEvent_collisionWin_le (hA : A.QueryBound q qs) :
+theorem prEvent_collisionWin_le {mode : Mode} (hA : A.QueryBound q qs) :
     Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
-        (instrumented .custody A
+        (instrumented mode A
           (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
           fun _ => pure ())).run OwnedCache.empty}[CollisionWin z] ≤ q / 2 ^ 160 :=
   prEvent_le_of_fhtCollision hA _ _ _ fun _ hz h =>

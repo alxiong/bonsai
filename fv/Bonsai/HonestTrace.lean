@@ -19,9 +19,7 @@ The auxiliary definitions and lemmas are in the namespace `Bonsai.HonestTrace`.
   builds it, and of one FORS instance. `StructureCalls` is their union on the path of `J`, with
   the digit hash at the counter that each search returns, and `structureAt_runs` says that
   `structureAt` evaluates them.
-- `path_evaluated_of_built`: the calls of `PathCall` are evaluated when the leaf of every position
-  on the path of `J` is in the slice that the key builds. `path_evaluated` is the case of a
-  custody key, where the slice is the tree.
+- `path_evaluated`: the calls of `PathCall` are evaluated, in either mode.
 - `digit_evaluated`: the search of each one-time key on the path evaluates the digit hash at the
   counter it returns.
 -/
@@ -627,54 +625,34 @@ end HonestTrace
 
 open HonestTrace
 
-/-- **The honest calls on a path of built leaves are evaluated**, in either mode. If the leaf of
-every position on the path of `J` is in the slice that the key builds, every call of `PathCall`
-is among the evaluations of the honest structure at `J`. Every position that a key accepts for
-signing has this property. -/
-theorem path_evaluated_of_built (H : Hashes Id) (k : Seeds) (J : UInt32)
-    (hbuilt : ∀ ℓ : Fin 3, (pathPos J ℓ).leaf.toNat < 2 ^ builtHeight k.mode ℓ)
-    {c : Call} (hc : PathCall H k J c) :
-    Evaluated (trace (structureAt H.logging k J)) c := by
+/-- **The honest calls on a path are evaluated**, in either mode. Every call of `PathCall` at the
+position `J` is among the evaluations of the honest structure at `J`: the calls of `PathCall` are
+calls that the key builds. -/
+theorem path_evaluated (H : Hashes Id) (k : Seeds) (J : UInt32) {c : Call}
+    (hc : PathCall H k J c) : Evaluated (trace (structureAt H.logging k J)) c := by
   apply (structureAt_runs H k J).evaluated
   have hl := pathPos_layer J
   cases hc with
-  | tree ℓ j hj =>
+  | tree ℓ j hj slice =>
     refine Or.inr ⟨ℓ, Or.inl ?_⟩
-    have hb := hbuilt ℓ
     rcases Nat.lt_or_ge j (builtHeight k.mode ℓ) with hlt | hge
-    · refine Or.inr (Or.inl ⟨j, _, by rw [hl]; exact hlt, ?_, rfl⟩)
-      rw [hl]
-      apply Nat.div_lt_of_lt_mul
-      rw [← Nat.pow_add,
-        show j + 1 + (builtHeight k.mode ℓ - (j + 1)) = builtHeight k.mode ℓ by omega]
-      exact hb
-    · have h0 : (pathPos J ℓ).leaf.toNat / 2 ^ (j + 1) = 0 :=
-        Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hb
-          (Nat.pow_le_pow_right (by omega) (Nat.le_succ_of_le hge)))
+    · exact Or.inr (Or.inl ⟨j, _, by rw [hl]; exact hlt, slice, rfl⟩)
+    · have h0 : (pathPos J ℓ).leaf.toNat / 2 ^ (j + 1) = 0 := by
+        rw [hl, show builtHeight k.mode ℓ - (j + 1) = 0 by omega, Nat.pow_zero] at slice
+        exact Nat.lt_one_iff.mp slice
       rw [h0]
       exact Or.inr (Or.inr ⟨j, by rw [hl]; exact hge, by rw [hl]; exact hj, rfl⟩)
-  | otsKey ℓ =>
-    refine Or.inr ⟨ℓ, Or.inl (Or.inl ⟨(pathPos J ℓ).leaf.toNat, by rw [hl]; exact hbuilt ℓ, ?_⟩)⟩
+  | otsKey ℓ live =>
+    refine Or.inr ⟨ℓ, Or.inl (Or.inl ⟨(pathPos J ℓ).leaf.toNat, live, ?_⟩)⟩
     rw [position_with_leaf]
     exact Or.inl rfl
-  | chain ℓ i s hs =>
-    refine Or.inr ⟨ℓ, Or.inl (Or.inl ⟨(pathPos J ℓ).leaf.toNat, by rw [hl]; exact hbuilt ℓ, ?_⟩)⟩
+  | chain ℓ i s hs live =>
+    refine Or.inr ⟨ℓ, Or.inl (Or.inl ⟨(pathPos J ℓ).leaf.toNat, live, ?_⟩)⟩
     rw [position_with_leaf]
     exact Or.inr ⟨i, s, hs, rfl⟩
   | forsTree j i hj hi => exact Or.inl (Or.inr (Or.inl ⟨j, i, hj, hi, rfl⟩))
   | forsLeaf x hx => exact Or.inl (Or.inl ⟨x, hx, rfl⟩)
   | forsRoots => exact Or.inl (Or.inr (Or.inr rfl))
-
-/-- **The honest calls on a path are evaluated.** For a custody key, every call of `PathCall` at
-the position `J` is among the evaluations of the honest structure at `J`. -/
-theorem path_evaluated (H : Hashes Id) (k : Seeds) (hmode : k.mode = .custody) (J : UInt32)
-    {c : Call} (hc : PathCall H k J c) :
-    Evaluated (trace (structureAt H.logging k J)) c := by
-  refine path_evaluated_of_built H k J (fun ℓ => ?_) hc
-  have h := pathPos_leaf_lt J ℓ
-  rw [pathPos_layer] at h
-  rw [hmode]
-  exact h
 
 /-- The accepted honest digit-hash call of each one-time key on the path is evaluated: the
 search of the one-time key at layer `ℓ` evaluates the digit hash of the node it signs at the
