@@ -14,7 +14,7 @@ hidden; organization in Lean; statements still to prove); `fv/plans/roadblocks.m
 - `verify_evaluated_mem_qlog`: in the run of the direct finish with a query log, the point of
   every call that the verification of the adversary's output evaluates is in the log.
 - `HiddenChainQueried z`: the log holds the point of the honest chain step, on some one-time key
-  with an accepted honest counter, at a step below the honest digit. Its payload is a chain
+  on a path with an accepted honest counter, at a step below the honest digit. Its payload is a chain
   value that no signature contains.
 - `hiddenChainQueried_of_residualWin`: the residual event `hiddenChainValue` implies it.
 - `UnrevealedSecretQueried z`: the log holds the point of the honest FORS leaf call at a leaf
@@ -166,18 +166,29 @@ end Verify
 /-! ## The two hidden-input events on the query log -/
 
 /-- **A query for a hidden chain value.** In the run `z` with a query log: for some one-time key
-`p` in the slice that the key builds, whose honest counter search accepts a counter with digits
-`d`, some chain `i` and some step `a` below the digit `d[i]`, the log holds the point of the
-honest call of F at step `a` of chain `i`. The payload of that call is the honest chain value at
-step `a`, which the one-time signature of `p` does not contain. -/
+on the path of some position `J`, at the layer `ℓ`, in the slice that the key builds, whose
+honest counter search accepts a counter with digits `d`, some chain `i` and some step `a` below
+the digit `d[i]`, the log holds the point of the honest call of F at step `a` of chain `i`. The
+payload of that call is the honest chain value at step `a`, which the one-time signature of the
+key does not contain.
+
+The one-time key is on a path, `pathPos J ℓ`, as in the residual event. The honest values are
+read under the table that extends the final cache with zeros, and they are the values of the
+run only where an honest computation evaluated them: the phase before the adversary evaluates
+the one-time keys on the paths. At a position `p` on no path, such as a tree of layer 2 other
+than tree 0, nothing is evaluated, the chain value at step 0 reads as the zero node, and the
+counter search reads the digit-hash answers of whoever queried them. An adversary that searches
+the counter itself and then queries F at step 0 on the zero node would show the event with
+about 4,142 queries. -/
 def HiddenChainQueried (z : Transcript × OwnedCache Owner hashSpec × List Point) : Prop :=
-  ∃ (p : Position) (i : Fin 53) (a : ℕ) (c : UInt32) (d : Vector ℕ 53),
-    Live z.1.sk.toSeeds p ∧
-    Honest.counter (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.toSeeds p = some (c, d) ∧
+  ∃ (J : UInt32) (ℓ : Fin 3) (i : Fin 53) (a : ℕ) (c : UInt32) (d : Vector ℕ 53),
+    Live z.1.sk.toSeeds (pathPos J ℓ) ∧
+    Honest.counter (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.toSeeds (pathPos J ℓ) =
+      some (c, d) ∧
     a < d[i] ∧
-    (Call.F z.1.sk.S (p.chainStep i a)
-      (Honest.chainValue (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.toSeeds p i a)).point ∈
-        z.2.2
+    (Call.F z.1.sk.S ((pathPos J ℓ).chainStep i a)
+      (Honest.chainValue (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.toSeeds (pathPos J ℓ) i
+        a)).point ∈ z.2.2
 
 /-- **A query for an unrevealed FORS secret.** In the run `z` with a query log: for some
 position `J`, FORS tree `t` and leaf index `x` that no answered signing query reveals, the log
@@ -233,7 +244,7 @@ theorem hiddenChainQueried_of_residualWin
     have hlt := lt_of_lt_of_le below hle
     have hev := forged_evaluated _ z.1.sk.publicKey z.1.M σ hvs (.chain ℓ i _ le_rfl hlt)
     have hmem := verify_evaluated_mem_qlog hz (tableOf_agrees _) hσ hev
-    refine ⟨_, i, _, c, d, live, counter, below, ?_⟩
+    refine ⟨_, ℓ, i, _, c, d, live, counter, below, ?_⟩
     rw [← value]
     have hcv : Forged.chainValue (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.publicKey.S
         (pathPos (positionJ (messageDigest (Hashes.ofTable (tableOf z.2.1.cache)) σ.R
