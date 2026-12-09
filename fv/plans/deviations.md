@@ -294,3 +294,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `ROM.Pending mode b` has a field `residual` that bounds, for each `Bonsai.ResidualKind`, the probability that the adversary wins by a residual event of that kind in `ROM.directRun`, by a parameter `b kind q qs`, and a field `regularCollision`. `ROM.direct_bound` gives `Statements.Bound mode 1 0 η` with $\eta$ the sum of the `b kind`; `ROM.direct_bound_linear` gives the constant $1 + \sum c_{\text{kind}}$ when each bound is $c_{\text{kind}} \cdot q/2^{160}$ plus a lower-order term. `Pending` is a structure of hypotheses in `ROM/Direct.lean`; `Pending.lean` is unchanged.
 - **Reason:** the union bound of the assembly is over the events of the extraction theorem. Hidden freshness, the key guesses and the coverage argument are used inside the bounds of the kinds `hiddenChainValue` and `secretsHonest`, and the bounds are not yet known.
 - **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-assembly); [roadblocks.md](roadblocks.md#mechanism).
+
+## The exhaustion bound is a union over all possible signed nodes
+
+- **Date:** 2026-12-09.
+- **Plan:** [lemmas.md](lemmas.md#probability-lemmas-bonsai) stated PROB2 as $(1 - p)^{2^{32}}$ per search, with a union bound over searches.
+- **Implementation:** `ROM.prEvent_someSearchExhausted_le` takes, after the public seed is sampled, the union over the $2^{32} \cdot 3$ one-time keys on all paths and all $2^{160}$ nodes that a key could sign. For each pair the search is a fixed set of $2^{32}$ fresh points (`ROM.prEvent_allFail_le_of_fresh`), and the total is $2^{194} \cdot (1 - p)^{2^{32}} \le 2^{-1496310}$. `ROM.prEvent_residualWin_searchExhausted_le` gives this bound for the residual event `searchExhausted` in both key modes.
+- **Reason:** the node that a one-time key signs is determined by oracle answers, so the points of its search are not fixed in advance and a union over the searches that occur is not a union over fixed events. The union over all nodes costs 194 bits of an exponent of 1496504 and needs no hypothesis on the order of sampling. The two-phase form without the factor $2^{160}$ (`ROM.prEvent_otsExhausted_le_of_split`) takes the split as a hypothesis.
+- **Plan file updated:** yes, [lemmas.md](lemmas.md#probability-lemmas-bonsai) and [milestones.md](milestones.md).
+
+## The digit-hash bound uses a designated-target lemma
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#direct-finish) counted the digit hash among the collisions at an honest point, where domain separation (R1, R5) makes each query relevant to at most one honest target.
+- **Implementation:** `ROM.prEvent_residualWin_digitCollision_le` bounds the residual event `digitCollision` by $q/2^{160}$ in both key modes with `ROM.prEvent_bind_targetHit_le`, not with `ROM.prEvent_honestCollision_le`. The target of a digit-hash address is the digit hash at the accepted counter, designated from the cache at the end of the phase `pre`; the forged call is a later non-honest sample.
+- **Reason:** R5 fails for the digit hash G: the honest signer evaluates many counters under one address, so the honest points are not unique per tweak. One target per address comes from the injectivity of the digit-hash address together with OTS1 and OTS2, and the one-directional lemma needs no uniqueness hypothesis.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#generic-lemmas-by-kind-of-event).
+
+## The probability that signing fails is not the exhaustion term of η
+
+- **Date:** 2026-12-09.
+- **Plan:** [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) said that PROB2 bounds the probability that a signing query returns `none`, and that this probability enters $\eta$.
+- **Implementation:** the exhaustion term of $\eta$ is the bound $2^{-1496310}$ on the residual event `searchExhausted` of the extraction (`ROM.prEvent_residualWin_searchExhausted_le`). That a custody signing query returns `none` is bounded separately, with the same bound (`ROM.prEvent_signed_none_le_of_custody`). For regular keys the probability that the randomizer search is exhausted is not proven.
+- **Reason:** a signing query answered with `none` is not an event of the extraction theorem, so the EU-CMA bound does not need its probability. The randomizer search of a regular key evaluates digest points that depend on oracle answers of the search itself, and the bound for $n$ fixed fresh points (`ROM.prEvent_digestRejects_all_le`) does not apply to it directly.
+- **Plan file updated:** yes, [assumptions.md](assumptions.md#hypotheses-on-signers-and-game-semantics) and [lemmas.md](lemmas.md#probability-lemmas-bonsai).
