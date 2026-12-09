@@ -20,11 +20,10 @@ Plan: `fv/plans/proof-direct.md` (the assembly); `fv/plans/lemmas.md` (NUM3).
 - `ROM.win_cases`: a winning run shows one of six events: a collision of F, H or T, a digit-hash
   collision, a hidden input (a hidden chain value or an unrevealed FORS secret), an exhausted
   search, the preimage of a derived sibling, or a covered digest.
-- `ROM.bound_of_coverage` (DIRECT): from a bound `bCover` on the covered digest,
-  `Statements.Bound mode 3 0 η` with
-  `η q qs = q / 2^320 + 2 / 2^1496310 + siblingBound mode q + bCover q qs`. The constant 3 is one
-  unit for the collisions of F, H and T together, one for the digit-hash collision, and one for
-  the two hidden-input events together (`ROM.prEvent_hiddenWin_le`).
+- `ROM.bound_of_coverage` (DIRECT): from a bound `bCover` on the covered digest, the advantage is
+  at most `3 · q / 2^160 + q / 2^320 + 2 / 2^1496310 + siblingBound mode q + bCover q qs`. The
+  constant 3 is one unit for the collisions of F, H and T together, one for the digit-hash
+  collision, and one for the two hidden-input events together (`ROM.prEvent_hiddenWin_le`).
 - `ROM.custodyBound` (NUM3): `Statements.CustodyBound c 0 η` with `c = 41/8 + 2 / 2^160` and
   `η q qs = 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`.
 - `ROM.regularBound` (NUM3): `Statements.RegularBound c 0 η` with `c = 109/16 + 2 / 2^160` and
@@ -75,14 +74,17 @@ theorem win_cases {z : Transcript × OwnedCache Owner hashSpec}
       · exact .inr (.inr (.inr (.inr (.inr h))))
       · exact .inr (.inr (.inl (.inr h)))
 
-/-- **The bound of the direct finish, from a bound on FORS coverage.** A key of mode `mode`
-satisfies the EU-CMA bound with `c = 3`, `c₀ = 0` and the further term
-`q / 2^320 + 2 / 2^1496310 + siblingBound mode + bCover`. -/
+/-- **The bound of the direct finish, from a bound on FORS coverage.** For a key of mode `mode`
+and an adversary of cost at most `q` with at most `qs` signing queries, the EU-CMA advantage is
+at most `3 · q / 2^160 + q / 2^320 + 2 / 2^1496310 + siblingBound mode q + bCover q qs`: the
+bounds of the six events of `win_cases`, added. The terms linear in `q` are not sorted into a
+constant here; `custodyBound` and `regularBound` do that with the coverage bound of each key
+mode. -/
 @[roadmap "DIRECT"]
-theorem bound_of_coverage (h : CoverageBound mode bCover) :
-    Statements.Bound mode 3 0 fun q qs =>
-      q / 2 ^ 320 + 2 / 2 ^ exhaustionBits + siblingBound mode q + bCover q qs := by
-  intro A q qs hs hA
+theorem bound_of_coverage (h : CoverageBound mode bCover) (hs : SignerHyp mode qs)
+    (hA : A.QueryBound q qs) :
+    advantage mode A ≤ 3 * q / 2 ^ 160 + q / 2 ^ 320 + 2 / 2 ^ exhaustionBits +
+      siblingBound mode q + bCover q qs := by
   rw [advantage_eq_prEvent_instrumented mode A directPre fun _ => pure ()]
   change Pr{let z ← directRun mode A}[z.1.wins = true] ≤ _
   refine (prEvent_mono_of_support _ _ _ fun z hz hwin => win_cases hz hwin).trans ?_
@@ -92,7 +94,7 @@ theorem bound_of_coverage (h : CoverageBound mode bCover) :
     ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_residualWin_searchExhausted_le mode A)
     ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_siblingPreimage_le_siblingBound hA mode)
     (h A q qs hs hA))))))))))).trans (le_of_eq ?_)
-  simp only [div_eq_mul_inv, add_zero]
+  simp only [div_eq_mul_inv]
   ring
 
 /-- The exponent of the exhaustion term is at least 200. -/
@@ -111,7 +113,7 @@ theorem custodyBound : Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs
     2 / 2 ^ exhaustionBits + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs =>
     Numerics.Num3.custody_eta_le hq hs.budget le_exhaustionBits⟩
-  refine (bound_of_coverage coverageBound_custody A q qs hs hA).trans (le_of_eq ?_)
+  refine (bound_of_coverage coverageBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
   rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.custody_linear_eq,
     Coverage.custodyCoverBound_eq, siblingBound]
@@ -129,7 +131,7 @@ theorem regularBound : Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q 
     2 / 2 ^ exhaustionBits + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs => ?_⟩
-  · refine (bound_of_coverage coverageBound_regular A q qs hs hA).trans (le_of_eq ?_)
+  · refine (bound_of_coverage coverageBound_regular hs hA).trans (le_of_eq ?_)
     beta_reduce
     rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.regular_linear_eq,
       Coverage.regularCoverBound, Coverage.regularCoverEta, siblingBound]
