@@ -24,7 +24,7 @@ Plan: `fv/plans/proof-direct.md` (organization in Lean).
   for verification.
 - `Logs P x Q` is an upper bound: from a log whose entries all satisfy `P`, `x` returns a value
   that satisfies `Q` and a log whose entries all satisfy `P`. The rules are `Logs.pure`,
-  `Logs.bind`, `Logs.map`, `Logs.mono` and `Logs.ofFnM`; `Logs.trace` gives the trace and
+  `Logs.bind`, `Logs.map`, `Logs.mono`, `Logs.ofFnM` and `Logs.forM`; `Logs.trace` gives the trace and
   `logs_query` is the statement for one evaluation. A lemma `logs_f` states `Logs` for the
   function `f`. `Bonsai/Classify.lean` uses it with `P := Classified H k`, and
   `Bonsai/SiblingCalls.lean` with `P := OffSibling mode S`.
@@ -38,6 +38,12 @@ open Surface.Spec
 
 /-- The evaluations that a computation over the logging hashes makes, from the empty log. -/
 def trace {α : Type} (x : StateT (Array Query) Id α) : Array Query := (x.run #[]).run.2
+
+/-- Membership in a trace, unfolded. A proof passes through this lemma, and not through the
+definitional unfolding of `trace` at a function of the specification: the kernel checks that
+unfolding by evaluating the function. -/
+theorem mem_trace {α : Type} {x : StateT (Array Query) Id α} {q : Query} :
+    q ∈ trace x ↔ q ∈ (x.run #[]).run.2 := Iff.rfl
 
 /-- The point of the call `c` is among the evaluations `tr`. -/
 def Evaluated (tr : Array Query) (c : Call) : Prop := ∃ q ∈ tr, q.point = c.point
@@ -307,6 +313,14 @@ theorem ofFnM {n : ℕ} {f : Fin n → StateT (Array Query) Id α} {Q : Fin n �
     rcases Fin.eq_castSucc_or_eq_last i with ⟨j, rfl⟩ | rfl
     · simpa using has j
     · simpa using ha
+
+/-- `List.forM` runs the steps in order. It is stated for an arbitrary step: an induction on the
+list at a function of the specification makes the kernel evaluate the function. -/
+theorem forM {ι : Type} {f : ι → StateT (Array Query) Id Unit}
+    (h : ∀ i, Logs P (f i) fun _ => True) (l : List ι) : Logs P (l.forM f) fun _ => True := by
+  induction l with
+  | nil => exact Logs.pure trivial
+  | cons i rest ih => exact Logs.bind (h i) fun _ _ => ih
 
 /-- The trace of a logged run from the empty log. -/
 theorem trace {x : StateT (Array Query) Id α} {Q : α → Prop} (hx : Logs P x Q) :

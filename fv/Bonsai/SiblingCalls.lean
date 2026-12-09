@@ -259,13 +259,8 @@ theorem logs_structureAt (J : UInt32) :
 /-- `structureOn` evaluates no H at the address of a derived sibling. -/
 theorem logs_structureOn (positions : List UInt32) :
     Logs (OffSibling k.mode k.S) (structureOn H.logging k positions) (fun _ => True) := by
-  have key : ∀ {P : Query → Prop} {f : UInt32 → StateT (Array Query) Id Unit},
-      (∀ J, Logs P (f J) (fun _ => True)) → Logs P (positions.forM f) (fun _ => True) := by
-    intro P f hf
-    induction positions with
-    | nil => exact Logs.pure trivial
-    | cons J rest ih => exact Logs.bind (hf J) fun _ _ => ih
-  exact key (logs_structureAt k)
+  unfold structureOn
+  exact Logs.forM (logs_structureAt k) positions
 
 /-- `findRandomizer` evaluates no H. -/
 theorem logs_findRandomizer (sk : SecretKey) (M : Bytes) :

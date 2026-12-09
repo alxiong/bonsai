@@ -107,6 +107,14 @@ theorem Follows.ofFnM {n : ℕ} {f : Fin n → StateT (Array CellRead) Id α} {g
     exact Follows.bind (ih fun i => h i.castSucc) fun _ _ =>
       Follows.bind (h (Fin.last n)) fun _ _ => Follows.pure
 
+/-- `List.forM` runs the steps in order. It is stated for arbitrary steps: an induction on the
+list at a function of the specification makes the kernel evaluate the function. -/
+theorem Follows.forM {ι : Type} {f : ι → StateT (Array CellRead) Id Unit} {g : ι → Id Unit}
+    (h : ∀ i, Follows P (f i) (g i)) (l : List ι) : Follows P (l.forM f) (l.forM g) := by
+  induction l with
+  | nil => exact Follows.pure
+  | cons i rest ih => exact Follows.bind (h i) fun _ _ => ih
+
 /-- The value of a logged run does not depend on the log it starts from. -/
 theorem Follows.run_fst {x : StateT (Array CellRead) Id α} {y : Id α}
     (h : Follows (fun _ => True) x y) (log : Array CellRead) : (x.run log).run.1 = y.run :=
@@ -371,14 +379,7 @@ theorem follows_structureOn (hP : Admits P) (hsecret : ∀ p x, P (.secret p x))
     Follows P (Cells.structureOn (liftHashes H) C.logging k positions)
       (Cells.structureOn H C k positions) := by
   unfold Cells.structureOn
-  induction positions with
-  | nil => exact Follows.pure
-  | cons J rest ih =>
-    show Follows P
-      (Cells.structureAt (liftHashes H) C.logging k J >>= fun _ =>
-        rest.forM (Cells.structureAt (liftHashes H) C.logging k))
-      (Cells.structureAt H C k J >>= fun _ => rest.forM (Cells.structureAt H C k))
-    exact Follows.bind (follows_structureAt H C hP hsecret k J) fun _ _ => ih
+  exact Follows.forM (follows_structureAt H C hP hsecret k) positions
 
 /-- The root that `Cells.xmssSign` returns is the root of `Cells.xmssTree`. -/
 theorem Cells.xmssSign_run_root (k : Seeds) (p : Position) (V : Node)

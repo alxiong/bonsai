@@ -112,7 +112,7 @@ theorem honest_owner_of_evaluated {z : Transcript × OwnedCache Owner hashSpec}
   have htr := ((natural_structureAt _ _).trace_of_ofCache
     (forM_option_mem hgc (mem_allPositions J)) (agreesWithFn_of_le hle hf)).2
   obtain ⟨q, hq, hqp⟩ := hc
-  exact hown _ (by rw [← hqp, htr q hq]; rfl)
+  exact hown _ (by rw [← hqp, htr q (mem_trace.mp hq)]; rfl)
 
 /-- **Calls of the verification are cached.** In a run of the direct finish, with a table `f`
 that agrees with the final cache: if the adversary's signature decodes to `σ`, the point of every

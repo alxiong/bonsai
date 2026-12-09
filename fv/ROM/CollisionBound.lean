@@ -184,7 +184,7 @@ theorem fhtCollision_of_collisionWin {mode : Mode} {z : Transcript × OwnedCache
     (agreesWithFn_of_le hle hf)).2
   obtain ⟨qh, hqh, hqp⟩ := path_evaluated (Hashes.ofTable f) _ _ hpath
   have hhon : (c honest.point).isSome = true := by
-    rw [← hqp, htr qh hqh]
+    rw [← hqp, htr qh (mem_trace.mp hqh)]
     rfl
   obtain ⟨o, ho, hlog⟩ := hown _ hhon
   -- the forged call is evaluated by the verification

@@ -394,12 +394,7 @@ theorem logs_structureOn_digit (positions : List UInt32) :
     Logs (DigitOk (Hashes.ofTable f) k) (structureOn (Hashes.ofTable f).logging k positions)
       (fun _ => True) := by
   unfold structureOn
-  induction positions with
-  | nil => exact Logs.pure trivial
-  | cons J rest ih =>
-    show Logs _ (structureAt (Hashes.ofTable f).logging k J >>=
-      fun _ => rest.forM (structureAt (Hashes.ofTable f).logging k)) _
-    exact Logs.bind (logs_structureAt_digit f k J) fun _ _ => ih
+  exact Logs.forM (logs_structureAt_digit f k) positions
 
 /-- The logged run of `otsSign` for the node that the one-time key signs. -/
 theorem logs_otsSign_digit (p : Position) :

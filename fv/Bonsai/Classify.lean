@@ -554,11 +554,7 @@ theorem logs_structureAt (J : UInt32) :
 theorem logs_structureOn (positions : List UInt32) :
     Logs (Classified H k) (structureOn H.logging k positions) (fun _ => True) := by
   unfold structureOn
-  induction positions with
-  | nil => exact Logs.pure trivial
-  | cons J rest ih =>
-    show Logs _ (structureAt H.logging k J >>= fun _ => rest.forM (structureAt H.logging k)) _
-    exact Logs.bind (logs_structureAt J) fun _ _ => ih
+  exact Logs.forM (fun J => logs_structureAt J) positions
 
 /-! ## Signing -/
 
