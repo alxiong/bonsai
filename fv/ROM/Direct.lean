@@ -19,15 +19,18 @@ Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean); `fv/plan
   the given kind (`Bonsai.ResidualEvent`) against the honest structure of the key.
 - `collisionWin_or_residualWin`: every winning run shows a collision of F, H or T
   (`ROM.CollisionWin`) or a residual event. It is `Bonsai.extraction_keyGen` on the run.
-- `Pending mode b` collects the statements that are not proven: for each kind of residual event
-  the bound `b kind q qs` on the probability of `ResidualWin kind`, and for a regular key the
-  bound of the collision classes. In custody mode the kind `siblingPreimage` needs no bound.
+- `Pending mode b` is the hypothesis of the assembly: for each kind of residual event the bound
+  `b kind q qs` on the probability of `ResidualWin kind`. In custody mode the kind
+  `siblingPreimage` needs no bound. The collision classes of F, H and T are proven in both key
+  modes (`ROM.prEvent_collisionWin_le`) and are no part of it.
 - `direct_bound`: from `Pending mode b`, `Statements.Bound mode 1 0 η` with
   `η q qs = Σ kind, b kind q qs`. `direct_bound_linear` moves the parts of the pending bounds
   that are multiples of `q / 2^160` into the constant `c`.
 
-`Pending` is a hypothesis, not a theorem: no statement here is assumed. The release theorem exists
-once its fields are proven (`fv/plans/roadblocks.md`).
+`Pending` is a hypothesis, not a theorem: no statement here is assumed. The modules above this
+one prove or reduce the bound of one kind each (`ROM/Digit.lean`, `ROM/Exhaustion.lean`,
+`ROM/HiddenQueries.lean`, `ROM/SecretsSplit.lean`), and `fv/Pending.lean` assembles them with the
+statements that are still open (`fv/plans/roadblocks.md`).
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -150,9 +153,9 @@ end Assembly
 
 /-! ## The pending register and the bound -/
 
-/-- **The statements of the direct finish that are not proven**, for a key of mode `mode` and
-bounds `b kind q qs`. Each field is a bound on an event of `directRun mode A`, for every adversary
-of cost at most `q` with at most `qs` signing queries within the budget of the mode.
+/-- **The bounds of the residual events**, for a key of mode `mode` and bounds `b kind q qs`: the
+hypothesis of the assembly. The field is a bound on an event of `directRun mode A`, for every
+adversary of cost at most `q` with at most `qs` signing queries within the budget of the mode.
 
 The kinds, with the event class of `fv/plans/proof-direct.md` that bounds each:
 
@@ -169,9 +172,6 @@ structure Pending (mode : Mode) (b : ResidualKind → ℕ → ℕ → ℝ≥0∞
   residual : ∀ kind : ResidualKind, (mode = .custody → kind ≠ .siblingPreimage) →
     ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
       Pr{let z ← directRun mode A}[ResidualWin kind z] ≤ b kind q qs
-  /-- For a regular key, the collision classes of F, H and T. -/
-  regularCollision : mode = .regular → ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs →
-    A.QueryBound q qs → Pr{let z ← directRun mode A}[CollisionWin z] ≤ q / 2 ^ 160
 
 /-- **The advantage, from the pending bounds.** The advantage is at most the bound `q / 2^160` of
 the collision classes of F, H and T plus the bounds of the residual events. -/
@@ -181,10 +181,8 @@ theorem advantage_le_of_pending {mode : Mode} {b : ResidualKind → ℕ → ℕ 
     advantage mode A ≤ q / 2 ^ 160 + ∑ kind, b kind q qs := by
   rw [advantage_eq_prEvent_instrumented mode A
     (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) fun _ => pure ()]
-  have hcoll : Pr{let z ← directRun mode A}[CollisionWin z] ≤ q / 2 ^ 160 := by
-    cases mode with
-    | custody => exact prEvent_collisionWin_le hA
-    | regular => exact hp.regularCollision rfl A q qs hs hA
+  have hcoll : Pr{let z ← directRun mode A}[CollisionWin z] ≤ q / 2 ^ 160 :=
+    prEvent_collisionWin_le hA
   have hres : ∀ kind, Pr{let z ← directRun mode A}[ResidualWin kind z] ≤ b kind q qs := by
     intro kind
     by_cases hk : mode = .custody → kind ≠ .siblingPreimage

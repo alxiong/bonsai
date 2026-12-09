@@ -23,6 +23,7 @@ import ROM.CollisionBound
 import ROM.Direct
 import ROM.Exhaustion
 import ROM.Digit
+import Pending
 
 /-!
 # Audit
@@ -150,10 +151,12 @@ theorem completeness : Surface.Statements.Completeness :=
 
 /-! ## Security
 
-The security release theorems are registered here, once they are proven with no pending field:
+The security release theorems are registered here, once they are proven with no open statement
+(`Pending.lean`: `ROM.bound_of_openStatements` is the bound with the open statements as
+hypotheses, and `#release` rejects it, as it rejects every theorem with a hypothesis):
 
-- `custody_release : Surface.Statements.CustodyBound c c₀ η` (`ROM/Direct.lean`), at the
-  constants that NUM3 certifies;
+- `custody_release : Surface.Statements.CustodyBound c c₀ η`, at the constants that NUM3
+  certifies;
 - later `regular_release : Surface.Statements.RegularBound c c₀ η`.
 
 Each is registered as `#release custody_release : Surface.Statements.CustodyBound c c₀ η`, with

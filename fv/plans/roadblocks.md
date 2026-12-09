@@ -6,20 +6,15 @@ A roadblock is a statement that is open in the literature, has no Lean support, 
 
 ## Mechanism
 
-`Pending.lean` holds one theorem per open statement, each proven by `sorry`. During development, the proofs of the finishes take the corresponding facts as hypotheses, collected in a structure:
+`Pending.lean` holds the open statements as hypotheses. It contains no `sorry` and no `axiom`: an open statement is a field of a structure, the bound of a finish is a theorem with that structure as its hypothesis, and nothing is assumed.
 
-```lean
-structure Pending (mode : Mode) : Prop where
-  r2  : ROM.HiddenFresh mode     -- RB-R2
-  b3  : ROM.Coverage mode        -- RB-B3
-  …
+For the direct finish:
 
-theorem direct_bound (mode : Mode) (hp : Pending mode) : Statements.Bound mode (c_direct mode) := …
-```
+- `ROM.Pending mode b` (`ROM/Direct.lean`) is the hypothesis of the assembly: one bound `b kind q qs` per kind of residual event of the extraction theorem (digit-hash collision, exhausted search, hidden chain value, honest FORS secrets, and the sibling preimage of regular keys). `ROM.direct_bound` is proven from it ([the assembly](proof-direct.md#the-assembly)). The collision classes of F, H and T are proven in both key modes and are no field.
+- The modules above `ROM/Direct.lean` prove or reduce one kind each: `ROM/Digit.lean` and `ROM/Exhaustion.lean` prove theirs, `ROM/HiddenQueries.lean` and `ROM/SecretsSplit.lean` reduce `hiddenChainValue` and `secretsHonest` to three named statements.
+- `ROM.OpenStatements mode bChain bSecret bCover bSibling` (`Pending.lean`) has one field per statement that is still open: `hiddenChain` (`ROM.HiddenChainBound`, RB-R2), `unrevealed` (`ROM.UnrevealedQueryBound`, RB-R2), `coverage` (`ROM.CoverageBound`, RB-B3) and, for regular keys only, `siblingPreimage` (RB-L3P). `ROM.bound_of_openStatements` gives `Statements.Bound mode 2 0 η` with $\eta = 2^{-1496310} + b_{\text{chain}} + b_{\text{secret}} + b_{\text{cover}} + b_{\text{sibling}}$.
 
-For the direct finish the structure is `ROM.Pending mode b` in `ROM/Direct.lean`: one bound `b kind q qs` per kind of residual event of the extraction theorem (digit-hash collision, exhausted search, hidden chain value, honest FORS secrets, and the sibling preimage of regular keys). Its field `regularCollision` is proven (`ROM.prEvent_collisionWin_le`) and goes with the next change to that file. `ROM.direct_bound` is proven from it ([the assembly](proof-direct.md#the-assembly)).
-
-Each finish uses only the fields it needs, so the register shows separately what blocks each finish. A release theorem is `direct_bound` applied to proven fields only, and it exists only once the fields it needs are proven. [CI](review-guide.md#ci) checks that no release theorem depends on `sorryAx`.
+A field leaves `ROM.OpenStatements` when its statement is a theorem. The release theorem exists once no field is left for its key mode: it has no hypothesis, and `#release` rejects a theorem with one ([CI](review-guide.md#ci)). CI also checks that no file contains `sorry`.
 
 Before a field is discharged, its statement is checked against the corresponding statement in [Notes] or in the plan's proof files (`proof-*.md`). If a field turns out to be false or too costly, the design or the parameters change, the field's statement changes with them, and [Bonsai departures](review-guide.md#bonsai-departures) records the departure.
 

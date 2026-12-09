@@ -6,7 +6,7 @@ Add --update-reviewed to rewrite fv/REVIEWED after reviewing the Surface/ change
 The checks are the gates of fv/plans/review-guide.md (CI) that can run on source text:
   1. every Surface/ file, and every hand-written file of Refinement/ that the statement
      of the refinement theorem depends on, matches its hash in REVIEWED;
-  2. no `sorry` outside Pending.lean;
+  2. no `sorry` in any file (Pending.lean holds the open statements as hypotheses);
   3. the standard-model modules (Roadmap/, Bonsai/) do not import, even transitively,
      the oracle declaration Surface.Oracle or anything under ROM/;
   4. no `axiom` declaration and no use of `native_decide` or `bv_decide` (outside comments);
@@ -80,11 +80,10 @@ SORRY = re.compile(r"\bsorry\b")
 def check_sorry():
     errors = []
     for rel in lean_files():
-        if rel == Path("Pending.lean"):
-            continue
-        for number, line in enumerate((FV / rel).read_text().splitlines(), 1):
+        code = strip_comments((FV / rel).read_text())
+        for number, line in enumerate(code.splitlines(), 1):
             if SORRY.search(line):
-                errors.append(f"sorry outside Pending.lean: {rel}:{number}")
+                errors.append(f"sorry: {rel}:{number}")
     return errors
 
 

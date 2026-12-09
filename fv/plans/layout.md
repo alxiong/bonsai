@@ -47,8 +47,10 @@ fv/
     T1.lean T2.lean T8.lean L6.lean L7.lean T6.lean   -- compositional finish
   Bonsai/                    -- Bonsai-specific standard-model proofs
     Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
+    Bits.lean                -- bits, digits and FORS indices: the one home of the lemmas about `bit`, `bits`, `digit`
+    Positions.lean           -- `position`, the path `pathPos`, `sigLayer`, `Live`, live positions and the mask
+    SpecLemmas.lean          -- counter search, Merkle trees and chains (through Roadmap.L2, L3 and L3P), signer and verifier components, codec
     Ots.lean                 -- OTS1, OTS2
-    SpecLemmas.lean          -- counter search, Merkle trees and chains of Surface/Spec at `Hashes Id`
     Honest.lean              -- the honest structure: the values an honest signer computes, per position
     Extraction.lean          -- a verifying signature shows one of the extraction events
     Calls.lean               -- honest and forged calls of F, H and T; `structureAt`; traces
@@ -89,7 +91,7 @@ fv/
   Numerics/                  -- certified evaluation
     Num1.lean  Num2.lean
     Num3.lean                -- NUM3: the exhaustion constants of PROB2; later c, c0 and η of each finish
-  Pending.lean               -- the pending register (roadblocks.md); the only file with sorry
+  Pending.lean               -- the pending register (roadblocks.md): the open statements as hypotheses, and the bound from them; no sorry
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
@@ -125,5 +127,5 @@ The specification's functions take the hashes as an argument, as in `Surface.Spe
 **Axiom policy.**
 
 - `BonsaiProofs` contains no `axiom`.
-- The only `sorry` is in `Pending.lean`.
+- No file contains `sorry`. `Pending.lean` holds the open statements as the hypotheses of `ROM.bound_of_openStatements` ([roadblocks.md](roadblocks.md#mechanism)).
 - `Refinement/` contains no `axiom`, which `Refinement/Refinement/Audit.lean` checks. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.
