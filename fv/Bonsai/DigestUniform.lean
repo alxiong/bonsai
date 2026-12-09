@@ -18,8 +18,6 @@ four bits of byte 26.
 - `card_filter_digestSig_eq`: each value of `digestSig` has exactly `2^300` digests.
 - `prEvent_digestSig_eq`: a uniform digest has each value of `digestSig` with probability
   `2^(-212)`.
-- `prEvent_digestSig_mem`: a uniform digest has its value of `digestSig` in a set with probability
-  the size of the set over `2^212`.
 -/
 
 open OracleComp ENNReal
@@ -253,18 +251,6 @@ theorem card_filter_digestSig_eq (a : Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight)) :
   obtain ⟨D₀, rfl⟩ := digestSig_surjective a
   exact card_filter_digestSig_digestSig D₀
 
-/-- The digests whose position and FORS indices satisfy `P` number `2^300` for each value that
-satisfies `P`. -/
-theorem card_filter_digestSig_mem (P : Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight) → Prop)
-    [DecidablePred P] :
-    (Finset.univ.filter fun D : Vector UInt8 64 => P (digestSig D)).card =
-      2 ^ 300 * (Finset.univ.filter P).card := by
-  rw [← Fintype.card_subtype, ← Fintype.card_subtype,
-    ← Fintype.card_congr (Equiv.sigmaSubtypeFiberEquivSubtype digestSig fun _ => Iff.rfl),
-    Fintype.card_sigma]
-  simp only [Fintype.card_subtype, card_filter_digestSig_eq]
-  rw [Finset.sum_const, Finset.card_univ, smul_eq_mul, Nat.mul_comm, Fintype.card_subtype]
-
 /-! ## The probability -/
 
 /-- **The position and FORS indices of a uniform digest are uniform.** A uniform 64-byte digest
@@ -278,15 +264,5 @@ theorem prEvent_digestSig_eq (a : Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight)) :
   calc (2 ^ 300 : ℝ≥0∞) / (2 ^ 300 * 2 ^ 212) = 2 ^ 300 * 1 / (2 ^ 300 * 2 ^ 212) := by
         rw [mul_one]
     _ = 1 / 2 ^ 212 := ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)
-
-/-- **The position and FORS indices of a uniform digest are in a set with probability its size
-over `2^212`.** -/
-theorem prEvent_digestSig_mem (P : Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight) → Prop)
-    [DecidablePred P] :
-    Pr{let D ← ($ᵗ Vector UInt8 64 : ProbComp (Vector UInt8 64))}[P (digestSig D)] =
-      (Finset.univ.filter P).card / 2 ^ 212 := by
-  rw [SampleableType.prEvent_uniformSample, card_filter_digestSig_mem, card_digest, Nat.cast_mul,
-    Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat]
-  exact ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)
 
 end Bonsai

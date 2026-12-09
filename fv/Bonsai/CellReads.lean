@@ -15,16 +15,20 @@ Plan: `fv/plans/proof-direct.md` (direct finish, the hidden-input events);
   the log of a computation from the empty log.
 - `Follows P x y` is the logged-run predicate: the computation `x` over logging cells, from a log
   whose reads satisfy `P`, returns the value of the plain computation `y` and a log whose reads
-  satisfy `P`. `Follows.pure`, `Follows.bind`, `Follows.map`, `Follows.ofFnM`,
-  `follows_subtree`, `follows_prunedSubtree` and `follows_searchFrom` are its rules.
+  satisfy `P`. It is `Logs P x (· = y.run)` of `Bonsai/Logged.lean` at the entry type `CellRead`,
+  and its rules `Follows.pure`, `Follows.bind`, `Follows.map`, `Follows.ofFnM` and
+  `Follows.forM` are the rules of `Logs`. `follows_subtree`, `follows_prunedSubtree` and
+  `follows_searchFrom` are the rules for the trees and the counter search.
 - `follows_otsLeaf` to `follows_sign` and `follows_structureOn`: each honest computation over
   logging cells follows the same computation over the plain cells, for every predicate `P` that
   holds of the reads the computation makes.
 - **Values.** The computations over logging cells return the values of the computations over the
   plain cells, from every log (`sign_logging_run`, `xmssRoot_logging_run`,
   `structureOn_logging_run`).
-- **Chain ends.** Key generation and the honest structure read a chain only at step `chainSteps`
-  (`chainRead_xmssRoot`, `chainRead_structureOn`).
+- **Chain ends.** The honest structure reads a chain only at step `chainSteps`
+  (`chainRead_structureOn`), and so does the computation of the root of a tree
+  (`follows_xmssRoot` with a predicate that holds of chain ends and FORS leaves, such as
+  `EndRead`).
 - **Signing.** With the cells of the specification, signing reads a chain at step `chainSteps` or
   at the digit of `Honest.counter` at the position of the chain (`chainRead_sign`), and it reads
   a FORS secret only at one of the eighteen opened indices of the FORS instance at the position
@@ -64,11 +68,11 @@ def cellReads {α : Type} (x : StateT (Array CellRead) Id α) : Array CellRead :
 /-! ## Logged runs -/
 
 /-- The computation `x` over logging cells, started from a log whose reads all satisfy `P`,
-returns the value of the plain computation `y` and a log whose reads all satisfy `P`. -/
+returns the value of the plain computation `y` and a log whose reads all satisfy `P`: `Logs` of
+`Bonsai/Logged.lean` with the value of `y` as the condition on the value. -/
 def Follows {α : Type} (P : CellRead → Prop) (x : StateT (Array CellRead) Id α) (y : Id α) :
     Prop :=
-  ∀ log : Array CellRead, (∀ r ∈ log, P r) →
-    (x.run log).run.1 = y.run ∧ ∀ r ∈ (x.run log).run.2, P r
+  Logs P x (fun a => a = y.run)
 
 section Rules
 
@@ -76,44 +80,31 @@ variable {α β : Type} {P : CellRead → Prop}
 
 /-- A returned value reads no cell. -/
 theorem Follows.pure {a : α} : Follows P (pure a) (pure a) :=
-  fun _ hlog => ⟨rfl, hlog⟩
+  Logs.pure rfl
 
 /-- Sequencing: the second computation runs from the log of the first, on the value of the
 first. -/
 theorem Follows.bind {x : StateT (Array CellRead) Id α} {f : α → StateT (Array CellRead) Id β}
     {y : Id α} {g : α → Id β} (hx : Follows P x y)
-    (hf : ∀ a, a = y.run → Follows P (f a) (g a)) : Follows P (x >>= f) (y >>= g) := by
-  intro log hlog
-  obtain ⟨h1, h2⟩ := hx log hlog
-  obtain ⟨h3, h4⟩ := hf _ h1 _ h2
-  refine ⟨h3.trans ?_, h4⟩
-  rw [h1]
-  rfl
+    (hf : ∀ a, a = y.run → Follows P (f a) (g a)) : Follows P (x >>= f) (y >>= g) :=
+  Logs.bind hx fun a ha => by subst ha; exact hf _ rfl
 
 /-- Mapping a function over the value reads no cell. -/
 theorem Follows.map {x : StateT (Array CellRead) Id α} {y : Id α} {f : α → β}
     (hx : Follows P x y) : Follows P (f <$> x) (f <$> y) :=
-  fun log hlog => ⟨congrArg f (hx log hlog).1, (hx log hlog).2⟩
+  Logs.map hx fun _ h => congrArg f h
 
 /-- `Vector.ofFnM` runs the entries in order. -/
 theorem Follows.ofFnM {n : ℕ} {f : Fin n → StateT (Array CellRead) Id α} {g : Fin n → Id α}
-    (h : ∀ i, Follows P (f i) (g i)) : Follows P (Vector.ofFnM f) (Vector.ofFnM g) := by
-  induction n with
-  | zero =>
-    rw [Vector.ofFnM_zero, Vector.ofFnM_zero]
-    exact Follows.pure
-  | succ n ih =>
-    rw [Vector.ofFnM_succ, Vector.ofFnM_succ]
-    exact Follows.bind (ih fun i => h i.castSucc) fun _ _ =>
-      Follows.bind (h (Fin.last n)) fun _ _ => Follows.pure
+    (h : ∀ i, Follows P (f i) (g i)) : Follows P (Vector.ofFnM f) (Vector.ofFnM g) :=
+  (Logs.ofFnM h).mono fun v hv =>
+    Vector.ext fun i hi => by simpa [Vector.idRun_ofFnM] using hv ⟨i, hi⟩
 
 /-- `List.forM` runs the steps in order. It is stated for arbitrary steps: an induction on the
 list at a function of the specification makes the kernel evaluate the function. -/
 theorem Follows.forM {ι : Type} {f : ι → StateT (Array CellRead) Id Unit} {g : ι → Id Unit}
-    (h : ∀ i, Follows P (f i) (g i)) (l : List ι) : Follows P (l.forM f) (l.forM g) := by
-  induction l with
-  | nil => exact Follows.pure
-  | cons i rest ih => exact Follows.bind (h i) fun _ _ => ih
+    (h : ∀ i, Follows P (f i) (g i)) (l : List ι) : Follows P (l.forM f) (l.forM g) :=
+  (Logs.forM (fun i => (h i).mono fun _ _ => trivial) l).mono fun _ _ => rfl
 
 /-- The value of a logged run does not depend on the log it starts from. -/
 theorem Follows.run_fst {x : StateT (Array CellRead) Id α} {y : Id α}
@@ -484,7 +475,7 @@ theorem structureOn_logging_run (k : Seeds) (positions : List UInt32) (log : Arr
 
 end Values
 
-/-! ## Key generation and the honest structure read chains only at their ends -/
+/-! ## The honest structure reads chains only at their ends -/
 
 section ChainEnds
 
@@ -507,14 +498,6 @@ theorem chainRead_structureOn (k : Seeds) (positions : List UInt32) :
       t = chainSteps :=
   fun _ _ _ h =>
     (follows_structureOn H C admits_endRead (fun _ _ => trivial) k positions).cellReads _ h
-
-/-- **Key generation reads chains only at their ends.** Every read of a chain cell by the
-computation of the root of a tree is at step `chainSteps`. -/
-theorem chainRead_xmssRoot (k : Seeds) (layer : Fin 3) (tree : UInt32) :
-    ∀ p i t, CellRead.chain p i t ∈
-        cellReads (Cells.xmssRoot (liftHashes H) C.logging k layer tree) →
-      t = chainSteps :=
-  fun _ _ _ h => (follows_xmssRoot H C admits_endRead k layer tree).cellReads _ h
 
 end ChainEnds
 

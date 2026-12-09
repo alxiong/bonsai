@@ -4,9 +4,10 @@ import Surface.Spec.Trace
 /-!
 # Logged runs
 
-The two predicates on a computation over the logging hashes `H.logging`, with their rules. Every
-statement about the evaluations that a function of the specification makes is proven with one
-of them. There is no oracle and no probability.
+The two predicates on a computation with a log, with their rules: `Runs` for the logging hashes
+`H.logging`, and `Logs` for a log with entries of any type. Every statement about the evaluations
+that a function of the specification makes is proven with one of them. There is no oracle and no
+probability.
 
 Plan: `fv/plans/proof-direct.md` (organization in Lean).
 
@@ -23,13 +24,15 @@ Plan: `fv/plans/proof-direct.md` (organization in Lean).
   `Bonsai/HonestTrace.lean` and `Bonsai/ForgedTrace.lean` use it for the honest structure and
   for verification.
 - `Logs P x Q` is an upper bound: from a log whose entries all satisfy `P`, `x` returns a value
-  that satisfies `Q` and a log whose entries all satisfy `P`. The rules are `Logs.pure`,
-  `Logs.bind`, `Logs.map`, `Logs.mono`, `Logs.ofFnM` and `Logs.forM`; `Logs.trace` gives the trace and
-  `logs_query` is the statement for one evaluation. A lemma `logs_f` states `Logs` for the
-  function `f`. `Bonsai/Classify.lean` uses it with `P := Classified H k`,
-  `Bonsai/DigitCalls.lean` with `P := DigitOk H k` and `Bonsai/MsgCalls.lean` with
-  `P := MsgOk H sk M`. `Bonsai/SiblingCalls.lean` needs no run of its own: `OffSibling` follows
-  from `Classified`, evaluation by evaluation.
+  that satisfies `Q` and a log whose entries all satisfy `P`. The entries of the log are of any
+  type. The rules are `Logs.pure`, `Logs.bind`, `Logs.map`, `Logs.mono`, `Logs.ofFnM` and
+  `Logs.forM`. For the logging hashes, `Logs.trace` gives the trace and `logs_query` is the
+  statement for one evaluation, and a lemma `logs_f` states `Logs` for the function `f`.
+  `Bonsai/Classify.lean` uses it with `P := Classified H k`, `Bonsai/DigitCalls.lean` with
+  `P := DigitOk H k` and `Bonsai/MsgCalls.lean` with `P := MsgOk H sk M`.
+  `Bonsai/SiblingCalls.lean` needs no run of its own: `OffSibling` follows from `Classified`,
+  evaluation by evaluation. `Bonsai/CellReads.lean` uses `Logs` for the reads of cells: its
+  predicate `Follows` is `Logs` with the value of the plain run as the condition on the value.
 -/
 
 namespace Bonsai
@@ -268,21 +271,23 @@ end Calls
 
 /-! ## An upper bound: a condition on every evaluation -/
 
-/-- A computation over the logging hashes, started from a log whose entries all satisfy `P`,
-returns a value that satisfies `Q` and a log whose entries all satisfy `P`. -/
-def Logs {α : Type} (P : Query → Prop) (x : StateT (Array Query) Id α) (Q : α → Prop) : Prop :=
-  ∀ log : Array Query, (∀ q ∈ log, P q) → Q (x.run log).run.1 ∧ ∀ q ∈ (x.run log).run.2, P q
+/-- A computation that appends to a log, started from a log whose entries all satisfy `P`,
+returns a value that satisfies `Q` and a log whose entries all satisfy `P`. The entries are of
+any type `ε`: evaluations (`Query`) for the logging hashes, and reads of cells for the logging
+cells of `Bonsai/CellReads.lean`. -/
+def Logs {ε α : Type} (P : ε → Prop) (x : StateT (Array ε) Id α) (Q : α → Prop) : Prop :=
+  ∀ log : Array ε, (∀ q ∈ log, P q) → Q (x.run log).run.1 ∧ ∀ q ∈ (x.run log).run.2, P q
 
 namespace Logs
 
-variable {α β : Type} {P : Query → Prop}
+variable {ε α β : Type} {P : ε → Prop}
 
 /-- A returned value makes no evaluation. -/
 protected theorem pure {a : α} {Q : α → Prop} (h : Q a) : Logs P (pure a) Q :=
   fun _ hlog => ⟨h, hlog⟩
 
 /-- Sequencing: the second computation runs from the log of the first. -/
-protected theorem bind {x : StateT (Array Query) Id α} {f : α → StateT (Array Query) Id β}
+protected theorem bind {x : StateT (Array ε) Id α} {f : α → StateT (Array ε) Id β}
     {Q : α → Prop} {R : β → Prop} (hx : Logs P x Q) (hf : ∀ a, Q a → Logs P (f a) R) :
     Logs P (x >>= f) R := by
   intro log hlog
@@ -290,17 +295,17 @@ protected theorem bind {x : StateT (Array Query) Id α} {f : α → StateT (Arra
   exact hf _ h1 _ h2
 
 /-- The condition on the value can be weakened. -/
-theorem mono {x : StateT (Array Query) Id α} {Q Q' : α → Prop} (hx : Logs P x Q)
+theorem mono {x : StateT (Array ε) Id α} {Q Q' : α → Prop} (hx : Logs P x Q)
     (h : ∀ a, Q a → Q' a) : Logs P x Q' :=
   fun log hlog => ⟨h _ (hx log hlog).1, (hx log hlog).2⟩
 
 /-- Mapping a function over the value makes no evaluation. -/
-protected theorem map {x : StateT (Array Query) Id α} {f : α → β} {Q : α → Prop} {R : β → Prop}
+protected theorem map {x : StateT (Array ε) Id α} {f : α → β} {Q : α → Prop} {R : β → Prop}
     (hx : Logs P x Q) (h : ∀ a, Q a → R (f a)) : Logs P (f <$> x) R :=
   fun log hlog => ⟨h _ (hx log hlog).1, (hx log hlog).2⟩
 
 /-- `Vector.ofFnM` runs the entries in order. -/
-theorem ofFnM {n : ℕ} {f : Fin n → StateT (Array Query) Id α} {Q : Fin n → α → Prop}
+theorem ofFnM {n : ℕ} {f : Fin n → StateT (Array ε) Id α} {Q : Fin n → α → Prop}
     (h : ∀ i, Logs P (f i) (Q i)) :
     Logs P (Vector.ofFnM f) (fun v => ∀ i : Fin n, Q i v[i]) := by
   induction n with
@@ -318,14 +323,14 @@ theorem ofFnM {n : ℕ} {f : Fin n → StateT (Array Query) Id α} {Q : Fin n �
 
 /-- `List.forM` runs the steps in order. It is stated for an arbitrary step: an induction on the
 list at a function of the specification makes the kernel evaluate the function. -/
-theorem forM {ι : Type} {f : ι → StateT (Array Query) Id Unit}
+theorem forM {ι : Type} {f : ι → StateT (Array ε) Id Unit}
     (h : ∀ i, Logs P (f i) fun _ => True) (l : List ι) : Logs P (l.forM f) fun _ => True := by
   induction l with
   | nil => exact Logs.pure trivial
   | cons i rest ih => exact Logs.bind (h i) fun _ _ => ih
 
-/-- The trace of a logged run from the empty log. -/
-theorem trace {x : StateT (Array Query) Id α} {Q : α → Prop} (hx : Logs P x Q) :
+/-- The trace of a logged run over the logging hashes, from the empty log. -/
+theorem trace {P : Query → Prop} {x : StateT (Array Query) Id α} {Q : α → Prop} (hx : Logs P x Q) :
     ∀ q ∈ Bonsai.trace x, P q :=
   (hx #[] (by simp)).2
 
