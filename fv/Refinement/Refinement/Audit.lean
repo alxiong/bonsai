@@ -17,6 +17,8 @@ import Refinement.SignWots
 import Refinement.Tree
 import Refinement.SignFors
 import Refinement.SignedNode
+import Refinement.SignBytes
+import Refinement.Paths
 
 /-!
 # Audit

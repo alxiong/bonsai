@@ -355,9 +355,22 @@ def treeSpine (k : Seeds) (p : Position) (built h : Nat) : Node :=
     (fun h i L R => Id.run (treeParent Hashes.blake2 k.S p h i L R))
     (fun h => Id.run (derivedSibling Hashes.blake2 k.S k.skPrf p h)) built h
 
+/-- The levels of a tree below height `h`: below the built height, level `j` holds the
+`2^(built - j)` nodes of the full tree over the built leaves; from the built height, level `j`
+holds the leftmost node and the derived sibling. -/
+def LowerLevels (k : Seeds) (p : Position) (built h : Nat)
+    (levels : List (alloc.vec.Vec (Std.Array U8 20#usize))) : Prop :=
+  (∀ j < built, (levels[j]!).val.length = 2 ^ (built - j) ∧
+    ∀ i < 2 ^ (built - j), node (levels[j]!).val[i]! =
+      Roadmap.L3.node (fun i => Id.run (xmssLeaf Hashes.blake2 k p i))
+        (fun h i L R => Id.run (treeParent Hashes.blake2 k.S p h i L R)) j i) ∧
+  ∀ j, built ≤ j → j < h → ∃ a b, (levels[j]!).val = [a, b] ∧
+    node a = treeSpine k p built j ∧
+    node b = Id.run (derivedSibling Hashes.blake2 k.S k.skPrf p j)
+
 /-- The loop of `sign::tree` over the heights above the built leaves, from a state whose top
 level is the leftmost node at height `iter.start`: it ends with the leftmost node at height
-`iter.end` as the top level. -/
+`iter.end` as the top level, and it keeps the levels below. -/
 theorem tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel signer k)
     (layer : Usize) (tree leaf : U32) (p : Position)
     (hk : PosRel { layer := layer, tree := tree, leaf := leaf } p) (built : Nat)
@@ -366,11 +379,13 @@ theorem tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sign
     (hfull : iter.end.val ≤ 16) (hb : built ≤ iter.start.val)
     (hs : iter.start.val ≤ iter.end.val) (hlen : levels.val.length = iter.start.val + 1)
     (htop : ∃ x, (levels.val[iter.start.val]!).val = [x] ∧
-      node x = treeSpine k p built iter.start.val) :
+      node x = treeSpine k p built iter.start.val)
+    (hlow : LowerLevels k p built iter.start.val levels.val) :
     sign.tree_loop iter signer.mode signer.sk_seed signer.sk_prf signer.public_key signer.hashes
       signer.top layer tree leaf levels ⦃ r =>
-      r.val.length = iter.end.val + 1 ∧ ∃ x, (r.val[iter.end.val]!).val = [x] ∧
-        node x = treeSpine k p built iter.end.val ⦄ := by
+      r.val.length = iter.end.val + 1 ∧ (∃ x, (r.val[iter.end.val]!).val = [x] ∧
+        node x = treeSpine k p built iter.end.val) ∧
+      LowerLevels k p built iter.end.val r.val ⦄ := by
   unfold sign.tree_loop
   apply loop.spec_decr_nat
     (measure := fun (q : core.ops.range.Range Usize ×
@@ -378,10 +393,11 @@ theorem tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sign
     (inv := fun (q : core.ops.range.Range Usize ×
       alloc.vec.Vec (alloc.vec.Vec (Std.Array U8 20#usize))) =>
       q.1.end = iter.end ∧ built ≤ q.1.start.val ∧ q.1.start.val ≤ iter.end.val ∧
-      q.2.val.length = q.1.start.val + 1 ∧ ∃ x, (q.2.val[q.1.start.val]!).val = [x] ∧
-        node x = treeSpine k p built q.1.start.val)
-  · rintro ⟨it, levels⟩ ⟨hend, hb, hs, hlen, x, hx, hnode⟩
-    simp only at hend hb hs hlen hx hnode ⊢
+      q.2.val.length = q.1.start.val + 1 ∧ (∃ x, (q.2.val[q.1.start.val]!).val = [x] ∧
+        node x = treeSpine k p built q.1.start.val) ∧
+      LowerLevels k p built q.1.start.val q.2.val)
+  · rintro ⟨it, levels⟩ ⟨hend, hb, hs, hlen, ⟨x, hx, hnode⟩, hlow⟩
+    simp only at hend hb hs hlen hx hnode hlow ⊢
     unfold sign.tree_loop.body
     have hS := hsk.hashes
     step
@@ -427,7 +443,11 @@ theorem tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sign
       step
       have ha4 : a4 = x := by rw [a4_post]; simp [hv3]
       have ha5 : a5 = sibling := by rw [a5_post]; simp [hv3]
-      refine ⟨by rw [o_post1, hend], by omega, by omega, ?_, ⟨parent, ?_, ?_⟩, by omega⟩
+      have hkeep : ∀ j < it.start.val, levels2.val[j]! = levels.val[j]! := fun j hj => by
+        rw [levels2_post, getElem!_append_lt _ _ _ (by omega), hl1,
+          getElem!_set_ne _ _ _ _ (by omega)]
+      refine ⟨by rw [o_post1, hend], by omega, by omega, ?_, ⟨parent, ?_, ?_⟩, ⟨?_, ?_⟩,
+        by omega⟩
       · rw [levels2_post, List.length_append, hl1len, hst]
         rfl
       · rw [levels2_post, hst, ← hl1len, getElem!_append_self]
@@ -435,13 +455,25 @@ theorem tree_loop_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sign
       · rw [hst, treeSpine, Bonsai.L3P.spine_succ_of_le _ _ _ _ hb, parent_post, ha4, ha5, hnode,
           sibling_post, hi3, i6_post, hi5]
         rfl
+      · intro j hj
+        rw [hkeep j (by omega)]
+        exact hlow.1 j hj
+      · intro j hbj hj
+        by_cases hje : j = it.start.val
+        · subst hje
+          refine ⟨x, sibling, ?_, hnode, by rw [sibling_post, hi3]⟩
+          rw [levels2_post, getElem!_append_lt _ _ _ (by omega), hl1,
+            getElem!_set_self _ _ _ (by omega), v2_post, hv1]
+          rfl
+        · rw [hkeep j (by omega)]
+          exact hlow.2 j hbj (by omega)
     · simp only [hlt, ↓reduceIte] at o_post
       obtain ⟨rfl, hst⟩ := o_post
       simp only [WP.spec_ok]
       have he : it.start.val = iter.end.val := by omega
       rw [← he]
-      exact ⟨hlen, x, hx, hnode⟩
-  · exact ⟨rfl, hb, hs, hlen, htop⟩
+      exact ⟨hlen, ⟨x, hx, hnode⟩, hlow⟩
+  · exact ⟨rfl, hb, hs, hlen, htop, hlow⟩
 
 /-- `LIVE_HEIGHTS[layer]` is the live height of the layer. -/
 @[step]
@@ -486,8 +518,10 @@ theorem tree_spec {T0 : Type} (inst : trace.Laps T0) (hlap : ∀ s : T0, ∃ r, 
     (h : key.layer.val < 3) (workers : Usize) (stopwatch : T0) :
     sign.tree inst signer key workers stopwatch ⦃ r =>
       r.1.1.val.length = height ⟨key.layer.val, h⟩ + 1 ∧
-      ∃ x, (r.1.1.val[height ⟨key.layer.val, h⟩]!).val = [x] ∧
-        node x = Id.run (xmssRoot Hashes.blake2 k ⟨key.layer.val, h⟩ (u32 key.tree)) ⦄ := by
+      (∃ x, (r.1.1.val[height ⟨key.layer.val, h⟩]!).val = [x] ∧
+        node x = Id.run (xmssRoot Hashes.blake2 k ⟨key.layer.val, h⟩ (u32 key.tree))) ∧
+      LowerLevels k (positionOf key h) (builtHeight k.mode ⟨key.layer.val, h⟩)
+        (height ⟨key.layer.val, h⟩) r.1.1.val ⦄ := by
   have hk := posRel_positionOf key h
   have hS := hsk.hashes
   unfold sign.tree
@@ -541,13 +575,29 @@ theorem tree_spec {T0 : Type} (inst : trace.Laps T0) (hlap : ∀ s : T0, ∃ r, 
   step with tree_loop_spec signer k hsk key.layer key.tree key.leaf (positionOf key h) hk
     (builtHeight k.mode ⟨key.layer.val, h⟩) { start := live, «end» := full } levels
     (by show full.val ≤ 16; omega) (by show _ ≤ live.val; omega)
-    (by show live.val ≤ full.val; omega) hll ⟨x, hx, hxn⟩
-    as ⟨levels1, hlevels1_len, x1, hx1, hx1n⟩
+    (by show live.val ≤ full.val; omega) hll ⟨x, hx, hxn⟩ ⟨fun j hj => by
+        rw [← hlv] at hj ⊢
+        obtain ⟨hjl, hjn⟩ := hlevels j (by omega)
+        refine ⟨hjl, fun i hi => ?_⟩
+        rw [hjn i hi]
+        refine node_congr _ _ _ _ _ fun m _ hm => hleaves m ?_
+        have e : 2 ^ live.val = 2 ^ (live.val - j) * 2 ^ j := by
+          rw [← Nat.pow_add]
+          congr 1
+          omega
+        rw [e]
+        calc m < (i + 1) * 2 ^ j := hm
+          _ ≤ 2 ^ (live.val - j) * 2 ^ j := Nat.mul_le_mul_right _ (by omega),
+      fun j hbj hj => by
+        have hj' : j < live.val := hj
+        omega⟩
+    as ⟨levels1, hlevels1_len, x1, hx1, hx1n, hlow1⟩
   obtain ⟨⟨t3, sw3⟩, hl3⟩ := hlap sw2
   rw [hl3]
   simp only [bind_ok]
   apply (WP.spec_ok _).mpr
-  refine ⟨by rw [hlevels1_len, full_post], x1, by rw [← full_post]; exact hx1, ?_⟩
+  refine ⟨by rw [hlevels1_len, full_post], ⟨x1, by rw [← full_post]; exact hx1, ?_⟩,
+    by rw [← full_post]; exact hlow1⟩
   rw [hx1n, full_post]
   exact treeSpine_eq_xmssRoot k (positionOf key h)
 

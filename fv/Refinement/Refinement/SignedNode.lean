@@ -59,7 +59,7 @@ theorem signed_node_refines : SignedNodeRefines := by
         (Vector.replicate 18 0))
     exact ⟨pk, out', secret', heq, hpk⟩
   · intro L laps hlap key workers stopwatch h
-    obtain ⟨⟨⟨levels, trace⟩, stopwatch'⟩, heq, hlen, x, hx, hnode⟩ := exists_ok_of_spec
+    obtain ⟨⟨⟨levels, trace⟩, stopwatch'⟩, heq, hlen, ⟨x, hx, hnode⟩, -⟩ := exists_ok_of_spec
       (tree_spec laps hlap signer (seedsOf signer) hsk key (by omega) workers stopwatch)
     refine ⟨levels, trace, stopwatch', x, heq, rootOf_eq levels _ x hlen hx, ?_⟩
     rw [hnode]
