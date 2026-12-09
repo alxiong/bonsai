@@ -34,7 +34,7 @@ The direct finish needs neither T1, T2, L6 nor L7, nor the bounds B4 and B5. VCV
 
 ## Organization in Lean
 
-The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Pilot.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean`, `ROM/Direct.lean`, `ROM/Target.lean`, `ROM/Exhaustion.lean`, `ROM/Digit.lean`, `ROM/Sibling.lean`, `ROM/Oblivious.lean`, `ROM/KeyClasses.lean`, `ROM/KeyHops.lean`, `ROM/SecretsSplit.lean`, `ROM/HiddenQueries.lean`, `ROM/Labels.lean`, `ROM/LabelGames.lean`, `ROM/Deferred.lean`, `ROM/LabelCells.lean`, `ROM/Disclosure.lean` and `ROM/HiddenBound.lean`, with the deterministic statements in `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/SiblingCalls.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean`, `Bonsai/EventSplit.lean`, `Bonsai/Prob.lean`, `Bonsai/Sim.lean`, `Bonsai/Revealed.lean`, `Bonsai/SecretCalls.lean`, `Bonsai/Cells.lean`, `Bonsai/CellsSim.lean` and `Bonsai/CellReads.lean` (with `ROM/CellsNatural.lean`).
+The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean`, `ROM/Direct.lean`, `ROM/Target.lean`, `ROM/Exhaustion.lean`, `ROM/Digit.lean`, `ROM/Sibling.lean`, `ROM/Oblivious.lean`, `ROM/KeyClasses.lean`, `ROM/KeyHops.lean`, `ROM/SecretsSplit.lean`, `ROM/HiddenQueries.lean`, `ROM/Labels.lean`, `ROM/LabelGames.lean`, `ROM/Deferred.lean`, `ROM/LabelCells.lean`, `ROM/Disclosure.lean` and `ROM/HiddenBound.lean`, with the deterministic statements in `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/SiblingCalls.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean`, `Bonsai/EventSplit.lean`, `Bonsai/Prob.lean`, `Bonsai/Sim.lean`, `Bonsai/Revealed.lean`, `Bonsai/SecretCalls.lean`, `Bonsai/Cells.lean`, `Bonsai/CellsSim.lean` and `Bonsai/CellReads.lean` (with `ROM/CellsNatural.lean`).
 
 ### The instrumented experiment
 
@@ -58,7 +58,7 @@ For a winning run, fix a table $f$ that agrees with the final cache. `Bonsai.ext
 2. the point of the honest call is cached and was sampled by an honest owner;
 3. the honestly sampled points of the role have one point per tweak (R5).
 
-`ROM.hCollision_of_collision_of_pre` is this step for the H collisions, given 1 and that `pre` evaluates the honest call.
+`ROM.fhtCollision_of_collision` is this step for a collision of F, H or T, and `ROM.fhtCollision_of_collisionWin` supplies the three facts on the run.
 
 ### Ownership is by sampling
 
@@ -75,13 +75,6 @@ So the honest structure is computed in the phase `pre`, before the adversary run
 | Key guess (K, SK.seed, SK.prf) | `ROM.prEvent_logImplQ_force_le_add` and `ROM.prEvent_secretQueried_logImplQ_force_eq` (`ROM/Oblivious.lean`): for a class of points with a secret part, the random oracle against the oblivious oracle, which stores the class points of honest queries in a side cache whatever their secret part; they agree until a non-honest query has the secret part $s$; `ROM.prEvent_bind_secretQueried_le`: loss $q \cdot \varepsilon$ for a secret that the oblivious run does not use | proven; applied to K, SK.seed and SK.prf in both key modes ([the key hops](#the-key-hops)) | `StateT/UntilBad.lean` (`QueryImpl.AgreeUntilBad`); the construction is that of `RandomOracle/HiddenSeed.lean`, with routing by owner in place of derivation queries |
 | Preimage of a value with a hidden honest input (chain values below the digit, unopened FORS secrets) | honest values as lazily drawn labels of a graph; a query at the point of a node whose child is undrawn is a guess of a fresh label | proven, with constant 1 for both classes and SK.seed together (`ROM.prEvent_mask_conflict_le`, `ROM.prEvent_hiddenQueried_le`; [the hidden-input events](#the-hidden-input-events)) | `StateT/UntilBad.lean` (`QueryImpl.DominatedUntilBad`), `StateT/Measure.lean` (`QueryImpl.Intertwines`), `RandomOracle/Commute.lean`, `OracleComp.expected_credit_of_increments`; the games follow `RandomOracle/{Relabel,Defer}.lean` |
 | FORS coverage | `ROM.prEvent_coveredHit_le` (`ROM/CoverageLemma.lean`): the tags of the class points sampled by honest queries are the history, and the tags of those sampled by non-honest queries are the candidates; for a monotone `covered` and tags of fresh answers with one law, a history of at most $n$ entries covers a candidate with probability at most $q$ times the coverage of the ideal experiment with $n$ independent tags. `ROM.prEvent_pairHit_le` (`ROM/CoveragePairs.lean`): a fresh answer hits an older linked entry, $\varepsilon$ per linked pair of the final log | proven; applied to custody keys (`ROM.coverageBound_custody`, [FORS coverage](proof-coverage.md#b3-in-lean-custody-keys)); regular keys use the form `ROM.prEvent_keptHit_le`, in which only the live digests enter the history (`ROM.coverageBound_regular`, [regular keys](proof-coverage.md#regular-keys)) | `OracleComp.expected_credit_of_increments`, `prEvent_le_tsum_prEvent_mul_cost`; `RandomOracle/ClassIndexedTape.lean` not used (no tape: the potential averages over the draws that are still to come) |
-
-### The pilot: H collisions
-
-`ROM/Pilot.lean` bounds the class "an H query returning an honest node" (hop G3 → G3.1). The tweak of a point is the public seed and address of the H call that evaluates it (`ROM.hTweak`, from `Bonsai.Enc.decode`), and the tag is the 20-byte answer. `ROM.HCollision S s` is the event on a final state `s`: an H call under `S` sampled by an honest owner and another H call under `S` at the same address are cached with the same answer.
-
-- `prEvent_honestUnique_and_hCollision_le`: $\Pr[\text{uniqueness} \wedge \texttt{HCollision}] \le q/2^{160}$, with no hypothesis beyond `Adversary.QueryBound A q qs`.
-- `prEvent_hCollision_le`: $\Pr[\texttt{HCollision}] \le q/2^{160}$ when uniqueness holds on every run.
 
 ### The collision classes of F, H and T
 

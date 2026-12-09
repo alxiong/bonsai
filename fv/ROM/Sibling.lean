@@ -19,7 +19,7 @@ key modes; for a custody key the event is empty.
 The proof uses the designated-target lemma of `ROM/Target.lean`, with the split of the run of
 `ROM/Digit.lean` at the end of the phase before the adversary.
 
-1. **Targets.** The tweak of an H point is its public seed and address (`ROM.hTweak`). The target
+1. **Targets.** The tweak of an H point is its public seed and address (`Sibling.hTweak`). The target
    at the address `A` is the derived sibling `first20(BLAKE2b-512(key = SK.prf, S || label || A))`
    (`siblingTarget`), read from the cache at the end of the phase.
 2. **The target is sampled before the adversary runs.** The phase evaluates the tree on the path
@@ -45,6 +45,23 @@ open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 attribute [local irreducible] allPositions
 
 namespace Sibling
+
+/-- The tweak of a point in the role H: the public seed and the address of the H call that
+evaluates the point. Other points have no tweak. -/
+def hTweak : Point → Option (Node × Address)
+  | .blake2s input =>
+    match Enc.decode Enc.zeroNode (.blake2s input) with
+    | some (.H S A _ _) => some (S, A)
+    | _ => none
+  | _ => none
+
+/-- The tweak of an H call is its public seed and its address. -/
+theorem hTweak_point (S : Node) (A : Address) (L R : Node) :
+    hTweak (Call.H S A L R).point = some (S, A) := by
+  change (match Enc.decode Enc.zeroNode (Call.H S A L R).point with
+    | some (.H S A _ _) => some (S, A)
+    | _ => none) = _
+  rw [Enc.decode_H]
 
 /-- **The designated target of an H address**, under the hash family `H` for the seeds `k`: the
 value that the key derives from SK.prf for that address. At the address of a derived sibling it is
@@ -190,8 +207,8 @@ theorem prEvent_residualWin_siblingPreimage_le {mode : Mode} {A : Adversary} {q 
     Pr{let z ← directRun mode A}[ResidualWin .siblingPreimage z] ≤ q / 2 ^ 160 := by
   unfold directRun
   rw [instrumented_eq_prefix_bind]
-  have h := prEvent_bind_targetHit_le (honest := Owner.honest) (tw := hTweak)
-    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le' point v)
+  have h := prEvent_bind_targetHit_le (honest := Owner.honest) (tw := Sibling.hTweak)
+    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v)
     (instrumentedPrefix mode Digit.directPre) (instrumentedSuffix A fun _ => pure ()) (q := q)
     (Digit.isQueryBoundP_instrumentedSuffix hA _) logged_empty
     (fun x s₁ => Sibling.siblingTarget (Hashes.ofTable (tableOf s₁.cache)) x.2.2.toSeeds)

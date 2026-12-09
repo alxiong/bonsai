@@ -74,8 +74,7 @@ fv/
     Collision.lean           -- the random oracle with owners; collisions at honest points (generic, proof-direct.md)
     Presample.lean           -- sampling the random oracle in advance (generic)
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
-    Pilot.lean               -- the pilot: H collisions at honest points (G3 → G3.1)
-    Collisions.lean          -- joint tweak of F, H and T; provenance of the honestly sampled points
+    Collisions.lean          -- joint tweak of F, H and T; the node of an answer (`nodeTag`); provenance of the honestly sampled points
     CollisionBound.lean      -- R5 on the run; the collision classes of F, H and T (custody)
     R.lean                   -- R1 to R5
     Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md (header only; the proof is in the Coverage* modules)

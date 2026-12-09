@@ -752,7 +752,7 @@ theorem prEvent_residualWin_digitCollision_le {mode : Mode} {A : Adversary} {q q
   unfold directRun
   rw [instrumented_eq_prefix_bind]
   have h := prEvent_bind_targetHit_le (honest := Owner.honest) (tw := Digit.digitTweak)
-    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le' point v)
+    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v)
     (instrumentedPrefix mode Digit.directPre) (instrumentedSuffix A fun _ => pure ()) (q := q)
     (Digit.isQueryBoundP_instrumentedSuffix hA _) logged_empty
     (fun x s₁ => Digit.digitTarget (Hashes.ofTable (tableOf s₁.cache)) x.2.2.toSeeds)

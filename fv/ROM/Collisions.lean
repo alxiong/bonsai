@@ -1,5 +1,6 @@
-import ROM.Pilot
+import ROM.Instrumented
 import Bonsai.Calls
+import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # Collisions of F, H and T at honest points: the oracle side
@@ -12,9 +13,10 @@ Plan: `fv/plans/proof-direct.md` (organization in Lean); `fv/plans/lemmas.md` (R
 
 - `callTweak S` is the joint tweak of the roles F, H and T for the key with public seed `S`: the
   role and address of the call under `S` that evaluates a point (`Bonsai.Enc.decode S`). The
-  calls of the other roles of the key have no tweak. `prEvent_nodeTag_le'` is the uniformity of
-  the 20-byte node of a fresh answer at every point, with `prEvent_first20_le` for the 64-byte
-  answers.
+  calls of the other roles of the key have no tweak.
+- `nodeTag` is the 20-byte node that the specification reads from an answer, the tag of every
+  collision and target event of the direct finish. `prEvent_nodeTag_le` is its uniformity for a
+  fresh answer at every point, with `prEvent_first20_le` for the 64-byte answers.
 - `FHTCollision S s` is the event on a final state, and `fhtCollision_of_collision` obtains it
   from a `Bonsai.Collision` under a table that agrees with the cache.
 - **Provenance.** `Natural.sampled_mem_trace`: the points that a run of a specification function
@@ -59,6 +61,16 @@ theorem callTweak_of_not_isTweaked {S : Node} {c : Call} (hS : Enc.OfSeed S c)
   rw [callTweak, Enc.decode_point S c (Enc.decodable_of_ofSeed hS)]
   cases c <;> simp_all [IsTweaked, Enc.role]
 
+/-! ## The node of an answer -/
+
+/-- The 20-byte node that the specification reads from an answer: the answer itself for BLAKE2s,
+and `first20` of the 64-byte answer for BLAKE2b. -/
+def nodeTag : (point : Point) → point.Out → Node
+  | .blake2s _, out => out
+  | .blake2b _, out => first20 out
+  | .blake2bKey40 _ _, out => first20 out
+  | .blake2bKey20 _ _, out => first20 out
+
 set_option maxRecDepth 8192 in
 /-- `first20` of 64 uniform bytes takes each value with probability at most `2^-160`. -/
 theorem prEvent_first20_le (v : Node) :
@@ -94,7 +106,7 @@ theorem prEvent_first20_le (v : Node) :
 
 /-- The node of a fresh answer takes each value with probability at most `2^-160`, at every
 point. -/
-theorem prEvent_nodeTag_le' (point : Point) (v : Node) :
+theorem prEvent_nodeTag_le (point : Point) (v : Node) :
     Pr{let u ← ($ᵗ hashSpec.Range point : ProbComp (hashSpec.Range point))}[nodeTag point u = v] ≤
       1 / 2 ^ 160 := by
   rcases point with input | input | ⟨key, input⟩ | ⟨key, input⟩
@@ -529,7 +541,7 @@ theorem prEvent_le_of_fhtCollision (hA : A.QueryBound q qs)
   simp only [simulateQ_bind, StateT.run_bind, ownedRomImpl_run_liftM, bind_map_left]
   refine prEvent_bind_le_of_forall_le _ _ _ fun K => prEvent_bind_le_of_forall_le _ _ _ fun S => ?_
   have h := prEvent_honestCollision_le (honest := Owner.honest) (tw := callTweak S)
-    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le' point v) _
+    (tag := nodeTag) (ε := 1 / 2 ^ 160) (fun point _ v => prEvent_nodeTag_le point v) _
     (isQueryBoundP_instrumentedBody hA mode pre post K S)
   rw [mul_one_div] at h
   refine (prEvent_mono_of_support _ _ _ fun z hz hEz => ?_).trans h
