@@ -20,7 +20,9 @@ of ENC4.
   (`OfSeed S`), and for every call other than a T call with another seed when
   `S.toArray ≠ messageLabel`. `point_injOn`, `point_injOn_ofSeed` and `point_inj` give
   injectivity of `Call.point`. `T_point_eq_I` shows that a T call whose public seed is the
-  message label shares its point with an I call.
+  message label shares its point with an I call. `blake2s_of_decode_G` shows that a point that
+  decodes to a digit-hash call is a point of BLAKE2s, relative to every public seed; `Returns`
+  states a property of every value that a reader returns.
 * ENC3: the input sizes of the ten calls (`F_size` to `sibling_size`, `parameterBlock_size`) and
   the first block of F, H and T (`F_firstBlock`, `H_firstBlock`, `T_firstBlock`).
 * ENC4 (tweaks only): `tweak` is the role and address of the five calls that take an address;
@@ -762,6 +764,99 @@ theorem tweak_eq_of_point_eq {S : Node} {c c' : Call} (hc : Decodable S c)
     (hc' : Decodable S c') (h : c.point = c'.point) : tweak c = tweak c' := by
   obtain rfl := point_injOn S hc hc' h
   rfl
+
+/-! ## The primitive of a digit-hash point (R1) -/
+
+section Returns
+
+variable {α β : Type}
+
+/-- Every value that the reader `p` returns satisfies `Q`. -/
+def Returns (Q : α → Prop) (p : Reader α) : Prop := ∀ l a r, p l = some (a, r) → Q a
+
+theorem returns_pure {Q : α → Prop} {a : α} (h : Q a) : Returns Q (pure a : Reader α) := by
+  intro l b r hb
+  rw [Reader.pure_apply] at hb
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
+  exact h
+
+theorem returns_bind {Q : β → Prop} {p : Reader α} {f : α → Reader β}
+    (h : ∀ a, Returns Q (f a)) : Returns Q (p >>= f) := by
+  intro l b r hb
+  cases hp : p l with
+  | none =>
+    rw [Reader.bind_none hp] at hb
+    cases hb
+  | some ar =>
+    obtain ⟨a, r'⟩ := ar
+    rw [Reader.bind_apply hp] at hb
+    exact h a _ _ _ hb
+
+theorem Returns.run {Q : α → Prop} {p : Reader α} (h : Returns Q p) {l : List UInt8} {a : α}
+    (hr : Reader.run p l = some a) : Q a := by
+  unfold Reader.run at hr
+  split at hr
+  · rename_i a' hp
+    obtain rfl := Option.some.inj hr
+    exact h _ _ _ hp
+  · cases hr
+
+/-- A value of the first of two alternatives, or of the second. -/
+theorem orElse_cases {x y : Option α} {a : α} (h : (x <|> y) = some a) :
+    x = some a ∨ y = some a := by
+  cases x with
+  | none => exact .inr (by simpa using h)
+  | some b => exact .inl (by simpa using h)
+
+/-- The decoder returns no digit-hash call at a point of BLAKE2b, keyed or not. -/
+theorem role_ne_G_of_decode {S₀ : Node} {p : Point} (hp : ∀ i, p ≠ .blake2s i) {c : Call}
+    (h : decode S₀ p = some c) : role c ≠ .G := by
+  have hD : Returns (fun c => role c ≠ .G) parseD := by
+    unfold parseD
+    repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+  have hT : Returns (fun c => role c ≠ .G) (parseT S₀) := by
+    unfold parseT
+    repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+  have hI : Returns (fun c => role c ≠ .G) parseI := by
+    unfold parseI
+    repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+  cases p with
+  | blake2s i => exact absurd rfl (hp i)
+  | blake2b i =>
+    have h' : decodeBlake2b S₀ i.toList = some c := h
+    unfold decodeBlake2b at h'
+    split at h'
+    · obtain rfl := Option.some.inj h'
+      simp [role]
+    · split at h'
+      · exact hD.run h'
+      · rcases orElse_cases h' with h' | h'
+        · exact hT.run h'
+        · exact hI.run h'
+  | blake2bKey40 K i =>
+    have h' : Reader.run (parseSeed K) i.toList = some c := h
+    refine Returns.run (Q := fun c => role c ≠ .G) ?_ h'
+    unfold parseSeed
+    repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+  | blake2bKey20 prf i =>
+    have h' : (Reader.run (parseSibling prf) i.toList <|>
+        Reader.run (parseRandomizer prf) i.toList) = some c := h
+    rcases orElse_cases h' with h' | h'
+    · refine Returns.run (Q := fun c => role c ≠ .G) ?_ h'
+      unfold parseSibling
+      repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+    · refine Returns.run (Q := fun c => role c ≠ .G) ?_ h'
+      unfold parseRandomizer
+      repeat (first | exact returns_pure (by simp [role]) | refine returns_bind fun _ => ?_)
+
+/-- **A point that decodes to a digit-hash call is a point of BLAKE2s** (R1), relative to every
+public seed. -/
+theorem blake2s_of_decode_G {S₀ : Node} {p : Point} {S : Node} {A : Address} {V : Node}
+    {c : UInt32} (h : decode S₀ p = some (.G S A V c)) : ∃ i, p = .blake2s i := by
+  by_contra hp
+  exact role_ne_G_of_decode (fun i hi => hp ⟨i, hi⟩) h rfl
+
+end Returns
 
 /-! ## The encodings are injective (ENC1) -/
 

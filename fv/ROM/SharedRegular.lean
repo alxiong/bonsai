@@ -20,15 +20,14 @@ accepted digest point has a non-honest owner, is at most `q / (2^160 - (q + 2^32
 
 **The two potentials charge different queries.** The potential of the accepted randomizers
 (`ROM.Coverage.guessPot`) grows, in expectation, only at a fresh answer at a point of the digest
-D: a fresh answer at another point adds no live pair (`guessPot_record_le`). The potential of the
-target hits charges the fresh answers at the points that are not message-dependent
-(`ROM.Shared.JointHit`). So the two events are bounded by expectations of counts of disjoint sets
-of queries of the adversary:
+D: a fresh answer at another point adds no live pair (`ROM.Coverage.guessPot_record_le`). The
+potential of the target hits charges the fresh answers at the points that are not
+message-dependent (`ROM.Shared.JointHit`). So the two events are bounded by expectations of
+counts of disjoint sets of queries of the adversary:
 
-- `expected_guessCount_le`: `guessPot + w/2^9 · (q − #D)` has non-increasing expectation over the
-  adversary's stage, where `#D` is the number of digest points with a non-honest owner
-  (`otherDigests`). It is `ROM.Coverage.expected_guessPot_le` with the count of the digest queries
-  in place of the number of all hash queries.
+- `ROM.Coverage.expected_guessCount_le` (`ROM/CoverageRegularGuess.lean`):
+  `guessPot + w/2^9 · (q − #D)` has non-increasing expectation over the adversary's stage, where
+  `#D` is the number of digest points with a non-honest owner (`ROM.Coverage.otherDigests`).
 - `prEvent_badAt_le_tsum`: hence the probability of the event is at most the expectation of
   `w/2^9 · #D` at the end of the stage, and at the end of the run
   (`prEvent_suffix_badAt_le_tsum`).
@@ -45,222 +44,13 @@ namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Coverage
 
-/-- An expectation over a first stage is at most the expectation, over the first stage and a
-continuation, of a functional that dominates it on every outcome of the continuation. -/
-theorem tsum_prEvent_le_bind {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
-    (φ : α → ℝ≥0∞) (ψ : β → ℝ≥0∞) (h : ∀ a ∈ support mx, ∀ b ∈ support (f a), φ a ≤ ψ b) :
-    ∑' a, Pr{let u ← mx}[u = a] * φ a ≤ ∑' b, Pr{let u ← mx >>= f}[u = b] * ψ b := by
-  rw [tsum_prEvent_bind_mul]
-  refine tsum_le_tsum fun a => ?_
-  by_cases ha : a ∈ support mx
-  · refine mul_le_mul_right ?_ _
-    refine le_trans (le_of_eq (tsum_prEvent_mul_of_const_on_support (f a) (f := fun _ => φ a)
-      fun _ _ => rfl).symm) (tsum_le_tsum fun b => ?_)
-    by_cases hb : b ∈ support (f a)
-    · exact mul_le_mul_right (h a ha b hb) _
-    · simp [prEvent_eq_zero_of_not_mem_support _ hb]
-  · simp [prEvent_eq_zero_of_not_mem_support _ ha]
-
 namespace Coverage
 
 attribute [local irreducible] allPositions
 
 variable {sk : SecretKey} {signed : List Bytes} {s : OwnedCache Owner hashSpec} {w : ℝ≥0∞}
 
-/-! ## The digest points of the adversary -/
-
-/-- The number of logged digest points with a non-honest owner. -/
-def otherDigests (S : Node) (s : OwnedCache Owner hashSpec) : ℕ :=
-  s.log.countP fun e => !Owner.honest e.1 && isRole S .D e.2
-
-theorem otherDigests_le_otherCount (S : Node) (s : OwnedCache Owner hashSpec) :
-    otherDigests S s ≤ otherCount Owner.honest s :=
-  List.countP_mono_left fun e _ h => by
-    simp only [Bool.and_eq_true] at h
-    exact h.1
-
-theorem otherDigests_record (S : Node) (o : Owner) (p : Point) (u : p.Out) :
-    otherDigests S (s.record o p u) =
-      otherDigests S s + if (!Owner.honest o && isRole S .D p) = true then 1 else 0 := by
-  change List.countP _ ((o, p) :: s.log) = _
-  rw [List.countP_cons, otherDigests]
-
-/-- A longer log has at least as many digest points with a non-honest owner. -/
-theorem otherDigests_mono (S : Node) {s s' : OwnedCache Owner hashSpec} (h : s.log <:+ s'.log) :
-    otherDigests S s ≤ otherDigests S s' :=
-  h.sublist.countP_le
-
-/-- Entries with honest owners add no digest point with a non-honest owner. -/
-theorem otherDigests_of_honest (S : Node) {s s' : OwnedCache Owner hashSpec}
-    {ext : List (Owner × Point)} (hlog : s'.log = ext ++ s.log)
-    (hext : ∀ e ∈ ext, e.1.honest = true) : otherDigests S s' = otherDigests S s := by
-  unfold otherDigests
-  rw [hlog, List.countP_append, Nat.add_eq_right]
-  refine List.countP_eq_zero.mpr fun e he => ?_
-  simp [hext e he]
-
-/-! ## One fresh answer -/
-
-/-- **A fresh answer at a point that is no digest point does not raise the potential**: it adds
-no live pair. -/
-theorem guessPot_record_le (h : RegInv sk signed s) (o : Owner) {p : Point}
-    (hp : s.cache p = none) (hD : ∀ R x, p ≠ dPt sk R x) (u : p.Out) :
-    guessPot sk w signed (s.record o p u) ≤ guessPot sk w signed s := by
-  classical
-  have hs' : Sound (s.record o p u) := sound_record h.sound hp u
-  have hlog : s.log <:+ (s.record o p u).log := List.suffix_cons _ _
-  have hc : s.cache ≤ (s.record o p u).cache := QueryCache.le_cacheQuery _ hp
-  by_cases hd' : Dirty sk (s.record o p u)
-  · simp [guessPot, hd']
-  have hd : ¬ Dirty sk s := fun hd => hd' (hd.mono hlog hc)
-  have hn := pairs_record_le (· ∉ signed) h.sound hp u hd'
-  have hno : ¬ ∃ R x, p = dPt sk R x ∧ LiveD (asDigest p u) := fun ⟨R, x, hpx, _⟩ => hD R x hpx
-  rw [ite_eq_right hno, add_zero] at hn
-  simp only [guessPot, hd', hd, ↓reduceIte]
-  refine add_le_add ?_ (mul_le_mul_right (Nat.cast_le.mpr hn) w)
-  by_cases hb : ∃ M ∈ signed, BadAt sk (s.record o p u) M
-  · obtain ⟨M, hM, hbM⟩ := hb
-    obtain ⟨r, hr⟩ := h.settled M hM
-    rw [ite_eq_left (⟨M, hM, hbM.of_le hr h.sound hs' hlog hc⟩ : ∃ M ∈ signed, BadAt sk s M)]
-    split <;> simp
-  · rw [ite_eq_right hb]
-    exact zero_le
-
-/-- The potential of the accepted randomizers with the budget of the digest queries: `guessPot`,
-and `w / 2^9` for every digest query that the adversary has left out of `q`. -/
-noncomputable def guessCount (sk : SecretKey) (w : ℝ≥0∞) (q : ℕ) (signed : List Bytes)
-    (s : OwnedCache Owner hashSpec) : ℝ≥0∞ :=
-  guessPot sk w signed s + w * (1 / 2 ^ 9) * ((q - otherDigests sk.S s : ℕ) : ℝ≥0∞)
-
-/-- **One hash query of the adversary** does not raise the expectation of `guessCount`: a fresh
-answer at a digest point raises `guessPot` by at most `w / 2^9` in expectation and uses one unit
-of the budget, and a fresh answer elsewhere raises nothing. -/
-theorem guessCount_step_le (h : RegInv sk signed s) (p : Point) {q : ℕ}
-    (hq : otherCount Owner.honest s < q) :
-    ∑' z, Pr{let u ← (ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s}[u = z] *
-        guessCount sk w q signed z.2 ≤ guessCount sk w q signed s := by
-  cases hp : s.cache p with
-  | some u => rw [ownedRomImpl_run_of_some _ hp, tsum_prEvent_pure_mul]
-  | none =>
-    have h1 := guessPot_step_le (w := w) h .adversary p
-    rw [ownedRomImpl_run_of_none _ hp, tsum_prEvent_map_mul] at h1 ⊢
-    dsimp only at h1 ⊢
-    unfold guessCount
-    by_cases hD : isRole sk.S .D p = true
-    · have hcount : ∀ u : p.Out, otherDigests sk.S (s.record .adversary p u) =
-          otherDigests sk.S s + 1 := fun u => by
-        rw [otherDigests_record]
-        simp [hD, Owner.honest]
-      have hlt : otherDigests sk.S s < q := (otherDigests_le_otherCount _ _).trans_lt hq
-      simp only [hcount, mul_add]
-      rw [tsum_add, tsum_uniform_mul_const (spec := hashSpec) p]
-      refine (add_le_add h1 le_rfl).trans (le_of_eq ?_)
-      obtain ⟨k, hk⟩ : ∃ k, q - otherDigests sk.S s = k + 1 :=
-        ⟨q - otherDigests sk.S s - 1, by omega⟩
-      rw [show q - (otherDigests sk.S s + 1) = k by omega, hk, Nat.cast_add, Nat.cast_one,
-        mul_add, mul_one, add_assoc, add_comm (w * (1 / 2 ^ 9))]
-    · have hcount : ∀ u : p.Out, otherDigests sk.S (s.record .adversary p u) =
-          otherDigests sk.S s := fun u => by
-        rw [otherDigests_record]
-        simp [hD]
-      simp only [hcount, mul_add]
-      rw [tsum_add, tsum_uniform_mul_const (spec := hashSpec) p]
-      refine add_le_add ?_ le_rfl
-      refine (tsum_le_tsum fun u => mul_le_mul_right (guessPot_record_le h _ hp
-        (fun R x hpx => hD (by rw [hpx]; exact isRole_dPt R x)) u) _).trans
-        (tsum_uniform_mul_const (spec := hashSpec) p _).le
-
 /-! ## The adversary's stage -/
-
-/-- **The expected potential at the end of the adversary's stage, with the count of the digest
-queries.** The expectation of `guessCount` does not grow over the adversary's stage. This is
-`ROM.Coverage.expected_guessPot_le` with the number of digest queries in place of the number of
-all hash queries. -/
-theorem expected_guessCount_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ ⊤)
-    (hwq : 1 / 2 ^ 160 ≤ 1 / 2 ^ 9 * w * (1 - ((q + 2 ^ 32 : ℕ) : ℝ≥0∞) / 2 ^ 160))
-    {α : Type} (oa : OracleComp (gameSpec + signSpec) α) {n : ℕ}
-    (hn : IsQueryBoundP oa (isHashQuery · = true) n) (h : RegInv sk signed s)
-    (hq : otherCount Owner.honest s + n ≤ q) :
-    ∑' z, Pr{let u ← advRun sk oa s}[u = z] *
-        guessCount sk w q (signed ++ z.1.2.map (·.1)) z.2 ≤ guessCount sk w q signed s := by
-  induction oa using OracleComp.inductionOn generalizing n signed s with
-  | pure a =>
-    have hp : advRun sk (pure a : OracleComp (gameSpec + signSpec) α) s = pure ((a, []), s) := by
-      simp [advRun, runWithLoggedOracle_def]
-    rw [hp, tsum_prEvent_pure_mul]
-    simp
-  | query_bind t k ih =>
-    rw [isQueryBoundP_query_bind_iff] at hn
-    obtain ⟨hpos, hk⟩ := hn
-    rcases t with (m | p) | M
-    · have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) n := fun u => hk u
-      rw [advRun_ambient sk (.inl m) (.inl m) id (by simp [advTagImpl]), tsum_prEvent_bind_mul,
-        ownedRomImpl_run_inl, tsum_prEvent_map_mul]
-      exact (tsum_le_tsum fun u => mul_le_mul_right (ih _ (hk' u) h hq) _).trans
-        (tsum_prEvent_mul_of_const_on_support _ fun _ _ => rfl).le
-    · have hn0 : 0 < n := hpos.resolve_left (by simp [isHashQuery])
-      have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) (n - 1) := fun u => hk u
-      rw [advRun_ambient sk (.inr p) (.inr (.adversary, p)) id (by simp [advTagImpl]),
-        tsum_prEvent_bind_mul]
-      have hstep : ∑' z₁, Pr{let u ← (ownedRomImpl Owner hashSpec
-          (.inr (.adversary, p))).run s}[u = z₁] *
-            (∑' z, Pr{let u ← advRun sk (k (id z₁.1)) z₁.2}[u = z] *
-              guessCount sk w q (signed ++ z.1.2.map (·.1)) z.2) ≤
-          ∑' z₁, Pr{let u ← (ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s}[u = z₁] *
-            guessCount sk w q signed z₁.2 := by
-        refine tsum_le_tsum fun z₁ => ?_
-        by_cases hz : z₁ ∈ support ((ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s)
-        · refine mul_le_mul_right ?_ _
-          rcases step_cases _ s hz with he | ⟨o, x, u, ht, hx, he⟩
-          · refine ih _ (hk' _) (he ▸ h) ?_
-            rw [he]
-            omega
-          · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Sum.inr.inj ht)
-            refine ih _ (hk' _) ?_ ?_
-            · rw [he]
-              exact regInv_ext (ext := [(.adversary, p)]) h (sound_record h.sound hx u)
-                (QueryCache.le_cacheQuery _ hx) rfl fun e he => by
-                  rw [List.mem_singleton.mp he]
-                  rfl
-            · rw [he, otherCount_record]
-              simp only [Owner.honest, Bool.false_eq_true, ↓reduceIte]
-              omega
-        · exact (mul_eq_zero_of_left (prEvent_eq_zero_of_not_mem_support _ hz) _).le.trans zero_le
-      exact hstep.trans (guessCount_step_le h p (by omega))
-    · have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) n := fun u => hk u
-      rw [advRun_sign, tsum_prEvent_bind_mul]
-      have hstep : ∑' z₁, Pr{let u ← (simulateQ (ownedRomImpl Owner hashSpec)
-          (ownedSigningOracle sk M)).run s}[u = z₁] *
-            (∑' z, Pr{let u ← (fun z' : (α × QueryLog signSpec) × OwnedCache Owner hashSpec =>
-                ((z'.1.1, ⟨M, z₁.1⟩ :: z'.1.2), z'.2)) <$> advRun sk (k z₁.1) z₁.2}[u = z] *
-              guessCount sk w q (signed ++ z.1.2.map (·.1)) z.2) ≤
-          ∑' z₁, Pr{let u ← (simulateQ (ownedRomImpl Owner hashSpec)
-            (ownedSigningOracle sk M)).run s}[u = z₁] *
-            (guessPot sk w (signed ++ [M]) z₁.2 +
-              w * (1 / 2 ^ 9) * ((q - otherDigests sk.S s : ℕ) : ℝ≥0∞)) := by
-        refine tsum_le_tsum fun z₁ => ?_
-        by_cases hz : z₁ ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
-            (ownedSigningOracle sk M)).run s)
-        · refine mul_le_mul_right ?_ _
-          rw [tsum_prEvent_map_mul]
-          have hc := otherCount_le_of_mem_support_run Owner.honest
-            (isQueryBoundP_tagged_of_honest Owner.honest (o := .sign) rfl (signingOracle sk M))
-            s hz
-          obtain ⟨-, ext, hlog, hown⟩ :=
-            tagged_run Owner.sign (signingOracle sk M) (a := z₁.1) (s' := z₁.2) hz
-          have hcount : otherDigests sk.S z₁.2 = otherDigests sk.S s :=
-            otherDigests_of_honest sk.S hlog fun e he => by rw [(hown e he).1]; rfl
-          have hih := ih _ (hk' z₁.1) (regInv_sign hmode h M hz) (by omega)
-          unfold guessCount at hih
-          rw [hcount] at hih
-          refine le_trans (le_of_eq ?_) hih
-          refine tsum_congr fun z => ?_
-          simp [guessCount]
-        · simp [prEvent_eq_zero_of_not_mem_support _ hz]
-      refine hstep.trans ?_
-      simp only [mul_add]
-      rw [tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
-      exact add_le_add (guessPot_sign_le hmode h M (by omega) hw hwq) le_rfl
 
 /-- **A prepared randomizer is accepted, with the count of the digest queries.** From a state
 without message-dependent points and with no entry of the adversary, for an adversary with at
@@ -283,15 +73,16 @@ theorem prEvent_badAt_le_tsum (hmode : sk.mode = .regular) {α : Type}
   rw [Nat.cast_pow, Nat.cast_ofNat] at hwq
   have hw' : (2 : ℝ≥0∞) ^ 9 / m * (1 / 2 ^ 9) = 1 / (m : ℝ≥0∞) := by
     rw [mul_comm, Numerics.Num3.weight_cancel h29 h29T m]
-  have hexp := expected_guessCount_le (w := 2 ^ 9 / m) (q := q) hmode
+  have hd0 : otherDigests sk.S s = 0 :=
+    Nat.le_zero.mp ((otherDigests_le_otherCount _ _).trans hq.le)
+  have hexp := expected_guessCount_le (w := 2 ^ 9 / m) (q := q) (b := q) hmode
     (ENNReal.div_ne_top h29T (Nat.cast_ne_zero.mpr hm0)) hwq oa hn h (by rw [hq, zero_add])
+    (by rw [hd0, zero_add])
   have h0 : guessPot sk (2 ^ 9 / m) [] s = 0 := by
     have hb : ¬ ∃ M ∈ ([] : List Bytes), BadAt sk s M := by simp
     unfold guessPot
     rw [hp, ite_eq_right hb]
     simp
-  have hd0 : otherDigests sk.S s = 0 :=
-    Nat.le_zero.mp ((otherDigests_le_otherCount _ _).trans hq.le)
   unfold guessCount at hexp
   rw [h0, zero_add, hd0, Nat.sub_zero, hw'] at hexp
   simp only [mul_add] at hexp

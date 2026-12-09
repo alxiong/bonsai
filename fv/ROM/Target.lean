@@ -47,9 +47,12 @@ and needs a potential whose steps are bounded in expectation; VCVio's
 experiment up to the end of the honest phase before the adversary, and the target of a digit-hash
 address is the digit hash of the accepted counter, read from the cache at that point.
 
-**Proof.** The potential argument of `ROM/Collision.lean` (`expected_credit_of_increments`) with
-the potential `ε` times the number of non-honest entries sampled since `s₀`
-(`freshOtherCount`).
+**Proof.** A potential argument (`ROM.Credit` of `ROM/Collision.lean`). `credit_freshHit` is the
+potential: for a class `cls` of points that contains every point at which a hit is possible, `ε`
+times the number of non-honest entries at class points sampled since `s₀` (`freshClassCount`).
+`prEvent_freshHit_le` takes the class of all points, and bounds the count by the number of
+non-honest entries sampled since `s₀` (`freshOtherCount`). `ROM/JointPotential.lean` adds the
+potential of a proper class to the potential of another event.
 
 **Constant.** `1 * q * ε`.
 -/
@@ -104,13 +107,19 @@ hold. -/
 def freshOtherCount (s₀ s : OwnedCache Ω spec) : ℕ :=
   s.log.countP fun e => !honest e.1 && (s₀.cache e.2).isNone
 
+/-- The number of entries with non-honest owners at points of the class `cls` that the cache of
+`s₀` does not hold. -/
+def freshClassCount (cls : ι → Bool) (s₀ s : OwnedCache Ω spec) : ℕ :=
+  s.log.countP fun e => !honest e.1 && (s₀.cache e.2).isNone && cls e.2
+
 /-- The bad event of the potential argument: the log names a point that is not cached, or there
 is a fresh hit. -/
 def FreshBad (s₀ : OwnedCache Ω spec) (hit : (t : ι) → spec.Range t → Prop)
     (s : OwnedCache Ω spec) : Prop :=
   ¬ s.Logged ∨ FreshHit honest s₀ hit s
 
-variable {honest} {s₀ s : OwnedCache Ω spec} {hit : (t : ι) → spec.Range t → Prop}
+variable {honest} {cls : ι → Bool} {s₀ s : OwnedCache Ω spec}
+  {hit : (t : ι) → spec.Range t → Prop}
 
 /-- A state whose logged points are cached has no entry at a point that its own cache does not
 hold. -/
@@ -118,6 +127,30 @@ theorem freshOtherCount_self (hs₀ : s₀.Logged) : freshOtherCount honest s₀
   refine List.countP_eq_zero.mpr fun e he => ?_
   obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp (hs₀ e he)
   simp [hu]
+
+variable (honest cls) in
+/-- The fresh samples of non-honest owners at class points are among the samples of non-honest
+owners at class points. -/
+theorem freshClassCount_le (s₀ s : OwnedCache Ω spec) :
+    freshClassCount honest cls s₀ s ≤ s.log.countP fun e => !honest e.1 && cls e.2 :=
+  List.countP_mono_left fun e _ h => by
+    simp only [Bool.and_eq_true] at h ⊢
+    exact ⟨h.1.1, h.2⟩
+
+variable (honest cls) in
+/-- The fresh samples of non-honest owners at class points are among the fresh samples of
+non-honest owners. -/
+theorem freshClassCount_le_freshOtherCount (s₀ s : OwnedCache Ω spec) :
+    freshClassCount honest cls s₀ s ≤ freshOtherCount honest s₀ s :=
+  List.countP_mono_left fun e _ h => by
+    simp only [Bool.and_eq_true] at h ⊢
+    exact h.1
+
+/-- A state whose logged points are cached has no entry at a class point that its own cache does
+not hold. -/
+theorem freshClassCount_self (hs₀ : s₀.Logged) : freshClassCount honest cls s₀ s₀ = 0 :=
+  Nat.eq_zero_of_le_zero
+    ((freshClassCount_le_freshOtherCount honest cls s₀ s₀).trans_eq (freshOtherCount_self hs₀))
 
 theorem not_freshBad_self (hs₀ : s₀.Logged) : ¬ FreshBad honest s₀ hit s₀ := by
   rintro (h | ⟨e, he, -, hnone, -⟩)
@@ -133,6 +166,14 @@ theorem freshOtherCount_record (u : spec.Range x) :
   change List.countP _ ((o, x) :: s.log) = _
   rw [List.countP_cons, freshOtherCount]
 
+variable (honest cls s₀) in
+theorem freshClassCount_record (u : spec.Range x) :
+    freshClassCount honest cls s₀ (s.record o x u) =
+      freshClassCount honest cls s₀ s +
+        if (!honest o && (s₀.cache x).isNone && cls x) = true then 1 else 0 := by
+  change List.countP _ ((o, x) :: s.log) = _
+  rw [List.countP_cons, freshClassCount]
+
 /-- A fresh hit after one fresh sample, from a state without one, is at the new entry. -/
 theorem freshHit_record (hs : s.Logged) (hx : s.cache x = none)
     (hclean : ¬ FreshHit honest s₀ hit s) {u : spec.Range x}
@@ -147,50 +188,57 @@ theorem freshHit_record (hs : s.Logged) (hx : s.cache x = none)
 
 variable [∀ t, SampleableType (spec.Range t)] {ε : ℝ≥0∞}
 
-/-- **One step of the charging argument.** From a state that is not bad, one query makes the state
-bad with probability at most `w`, and raises the potential `ε * freshOtherCount` by at least `w`
-on every outcome. -/
-theorem freshBad_step
+/-- **The potential of fresh hits, charged at class points.** Let a uniform answer at any point
+satisfy `hit` with probability at most `ε`, and let `hit` hold only at points of the class `cls`.
+Then `ε` times the number of fresh samples of non-honest owners at class points is a potential
+for a fresh hit. -/
+theorem credit_freshHit
     (hε : ∀ t, Pr{let u ← ($ᵗ spec.Range t : ProbComp (spec.Range t))}[hit t u] ≤ ε)
-    (t : (unifSpec + ownedSpec Ω spec).Domain) (s : OwnedCache Ω spec)
-    (hs : ¬ FreshBad honest s₀ hit s) :
-    ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[FreshBad honest s₀ hit z.2] ≤ w ∧
-      ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
-        w + ε * freshOtherCount honest s₀ s ≤ ε * freshOtherCount honest s₀ z.2 := by
-  have hlog : s.Logged := by_contra fun h => hs (.inl h)
-  have hclean : ¬ FreshHit honest s₀ hit s := fun h => hs (.inr h)
-  have hsame : (∀ z ∈ support ((ownedRomImpl Ω spec t).run s), z.2 = s) →
-      ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[FreshBad honest s₀ hit z.2] ≤ w ∧
-        ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
-          w + ε * freshOtherCount honest s₀ s ≤ ε * freshOtherCount honest s₀ z.2 := fun h =>
-    ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz => by rw [h z hz]; exact hs).le,
-      fun z hz => by rw [h z hz, zero_add]⟩
-  rcases t with n | ⟨o, x⟩
-  · refine hsame fun z hz => ?_
-    rw [ownedRomImpl_run_inl, support_map] at hz
-    obtain ⟨_, -, rfl⟩ := hz
-    rfl
-  cases hx : s.cache x with
-  | some u =>
-    refine hsame fun z hz => ?_
-    rw [ownedRomImpl_run_of_some o hx, support_pure, Set.mem_singleton_iff] at hz
-    rw [hz]
-  | none =>
-    rw [ownedRomImpl_run_of_none o hx]
-    simp only [prEvent_map, support_map, Set.mem_image, forall_exists_index, and_imp,
-      forall_apply_eq_imp_iff₂]
-    have hbad : ∀ u, FreshBad honest s₀ hit (s.record o x u) →
-        honest o = false ∧ s₀.cache x = none ∧ hit x u := fun u h =>
-      freshHit_record hlog hx hclean (h.resolve_left (not_not_intro (logged_record hlog u)))
-    by_cases hc : (!honest o && (s₀.cache x).isNone) = true
-    · refine ⟨ε, (prEvent_mono_of_support _ _ _ fun u _ h => (hbad u h).2.2).trans (hε x),
-        fun u _ => ?_⟩
-      rw [freshOtherCount_record, ite_eq_left hc, Nat.cast_add, Nat.cast_one, mul_add, mul_one,
-        add_comm]
-    · refine ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun u _ h => hc ?_).le, fun u _ => ?_⟩
-      · obtain ⟨ho, hnone, -⟩ := hbad u h
-        simp [ho, hnone]
-      · rw [freshOtherCount_record, ite_eq_right hc, zero_add, add_zero]
+    (hcls : ∀ t u, hit t u → cls t = true) (s₀ : OwnedCache Ω spec) :
+    Credit (ownedRomImpl Ω spec) (FreshBad honest s₀ hit)
+      (fun s => ε * freshClassCount honest cls s₀ s) where
+  mono t s z hz := by
+    rcases step_cases t s hz with h | ⟨o, x, u, -, -, h⟩
+    · rw [h]
+    · rw [h, freshClassCount_record]
+      exact mul_le_mul_right (Nat.cast_le.mpr (Nat.le_add_right _ _)) ε
+  step t s hs := by
+    have hlog : s.Logged := by_contra fun h => hs (.inl h)
+    have hclean : ¬ FreshHit honest s₀ hit s := fun h => hs (.inr h)
+    have hsame : (∀ z ∈ support ((ownedRomImpl Ω spec t).run s), z.2 = s) →
+        ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[FreshBad honest s₀ hit z.2] ≤ w ∧
+          ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
+            w + ε * freshClassCount honest cls s₀ s ≤
+              ε * freshClassCount honest cls s₀ z.2 := fun h =>
+      ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz => by rw [h z hz]; exact hs).le,
+        fun z hz => by rw [h z hz, zero_add]⟩
+    rcases t with n | ⟨o, x⟩
+    · refine hsame fun z hz => ?_
+      rw [ownedRomImpl_run_inl, support_map] at hz
+      obtain ⟨_, -, rfl⟩ := hz
+      rfl
+    cases hx : s.cache x with
+    | some u =>
+      refine hsame fun z hz => ?_
+      rw [ownedRomImpl_run_of_some o hx, support_pure, Set.mem_singleton_iff] at hz
+      rw [hz]
+    | none =>
+      rw [ownedRomImpl_run_of_none o hx]
+      simp only [prEvent_map, support_map, Set.mem_image, forall_exists_index, and_imp,
+        forall_apply_eq_imp_iff₂]
+      have hbad : ∀ u, FreshBad honest s₀ hit (s.record o x u) →
+          honest o = false ∧ s₀.cache x = none ∧ hit x u := fun u h =>
+        freshHit_record hlog hx hclean (h.resolve_left (not_not_intro (logged_record hlog u)))
+      by_cases hc : (!honest o && (s₀.cache x).isNone && cls x) = true
+      · refine ⟨ε, (prEvent_mono_of_support _ _ _ fun u _ h => (hbad u h).2.2).trans (hε x),
+          fun u _ => ?_⟩
+        rw [freshClassCount_record, ite_eq_left hc, Nat.cast_add, Nat.cast_one, mul_add, mul_one,
+          add_comm]
+      · refine ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun u _ h => hc ?_).le,
+          fun u _ => ?_⟩
+        · obtain ⟨ho, hnone, hh⟩ := hbad u h
+          simp [ho, hnone, hcls x u hh]
+        · rw [freshClassCount_record, ite_eq_right hc, zero_add, add_zero]
 
 variable (honest) in
 /-- **Counting.** A run that makes at most `q` hash queries with non-honest owners adds at most
@@ -223,25 +271,17 @@ theorem prEvent_freshHit_le
     (hq : IsQueryBoundP oa (IsOtherQuery honest) q) (hs₀ : s₀.Logged) :
     Pr{let z ← (simulateQ (ownedRomImpl Ω spec) oa).run s₀}[FreshHit honest s₀ hit z.2] ≤
       q * ε := by
-  classical
   calc _ ≤ Pr{let z ← (simulateQ (ownedRomImpl Ω spec) oa).run s₀}[
         FreshBad honest s₀ hit z.2] := prEvent_mono_of_support _ _ _ fun z _ h => .inr h
     _ ≤ ∑' z, Pr{let u ← (simulateQ (ownedRomImpl Ω spec) oa).run s₀}[u = z] *
-          (ε * freshOtherCount honest s₀ z.2) := by
-        apply prEvent_le_expected_of_credit
-        refine le_trans ?_ (expected_credit_of_increments (ownedRomImpl Ω spec)
-          (fun s => FreshBad honest s₀ hit s) (fun s => ε * freshOtherCount honest s₀ s)
-          (fun t s z hz => ?_) (fun t s hs => freshBad_step hε t s hs) oa s₀)
-        · simp [not_freshBad_self hs₀]
-        · rcases step_cases t s hz with h | ⟨o, x, u, -, -, h⟩
-          · rw [h]
-          · rw [h, freshOtherCount_record]
-            exact mul_le_mul_right (Nat.cast_le.mpr (Nat.le_add_right _ _)) ε
+          (ε * freshClassCount honest (fun _ => true) s₀ z.2) :=
+        (credit_freshHit hε (fun _ _ _ => rfl) s₀).prEvent_le oa s₀ (not_freshBad_self hs₀)
     _ ≤ q * ε := tsum_prEvent_mul_le_of_forall_mem_support _ fun z hz => by
         rw [mul_comm]
         refine mul_le_mul_left (Nat.cast_le.mpr ?_) ε
         have h := freshOtherCount_le_of_mem_support_run honest hq s₀ s₀ hz
-        rwa [freshOtherCount_self hs₀, zero_add] at h
+        rw [freshOtherCount_self hs₀, zero_add] at h
+        exact (freshClassCount_le_freshOtherCount honest _ s₀ z.2).trans h
 
 end FreshHit
 

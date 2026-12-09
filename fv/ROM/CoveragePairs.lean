@@ -28,6 +28,9 @@ are fixed. The three instances in the coverage bound are
   (`ε = 2^-512`);
 - a fresh first-stage digest that equals an older first-stage digest (`ε = 2^-512`).
 
+**Proof.** A potential argument (`ROM.Credit` of `ROM/Collision.lean`): `credit_pair` says that
+`ε * pairCount` is a potential for a pair hit.
+
 **Counting.** `pairCount_le_mul`, `pairCount_le_of_unique` and `two_mul_pairCount_le_sq` bound the
 number of linked pairs by counts of entries.
 -/
@@ -170,6 +173,22 @@ theorem not_pairBad_empty : ¬ PairBad link hit (OwnedCache.empty : OwnedCache �
   · exact h logged_empty
   · simp [OwnedCache.empty] at hl
 
+/-- A log without linked pairs has no pair hit. -/
+theorem not_pairHit_of_pairCount_eq_zero {s : OwnedCache Ω spec}
+    (h : pairCount link s.log = 0) : ¬ PairHit link hit s := by
+  rintro ⟨l₁, e, l₂, hl, e', he', hlink, -⟩
+  rw [hl] at h
+  clear hl
+  induction l₁ with
+  | nil =>
+    rw [List.nil_append, pairCount_cons] at h
+    exact absurd hlink (by
+      have := List.countP_eq_zero.mp (Nat.eq_zero_of_add_eq_zero_right h) e' he'
+      simpa using this)
+  | cons a l₁ ih =>
+    rw [List.cons_append, pairCount_cons] at h
+    exact ih (Nat.eq_zero_of_add_eq_zero_left h)
+
 variable [DecidableEq ι] {s : OwnedCache Ω spec} {o : Ω} {x : ι}
 
 /-- A new pair hit after a fresh sample pairs the new entry with an older entry. -/
@@ -195,56 +214,62 @@ theorem pairHit_record (hs : s.Logged) (hx : s.cache x = none) (hclean : ¬ Pair
 
 variable [∀ t, SampleableType (spec.Range t)] {ε : ℝ≥0∞}
 
-/-- **One step of the charging argument.** From a state that is not bad, one query makes the
-state bad with probability at most `w`, and raises the potential `ε * pairCount` by at least `w`
-on every outcome. -/
-theorem pairBad_step
+/-- **The potential of pair hits.** If a fresh answer of the newer entry of every linked pair
+hits the older entry with probability at most `ε`, then `ε` times the number of linked pairs of
+the log is a potential for a pair hit: from a state that is not bad, one query makes the state
+bad with probability at most `ε` times the number of entries linked to the new one, and adds
+that many pairs. -/
+theorem credit_pair
     (hε : ∀ e e' : Ω × ι, link e e' = true → ∀ u' : spec.Range e'.2,
-      Pr{let u ← ($ᵗ spec.Range e.2 : ProbComp (spec.Range e.2))}[hit e.2 u e'.2 u'] ≤ ε)
-    (t : (unifSpec + ownedSpec Ω spec).Domain) (s : OwnedCache Ω spec)
-    (hs : ¬ PairBad link hit s) :
-    ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[PairBad link hit z.2] ≤ w ∧
-      ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
-        w + ε * pairCount link s.log ≤ ε * pairCount link z.2.log := by
-  have hlog : s.Logged := by_contra fun h => hs (.inl h)
-  have hclean : ¬ PairHit link hit s := fun h => hs (.inr h)
-  have hsame : (∀ z ∈ support ((ownedRomImpl Ω spec t).run s), z.2 = s) →
-      ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[PairBad link hit z.2] ≤ w ∧
-        ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
-          w + ε * pairCount link s.log ≤ ε * pairCount link z.2.log := fun h =>
-    ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz => by rw [h z hz]; exact hs).le,
-      fun z hz => by rw [h z hz, zero_add]⟩
-  rcases t with n | ⟨o, x⟩
-  · refine hsame fun z hz => ?_
-    rw [ownedRomImpl_run_inl, support_map] at hz
-    obtain ⟨_, -, rfl⟩ := hz
-    rfl
-  cases hx : s.cache x with
-  | some u =>
-    refine hsame fun z hz => ?_
-    rw [ownedRomImpl_run_of_some o hx, support_pure, Set.mem_singleton_iff] at hz
-    rw [hz]
-  | none =>
-    rw [ownedRomImpl_run_of_none o hx]
-    simp only [prEvent_map, support_map, Set.mem_image, forall_exists_index, and_imp,
-      forall_apply_eq_imp_iff₂]
-    refine ⟨(s.log.filter (link (o, x))).length * ε, ?_, fun u _ => ?_⟩
-    · refine (prEvent_mono_of_support _ _ (fun u =>
-          ∃ e' ∈ s.log.filter (link (o, x)), ∃ u', s.cache e'.2 = some u' ∧ hit x u e'.2 u')
-          fun u _ h => ?_).trans (prEvent_exists_mem_list_le _ _ _ fun e' he' => ?_)
-      · obtain ⟨e', he', hlink, hu'⟩ :=
-          pairHit_record hlog hx hclean (h.resolve_left (not_not_intro (logged_record hlog u)))
-        exact ⟨e', List.mem_filter.mpr ⟨he', hlink⟩, hu'⟩
-      · cases hv : s.cache e'.2 with
-        | none => simp
-        | some v =>
-          refine (prEvent_mono_of_support _ _ (fun u => hit x u e'.2 v) fun u _ h => ?_).trans
-            (hε (o, x) e' (List.mem_filter.mp he').2 v)
-          obtain ⟨v', hv', h⟩ := h
-          obtain rfl : v = v' := Option.some.inj hv'
-          exact h
-    · change _ ≤ ε * (pairCount link ((o, x) :: s.log) : ℕ)
-      rw [pairCount_cons, ← List.countP_eq_length_filter, Nat.cast_add, mul_add, mul_comm]
+      Pr{let u ← ($ᵗ spec.Range e.2 : ProbComp (spec.Range e.2))}[hit e.2 u e'.2 u'] ≤ ε) :
+    Credit (ownedRomImpl Ω spec) (PairBad link hit) (fun s => ε * pairCount link s.log) where
+  mono t s z hz := by
+    rcases step_cases t s hz with h | ⟨o, x, u, -, -, h⟩
+    · rw [h]
+    · rw [h]
+      change _ ≤ ε * (pairCount link ((o, x) :: s.log) : ℕ)
+      rw [pairCount_cons]
+      exact mul_le_mul_right (Nat.cast_le.mpr (Nat.le_add_left _ _)) ε
+  step t s hs := by
+    have hlog : s.Logged := by_contra fun h => hs (.inl h)
+    have hclean : ¬ PairHit link hit s := fun h => hs (.inr h)
+    have hsame : (∀ z ∈ support ((ownedRomImpl Ω spec t).run s), z.2 = s) →
+        ∃ w, Pr{let z ← (ownedRomImpl Ω spec t).run s}[PairBad link hit z.2] ≤ w ∧
+          ∀ z ∈ support ((ownedRomImpl Ω spec t).run s),
+            w + ε * pairCount link s.log ≤ ε * pairCount link z.2.log := fun h =>
+      ⟨0, (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz => by rw [h z hz]; exact hs).le,
+        fun z hz => by rw [h z hz, zero_add]⟩
+    rcases t with n | ⟨o, x⟩
+    · refine hsame fun z hz => ?_
+      rw [ownedRomImpl_run_inl, support_map] at hz
+      obtain ⟨_, -, rfl⟩ := hz
+      rfl
+    cases hx : s.cache x with
+    | some u =>
+      refine hsame fun z hz => ?_
+      rw [ownedRomImpl_run_of_some o hx, support_pure, Set.mem_singleton_iff] at hz
+      rw [hz]
+    | none =>
+      rw [ownedRomImpl_run_of_none o hx]
+      simp only [prEvent_map, support_map, Set.mem_image, forall_exists_index, and_imp,
+        forall_apply_eq_imp_iff₂]
+      refine ⟨(s.log.filter (link (o, x))).length * ε, ?_, fun u _ => ?_⟩
+      · refine (prEvent_mono_of_support _ _ (fun u =>
+            ∃ e' ∈ s.log.filter (link (o, x)), ∃ u', s.cache e'.2 = some u' ∧ hit x u e'.2 u')
+            fun u _ h => ?_).trans (prEvent_exists_mem_list_le _ _ _ fun e' he' => ?_)
+        · obtain ⟨e', he', hlink, hu'⟩ :=
+            pairHit_record hlog hx hclean (h.resolve_left (not_not_intro (logged_record hlog u)))
+          exact ⟨e', List.mem_filter.mpr ⟨he', hlink⟩, hu'⟩
+        · cases hv : s.cache e'.2 with
+          | none => simp
+          | some v =>
+            refine (prEvent_mono_of_support _ _ (fun u => hit x u e'.2 v) fun u _ h => ?_).trans
+              (hε (o, x) e' (List.mem_filter.mp he').2 v)
+            obtain ⟨v', hv', h⟩ := h
+            obtain rfl : v = v' := Option.some.inj hv'
+            exact h
+      · change _ ≤ ε * (pairCount link ((o, x) :: s.log) : ℕ)
+        rw [pairCount_cons, ← List.countP_eq_length_filter, Nat.cast_add, mul_add, mul_comm]
 
 /-- **A fresh answer that hits an older entry.** Let a fresh answer of the newer entry of every
 linked pair hit the older entry, whatever its answer, with probability at most `ε`. Run a
@@ -259,27 +284,9 @@ theorem prEvent_pairHit_le
       pairCount link z.2.log ≤ N) :
     Pr{let z ← (simulateQ (ownedRomImpl Ω spec) oa).run OwnedCache.empty}[
         PairHit link hit z.2] ≤ N * ε := by
-  classical
-  have hcredit := expected_credit_of_increments (ownedRomImpl Ω spec)
-    (fun s => PairBad link hit s) (fun s => ε * pairCount link s.log)
-    (fun t s z hz => by
-      rcases step_cases t s hz with h | ⟨o, x, u, -, -, h⟩
-      · rw [h]
-      · rw [h]
-        change _ ≤ ε * (pairCount link ((o, x) :: s.log) : ℕ)
-        rw [pairCount_cons]
-        exact mul_le_mul_right (Nat.cast_le.mpr (Nat.le_add_left _ _)) ε)
-    (fun t s hs => pairBad_step hε t s hs) oa OwnedCache.empty
-  have hbad : Pr{let z ← (simulateQ (ownedRomImpl Ω spec) oa).run OwnedCache.empty}[
-      PairBad link hit z.2] ≤
-      ∑' z, Pr{let u ← (simulateQ (ownedRomImpl Ω spec) oa).run OwnedCache.empty}[u = z] *
-        (ε * pairCount link z.2.log) := by
-    apply prEvent_le_expected_of_credit
-    refine le_trans ?_ hcredit
-    simp [not_pairBad_empty]
   calc _ ≤ Pr{let z ← (simulateQ (ownedRomImpl Ω spec) oa).run OwnedCache.empty}[
         PairBad link hit z.2] := prEvent_mono _ _ _ fun z h => .inr h
-    _ ≤ _ := hbad
+    _ ≤ _ := (credit_pair hε).prEvent_le oa OwnedCache.empty not_pairBad_empty
     _ ≤ N * ε := tsum_prEvent_mul_le_of_forall_mem_support _ fun z hz => by
         rw [mul_comm]
         exact mul_le_mul_left (Nat.cast_le.mpr (hN z hz)) ε

@@ -53,11 +53,67 @@ the honest points of its event were sampled by honest queries, or bound separate
 an honest query reads an entry sampled by a non-honest one.
 
 **Constant.** `1 * q * ε`: one unit per non-honest query, for both orders of sampling.
+
+**Credits.** `Credit so P Φ` says that `Φ` is a potential for the event `P` under the handler
+`so`: no step lowers `Φ`, and from a state without `P` one step reaches `P` with probability at
+most `w` while it raises `Φ` by at least `w` on every outcome. These are the two hypotheses of
+VCVio's `OracleComp.expected_credit_of_increments`. `ROM/Target.lean` and `ROM/CoveragePairs.lean`
+state their potentials in this form (`credit_freshHit`, `credit_pair`), and
+`ROM/JointPotential.lean` adds them.
+
+- `Credit.prEvent_le`: from a state without `P`, the probability that a run ends in `P` is at
+  most the expectation of the final potential.
+- `Credit.or`: the sum of two potentials is a potential for the disjunction of their events.
 -/
 
 open OracleSpec OracleComp ENNReal
 
 namespace ROM
+
+/-! ## Credits -/
+
+section Credit
+
+variable {ι σ : Type} {spec : OracleSpec ι}
+
+/-- **A potential for an event.** No step of the handler `so` lowers `Φ`, and from a state
+without `P` one step reaches `P` with probability at most some `w` and raises `Φ` by at least
+`w` on every outcome. -/
+structure Credit (so : QueryImpl spec (StateT σ ProbComp)) (P : σ → Prop) (Φ : σ → ℝ≥0∞) :
+    Prop where
+  /-- No step lowers the potential. -/
+  mono : ∀ t s, ∀ z ∈ support ((so t).run s), Φ s ≤ Φ z.2
+  /-- A step from a state without the event pays for the probability of the event. -/
+  step : ∀ t s, ¬ P s → ∃ w, Pr{let z ← (so t).run s}[P z.2] ≤ w ∧
+    ∀ z ∈ support ((so t).run s), w + Φ s ≤ Φ z.2
+
+variable {so : QueryImpl spec (StateT σ ProbComp)} {P P₁ P₂ : σ → Prop} {Φ Φ₁ Φ₂ : σ → ℝ≥0∞}
+
+/-- **The expected final potential bounds the event.** From a state without `P`, the probability
+that a run ends in a state with `P` is at most the expectation of the final potential. -/
+theorem Credit.prEvent_le (h : Credit so P Φ) {α : Type} (oa : OracleComp spec α) (s : σ)
+    (hs : ¬ P s) :
+    Pr{let z ← (simulateQ so oa).run s}[P z.2] ≤
+      ∑' z, Pr{let u ← (simulateQ so oa).run s}[u = z] * Φ z.2 := by
+  classical
+  apply prEvent_le_expected_of_credit
+  refine le_trans ?_ (expected_credit_of_increments so P Φ (fun t s z hz => h.mono t s z hz)
+    h.step oa s)
+  simp [hs]
+
+/-- **Potentials add.** The sum of a potential for `P₁` and a potential for `P₂` is a potential
+for `P₁ ∨ P₂`: a step pays for each event out of its own potential. -/
+theorem Credit.or (h₁ : Credit so P₁ Φ₁) (h₂ : Credit so P₂ Φ₂) :
+    Credit so (fun s => P₁ s ∨ P₂ s) (fun s => Φ₁ s + Φ₂ s) where
+  mono t s z hz := add_le_add (h₁.mono t s z hz) (h₂.mono t s z hz)
+  step t s hs := by
+    obtain ⟨w₁, hw₁, hΦ₁⟩ := h₁.step t s fun h => hs (.inl h)
+    obtain ⟨w₂, hw₂, hΦ₂⟩ := h₂.step t s fun h => hs (.inr h)
+    refine ⟨w₁ + w₂, (prEvent_or_le _ _ _).trans (add_le_add hw₁ hw₂), fun z hz => ?_⟩
+    calc w₁ + w₂ + (Φ₁ s + Φ₂ s) = (w₁ + Φ₁ s) + (w₂ + Φ₂ s) := by ac_rfl
+      _ ≤ Φ₁ z.2 + Φ₂ z.2 := add_le_add (hΦ₁ z hz) (hΦ₂ z hz)
+
+end Credit
 
 /-! ## The random oracle with owners -/
 

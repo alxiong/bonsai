@@ -51,7 +51,21 @@ The arithmetic in `ℝ≥0∞` that `ROM/Assembly.lean` uses.
 * The coverage bound of regular keys (`ROM/CoverageRegularGuess.lean`,
   `ROM/CoverageRegularBound.lean`): `weight_cancel` and `weight_le` for the weight of a prepared
   randomizer, `div_le_mul_div` and `guess_le` for the constant `25/16` of the guessed randomizers,
-  and `regular_cover_eta_le` for the two 512-bit terms.
+  and `regular_cover_eta_le` for the two 512-bit terms. `div_le_mul_div_of_le` is
+  `div_le_mul_div` for a constant `c/16`.
+
+## The constants of the shared-budget finish
+
+The arithmetic in `ℝ≥0∞` that `ROM/SharedAssembly.lean` uses.
+
+* `shared_custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with
+  `c = 25/8 + 2 / 2^160`. Here `25/8 = 3 + 1/8`: one unit for the target hits with the guessed
+  randomizers, one for the hidden inputs, one for the query keyed by SK.prf, and `1/8` for the
+  covered digests.
+* `shared_regular_linear_eq` is the same for a regular key, with `c = 59/16 + 2 / 2^160`. Here
+  `59/16 = 23/16 + 2 + 1/4` (`fiftyNine_sixteenths`): `23/16` for the target hits with the
+  accepted randomizers, two units, and `1/4` for the covered digests.
+* `div_le_mul_div_23` for the constant `23/16`.
 -/
 
 namespace Numerics.Num3
@@ -251,22 +265,27 @@ theorem weight_le {a : ℝ≥0∞} (ha : a ≠ 0) (haT : a ≠ ⊤) {m τ N : �
   rw [weight_cancel ha haT m, one_div, one_div, div_eq_mul_inv, ← mul_assoc,
     ENNReal.inv_mul_cancel (Nat.cast_ne_zero.mpr hm) (ENNReal.natCast_ne_top m), one_mul]
 
-/-- A ratio of natural numbers is at most `25/16` times another with the same numerator. -/
-theorem div_le_mul_div {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 25 * m) :
-    (q : ℝ≥0∞) / m ≤ 25 / 16 * q / N := by
+/-- A ratio of natural numbers is at most `c/16` times another with the same numerator. -/
+theorem div_le_mul_div_of_le {c q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ c * m) :
+    (q : ℝ≥0∞) / m ≤ c / 16 * q / N := by
   have hmE : (m : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hm
   have hNE : (N : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hN
-  have hinv : (m : ℝ≥0∞)⁻¹ ≤ 25 / 16 * (N : ℝ≥0∞)⁻¹ := by
+  have hinv : (m : ℝ≥0∞)⁻¹ ≤ c / 16 * (N : ℝ≥0∞)⁻¹ := by
     rw [ENNReal.inv_le_iff_le_mul (fun _ => hmE) (fun h => absurd h (ENNReal.natCast_ne_top m))]
-    have h' : (16 : ℝ≥0∞) * N ≤ 25 * m := by exact_mod_cast h
+    have h' : (16 : ℝ≥0∞) * N ≤ c * m := by exact_mod_cast h
     calc (1 : ℝ≥0∞) = (16 * N) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := by
           rw [mul_mul_mul_comm, ENNReal.mul_inv_cancel (by norm_num) (by norm_num),
             ENNReal.mul_inv_cancel hNE (ENNReal.natCast_ne_top N), one_mul]
-      _ ≤ (25 * m) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := mul_le_mul_left h' _
+      _ ≤ (c * m) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := mul_le_mul_left h' _
       _ = _ := by rw [div_eq_mul_inv]; ring
   calc (q : ℝ≥0∞) / m = q * (m : ℝ≥0∞)⁻¹ := div_eq_mul_inv _ _
-    _ ≤ q * (25 / 16 * (N : ℝ≥0∞)⁻¹) := mul_le_mul_right hinv _
+    _ ≤ q * (c / 16 * (N : ℝ≥0∞)⁻¹) := mul_le_mul_right hinv _
     _ = _ := by rw [div_eq_mul_inv _ (N : ℝ≥0∞)]; ring
+
+/-- A ratio of natural numbers is at most `25/16` times another with the same numerator. -/
+theorem div_le_mul_div {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 25 * m) :
+    (q : ℝ≥0∞) / m ≤ 25 / 16 * q / N :=
+  div_le_mul_div_of_le (c := 25) hm hN h
 
 /-- **The guessed randomizers of a regular key.** The ratio `q / (2^160 - (q + 2^32))` is at most
 `25/16 · q / 2^160` as long as `45/16 · q / 2^160 < 1`. The subtraction is truncated. -/
@@ -301,5 +320,67 @@ theorem regular_cover_eta_le {q qs : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^
           ENNReal.mul_inv_cancel (by simp) (by simp), one_mul, one_div]
 
 end Direct
+
+/-! ## The constants of the shared-budget finish -/
+
+section Shared
+
+open ENNReal NNReal
+
+/-- **The linear terms of the custody bound of the shared-budget finish.** Three units of
+`q / 2^160` (the target hits with the guessed randomizers, the hidden inputs, the query keyed by
+SK.prf), `q / 2^163` for the covered digests and two terms `q / 2^320` sum to `c · q / 2^160`
+with `c = 25/8 + 2 / 2^160`. -/
+theorem shared_custody_linear_eq (q : ℝ≥0∞) :
+    3 * q / 2 ^ 160 + q / 2 ^ 163 + (q / 2 ^ 320 + q / 2 ^ 320) =
+      ((25 / 8 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h25 : ((25 / 8 : ℝ≥0) : ℝ≥0∞) = 3 + 1 / 8 := by
+    rw [show (25 / 8 : ℝ≥0) = 3 + 1 / 8 by norm_num, ENNReal.coe_add,
+      ENNReal.coe_div (by norm_num)]
+    rfl
+  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
+    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
+  have h163 : ((2 : ℝ≥0∞) ^ 163)⁻¹ = (2 ^ 160)⁻¹ * 8⁻¹ := by
+    have hp : (2 : ℝ≥0∞) ^ 163 = 2 ^ 160 * 8 := by
+      rw [show (163 : ℕ) = 160 + 3 from rfl, pow_add]
+      congr 1
+      norm_num
+    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h25]
+  simp only [div_eq_mul_inv, h320, h163]
+  ring
+
+/-- `59/16` is `23/16` for the target hits with the accepted randomizers, 2 for the hidden inputs
+and the query keyed by SK.prf, and `1/4` for the covered digests. -/
+theorem fiftyNine_sixteenths : ((59 / 16 : ℝ≥0) : ℝ≥0∞) = 23 / 16 + 2 + 1 / 4 := by
+  rw [show (59 / 16 : ℝ≥0) = 23 / 16 + 2 + 1 / 4 by norm_num, ENNReal.coe_add,
+    ENNReal.coe_add, ENNReal.coe_div (by norm_num), ENNReal.coe_div (by norm_num)]
+  rfl
+
+/-- **The linear terms of the regular bound of the shared-budget finish.** The term
+`23/16 · q / 2^160` of the target hits with the accepted randomizers, two units of `q / 2^160`
+(the hidden inputs, the query keyed by SK.prf), `q / 2^162` for the covered digests and two terms
+`q / 2^320` sum to `c · q / 2^160` with `c = 59/16 + 2 / 2^160`. -/
+theorem shared_regular_linear_eq (q : ℝ≥0∞) :
+    23 / 16 * q / 2 ^ 160 + 2 * q / 2 ^ 160 + q / 2 ^ 162 + (q / 2 ^ 320 + q / 2 ^ 320) =
+      ((59 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
+    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
+  have h162 : ((2 : ℝ≥0∞) ^ 162)⁻¹ = (2 ^ 160)⁻¹ * 4⁻¹ := by
+    have hp : (2 : ℝ≥0∞) ^ 162 = 2 ^ 160 * 4 := by
+      rw [show (162 : ℕ) = 160 + 2 from rfl, pow_add]
+      congr 1
+      norm_num
+    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, fiftyNine_sixteenths]
+  simp only [div_eq_mul_inv, h320, h162]
+  ring
+
+/-- A ratio of natural numbers is at most `23/16` times another with the same numerator. -/
+theorem div_le_mul_div_23 {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 23 * m) :
+    (q : ℝ≥0∞) / m ≤ 23 / 16 * q / N :=
+  div_le_mul_div_of_le (c := 23) hm hN h
+
+end Shared
 
 end Numerics.Num3

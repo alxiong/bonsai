@@ -713,34 +713,41 @@ section Bound
 
 variable {A : Adversary} {q qs : ℕ}
 
-/-- **The four events on the final state.** For an adversary of cost at most `q` with at most
-`qs ≤ 2^28` signing queries, after the sampling of `K` and `S`: the probability that a digest of
-the adversary is covered by at most `qs` digests of the signing oracle, or a randomizer was
-guessed, or a first-stage digest was guessed, or two first-stage digests collide. -/
-theorem prEvent_body_events_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
-    (K : Vector UInt8 40) (S : Node) :
-    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
-        (directBody .custody A K S)).run OwnedCache.empty}[
-        CovHit S qs z.2 ∨ PairHit (linkG S) (hitG S) z.2 ∨ PairHit (linkP S) (hitP S) z.2 ∨
-          PairHit (linkC S) hitC z.2] ≤
-      q / 2 ^ 163 + (q / 2 ^ 160 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) := by
-  have hq := isQueryBoundP_instrumentedBody hA .custody directPre (fun _ => pure ()) K S
-  -- the facts of every run
-  have hfacts : ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
+/-- **The facts of every run.** For an adversary of cost at most `q` with at most `qs` signing
+queries, after the sampling of `K` and `S`, every run ends in a sound state with the invariant of
+the signing oracle, in which every message-dependent point of an honest owner belongs to the
+signing oracle, the public seed is `S`, at most `qs` messages are signed and at most `q` entries
+have non-honest owners. -/
+theorem body_facts (hA : A.QueryBound q qs) (K : Vector UInt8 40) (S : Node) :
+    ∀ z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
       (directBody .custody A K S)).run OwnedCache.empty),
       Sound z.2 ∧ SignInv z.1.sk (z.1.signed.map (·.1)) z.2 ∧
         (∀ o p, (o, p) ∈ z.2.log → o.honest = true → isMsgPoint z.1.sk.S p = true →
           o = Owner.sign) ∧
         z.1.sk.S = S ∧ (z.1.signed.map (·.1)).length ≤ qs ∧ otherCount Owner.honest z.2 ≤ q := by
-    intro z hz
-    obtain ⟨hzD, hS⟩ := mem_support_run_instrumented_of_body hz
-    obtain ⟨hs, hinv, hF⟩ := run_facts (A := A) hzD
-    refine ⟨hs, hinv, hF, (sk_S_mode_of_mem_support hzD).1.trans hS, ?_, ?_⟩
-    · rw [List.length_map]
-      exact signed_length_le_of_mem_support_instrumented hA
-        (mem_support_of_mem_support_simulateQ_run _ _ _ hzD)
-    · simpa [otherCount, OwnedCache.empty] using
-        otherCount_le_of_mem_support_run Owner.honest hq OwnedCache.empty hz
+  have hq := isQueryBoundP_instrumentedBody hA .custody directPre (fun _ => pure ()) K S
+  intro z hz
+  obtain ⟨hzD, hS⟩ := mem_support_run_instrumented_of_body hz
+  obtain ⟨hs, hinv, hF⟩ := run_facts (A := A) hzD
+  refine ⟨hs, hinv, hF, (sk_S_mode_of_mem_support hzD).1.trans hS, ?_, ?_⟩
+  · rw [List.length_map]
+    exact signed_length_le_of_mem_support_instrumented hA
+      (mem_support_of_mem_support_simulateQ_run _ _ _ hzD)
+  · simpa [otherCount, OwnedCache.empty] using
+      otherCount_le_of_mem_support_run Owner.honest hq OwnedCache.empty hz
+
+/-- **The three events on the final state other than a guessed randomizer.** For an adversary of
+cost at most `q` with at most `qs ≤ 2^28` signing queries, after the sampling of `K` and `S`: the
+probability that a digest of the adversary is covered by at most `qs` digests of the signing
+oracle, or a first-stage digest was guessed, or two first-stage digests collide. -/
+theorem prEvent_body_rest_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
+    (K : Vector UInt8 40) (S : Node) :
+    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
+        (directBody .custody A K S)).run OwnedCache.empty}[
+        CovHit S qs z.2 ∨ PairHit (linkP S) (hitP S) z.2 ∨ PairHit (linkC S) hitC z.2] ≤
+      q / 2 ^ 163 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513) := by
+  have hq := isQueryBoundP_instrumentedBody hA .custody directPre (fun _ => pure ()) K S
+  have hfacts := body_facts hA K S
   -- a digest of the adversary is covered
   have h1 := prEvent_coveredHit_le (honest := Owner.honest) (cls := isRole S .D)
     (tg := digestTag) (draw := digestDraw) (covered := Covered) covered_cons
@@ -748,12 +755,6 @@ theorem prEvent_body_events_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
   have h1' : (q : ℝ≥0∞) * avgCov digestDraw Covered qs [] ≤ q / 2 ^ 163 :=
     (mul_le_mul_right (avgCov_digestDraw_le Bonsai.prEvent_digestSig_eq hqs) _).trans
       (mul_one_div _ _).le
-  -- a randomizer is guessed
-  have h2 := prEvent_pairHit_le (link := linkG S) (hit := hitG S) (ε := 1 / 2 ^ 160)
-    (hitG_le S) _ (N := q) fun z hz => by
-      obtain ⟨hs, hinv, hF, rfl, -, hq'⟩ := hfacts z hz
-      exact (pairCount_linkG_le hs hinv hF).trans hq'
-  rw [mul_one_div] at h2
   -- a first-stage digest is guessed
   have h3 := prEvent_pairHit_le (link := linkP S) (hit := hitP S) (ε := 1 / 2 ^ 512)
     (hitP_le S) _ (N := qs * q) fun z hz => by
@@ -768,8 +769,33 @@ theorem prEvent_body_events_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
         (Nat.div_le_div_right (Nat.pow_le_pow_left (Nat.add_le_add hq' hlen) 2))
   have h4' := h4.trans (natCast_half_mul_le _)
   refine (prEvent_or_le _ _ _).trans (add_le_add (h1.trans h1') ?_)
-  refine (prEvent_or_le _ _ _).trans (add_le_add h2 ?_)
   exact (prEvent_or_le _ _ _).trans (add_le_add h3 h4')
+
+/-- **The four events on the final state.** For an adversary of cost at most `q` with at most
+`qs ≤ 2^28` signing queries, after the sampling of `K` and `S`: the probability that a digest of
+the adversary is covered by at most `qs` digests of the signing oracle, or a randomizer was
+guessed, or a first-stage digest was guessed, or two first-stage digests collide. -/
+theorem prEvent_body_events_le (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28)
+    (K : Vector UInt8 40) (S : Node) :
+    Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
+        (directBody .custody A K S)).run OwnedCache.empty}[
+        CovHit S qs z.2 ∨ PairHit (linkG S) (hitG S) z.2 ∨ PairHit (linkP S) (hitP S) z.2 ∨
+          PairHit (linkC S) hitC z.2] ≤
+      q / 2 ^ 163 + (q / 2 ^ 160 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) := by
+  -- a randomizer is guessed
+  have h2 := prEvent_pairHit_le (link := linkG S) (hit := hitG S) (ε := 1 / 2 ^ 160)
+    (hitG_le S) _ (N := q) fun z hz => by
+      obtain ⟨hs, hinv, hF, rfl, -, hq'⟩ := body_facts hA K S z hz
+      exact (pairCount_linkG_le hs hinv hF).trans hq'
+  rw [mul_one_div] at h2
+  -- the other three events
+  have hsum := (prEvent_or_le _ _ _).trans (add_le_add h2 (prEvent_body_rest_le hA hqs K S))
+  rw [add_left_comm]
+  refine (prEvent_mono _ _ _ fun z h => ?_).trans hsum
+  rcases h with h | h | h
+  · exact .inr (.inl h)
+  · exact .inl h
+  · exact .inr (.inr h)
 
 /-- The bound of FORS coverage for custody keys: the covered digests of the adversary, the query
 keyed by SK.prf, the guessed randomizers, the guessed first-stage digests and the collisions of

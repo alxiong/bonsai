@@ -15,8 +15,9 @@ or Bonsai. They complement VCVio's lemmas about `Pr{…}[…]` (`prEvent_bind_le
   of the draw and the continuation together: `prEvent_bind_le_of_forall_le'`,
   `prEvent_bind_le_add_of_forall_le'` and `prEvent_bind_le_const_add`.
 - Expectations: `tsum_prEvent_mul_le_of_forall_mem_support` (a bound on the reachable outputs),
-  `tsum_mul_list_sum` (a weighted sum of sums over a list) and `credit_bind` (one phase of a
-  potential argument, composed with the next).
+  `tsum_prEvent_le_bind` (a functional that grows over a continuation), `tsum_mul_list_sum` (a
+  weighted sum of sums over a list) and `credit_bind` (one phase of a potential argument, composed
+  with the next).
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -122,6 +123,22 @@ theorem prEvent_bind_le_const_add {α β γ : Type} (mx : ProbComp α) (f : α �
   refine (tsum_le_tsum fun a => mul_le_mul_right (h a) _).trans ?_
   simp only [mul_add]
   rw [tsum_add, hC]
+
+/-- An expectation over a first stage is at most the expectation, over the first stage and a
+continuation, of a functional that dominates it on every outcome of the continuation. -/
+theorem tsum_prEvent_le_bind {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
+    (φ : α → ℝ≥0∞) (ψ : β → ℝ≥0∞) (h : ∀ a ∈ support mx, ∀ b ∈ support (f a), φ a ≤ ψ b) :
+    ∑' a, Pr{let u ← mx}[u = a] * φ a ≤ ∑' b, Pr{let u ← mx >>= f}[u = b] * ψ b := by
+  rw [tsum_prEvent_bind_mul]
+  refine tsum_le_tsum fun a => ?_
+  by_cases ha : a ∈ support mx
+  · refine mul_le_mul_right ?_ _
+    refine le_trans (le_of_eq (tsum_prEvent_mul_of_const_on_support (f a) (f := fun _ => φ a)
+      fun _ _ => rfl).symm) (tsum_le_tsum fun b => ?_)
+    by_cases hb : b ∈ support (f a)
+    · exact mul_le_mul_right (h a ha b hb) _
+    · simp [prEvent_eq_zero_of_not_mem_support _ hb]
+  · simp [prEvent_eq_zero_of_not_mem_support _ ha]
 
 /-- A weighted sum of sums over a list is the sum over the list of the weighted sums. -/
 theorem tsum_mul_list_sum {α β : Type} (w : α → ℝ≥0∞) (φ : α → β → ℝ≥0∞) (l : List β) :

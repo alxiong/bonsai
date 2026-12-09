@@ -37,7 +37,7 @@ most one target node for every point (`jointTarget`):
 3. at any other point of F, H or T, the node at the point with the same role and address that
    `s₁` holds (`collTarget`).
 
-A digit-hash point is no point of F, H or T (`blake2s_of_decode_G`, R1), and no honest
+A digit-hash point is no point of F, H or T (`Bonsai.Enc.blake2s_of_decode_G`, R1), and no honest
 computation evaluates H at the address of a derived sibling
 (`ROM.Sibling.ne_siblingCall_of_honest`), so each of the three events is a fresh answer of a
 non-honest query whose node is the target of its point (`freshHit_of_targetWin`): the forged call
@@ -71,106 +71,6 @@ attribute [local irreducible] allPositions
 
 namespace Shared
 
-/-! ## A digit-hash point is a point of BLAKE2s (R1) -/
-
-section Shape
-
-open Bonsai.Enc
-
-variable {α β : Type}
-
-/-- Every value that the reader `p` returns satisfies `Q`. -/
-def Returns (Q : α → Prop) (p : Reader α) : Prop := ∀ l a r, p l = some (a, r) → Q a
-
-theorem returns_pure {Q : α → Prop} {a : α} (h : Q a) : Returns Q (pure a : Reader α) := by
-  intro l b r hb
-  rw [Reader.pure_apply] at hb
-  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hb)
-  exact h
-
-theorem returns_bind {Q : β → Prop} {p : Reader α} {f : α → Reader β}
-    (h : ∀ a, Returns Q (f a)) : Returns Q (p >>= f) := by
-  intro l b r hb
-  cases hp : p l with
-  | none =>
-    rw [Reader.bind_none hp] at hb
-    cases hb
-  | some ar =>
-    obtain ⟨a, r'⟩ := ar
-    rw [Reader.bind_apply hp] at hb
-    exact h a _ _ _ hb
-
-theorem Returns.run {Q : α → Prop} {p : Reader α} (h : Returns Q p) {l : List UInt8} {a : α}
-    (hr : Reader.run p l = some a) : Q a := by
-  unfold Reader.run at hr
-  split at hr
-  · rename_i a' hp
-    obtain rfl := Option.some.inj hr
-    exact h _ _ _ hp
-  · cases hr
-
-/-- A value of the first of two alternatives, or of the second. -/
-theorem orElse_cases {x y : Option α} {a : α} (h : (x <|> y) = some a) :
-    x = some a ∨ y = some a := by
-  cases x with
-  | none => exact .inr (by simpa using h)
-  | some b => exact .inl (by simpa using h)
-
-/-- The decoder of the points of the 64-byte primitives returns no digit-hash call. -/
-theorem role_ne_G_of_decode {S₀ : Node} {p : Point} (hp : Coverage.is64 p = true) {c : Call}
-    (h : Enc.decode S₀ p = some c) : Enc.role c ≠ .G := by
-  have hD : Returns (fun c => Enc.role c ≠ .G) parseD := by
-    unfold parseD
-    repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-  have hT : Returns (fun c => Enc.role c ≠ .G) (parseT S₀) := by
-    unfold parseT
-    repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-  have hI : Returns (fun c => Enc.role c ≠ .G) parseI := by
-    unfold parseI
-    repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-  cases p with
-  | blake2s i => cases hp
-  | blake2b i =>
-    have h' : decodeBlake2b S₀ i.toList = some c := h
-    unfold decodeBlake2b at h'
-    split_ifs at h'
-    · obtain rfl := Option.some.inj h'
-      simp [Enc.role]
-    · exact hD.run h'
-    · rcases orElse_cases h' with h' | h'
-      · exact hT.run h'
-      · exact hI.run h'
-  | blake2bKey40 K i =>
-    have h' : Reader.run (parseSeed K) i.toList = some c := h
-    refine Returns.run (Q := fun c => Enc.role c ≠ .G) ?_ h'
-    unfold parseSeed
-    repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-  | blake2bKey20 prf i =>
-    have h' : (Reader.run (parseSibling prf) i.toList <|>
-        Reader.run (parseRandomizer prf) i.toList) = some c := h
-    rcases orElse_cases h' with h' | h'
-    · refine Returns.run (Q := fun c => Enc.role c ≠ .G) ?_ h'
-      unfold parseSibling
-      repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-    · refine Returns.run (Q := fun c => Enc.role c ≠ .G) ?_ h'
-      unfold parseRandomizer
-      repeat (first | exact returns_pure (by simp [Enc.role]) | refine returns_bind fun _ => ?_)
-
-/-- **A point that decodes to a digit-hash call is a point of BLAKE2s** (R1), relative to every
-public seed. -/
-theorem blake2s_of_decode_G {S₀ : Node} {p : Point} {S : Node} {A : Address} {V : Node}
-    {c : UInt32} (h : Enc.decode S₀ p = some (.G S A V c)) : ∃ i, p = .blake2s i := by
-  cases hp : Coverage.is64 p with
-  | true => exact absurd rfl (role_ne_G_of_decode hp h)
-  | false =>
-    cases p with
-    | blake2s i => exact ⟨i, rfl⟩
-    | blake2b i => cases hp
-    | blake2bKey40 K i => cases hp
-    | blake2bKey20 prf i => cases hp
-
-end Shape
-
 /-! ## Points with a target are not message-dependent points -/
 
 section Classes
@@ -184,7 +84,7 @@ theorem decode_of_digitTweak {w : Node × Address} (h : Digit.digitTweak p = som
   split at h
   · rename_i S' A V c hdec
     obtain rfl := Option.some.inj h
-    obtain ⟨i, rfl⟩ := blake2s_of_decode_G hdec
+    obtain ⟨i, rfl⟩ := Enc.blake2s_of_decode_G hdec
     exact ⟨i, V, c, rfl, hdec⟩
   · cases h
 
@@ -435,80 +335,6 @@ theorem freshHit_of_collisionWin (hy : y ∈ support (directPrefix mode))
       simp only [Option.bind_some, hu, Option.map_some]
       exact congrArg some htag.symm
 
-/-- **The preimage of a derived sibling, with its point.** In a run of the direct finish, split at
-the end of the phase before the adversary: if the adversary wins by the preimage of a derived
-sibling, then the point of a call of H at the address of a derived sibling was sampled after the
-phase by a query with a non-honest owner, and its answer is the value of the sibling that the
-cache at the end of the phase gives. This is `ROM.Sibling.targetHit_of_residualWin` with the
-address of the point stated. -/
-theorem siblingHit_of_residualWin (hy : y ∈ support (directPrefix mode))
-    (hz : z ∈ support (directSuffix A y)) (hres : ResidualWin .siblingPreimage z) :
-    ∃ (p : Position) (h : ℕ) (L R : Node) (o : Owner),
-      builtHeight z.1.sk.mode p.layer ≤ h ∧ h < height p.layer ∧
-      (o, (Call.H z.1.sk.S (p.treeNode h 1) L R).point) ∈ z.2.log ∧ o.honest = false ∧
-      y.2.cache (Call.H z.1.sk.S (p.treeNode h 1) L R).point = none ∧
-      ∃ u, z.2.cache (Call.H z.1.sk.S (p.treeNode h 1) L R).point = some u ∧
-        Sibling.siblingTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
-          (z.1.sk.S, p.treeNode h 1) = some u := by
-  have hzd := mem_support_directRun hy hz
-  have hstruct := (directPrefix_facts hy).settled
-  rw [← sk_of_mem_support_directSuffix hz] at hstruct
-  have hf := tableOf_agrees z.2.cache
-  have hf₁ := tableOf_agrees y.2.cache
-  have hf' : y.2.cache.AgreesWithFn (tableOf z.2.cache) :=
-    agreesWithFn_of_le (directSuffix_le hz).2 hf
-  obtain ⟨hwin, σ, hσ, hev⟩ := hres
-  have hver := verifySignature_of_wins hzd hwin hf hσ
-  have hforged := fun c hc => cached_of_verify_evaluated hzd hf hσ
-    (forged_evaluated (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.publicKey z.1.M σ hver
-      (c := c) hc)
-  generalize positionJ (messageDigest (Hashes.ofTable (tableOf z.2.cache)) σ.R z.1.sk.publicKey
-    z.1.M).run = J at hev hforged
-  generalize forsIndices (messageDigest (Hashes.ofTable (tableOf z.2.cache)) σ.R
-    z.1.sk.publicKey z.1.M).run = indices at hev hforged
-  generalize hH : Hashes.ofTable (tableOf z.2.cache) = H at hev hforged
-  cases hev with
-  | siblingPreimage ℓ j regular above below index preimage =>
-    have hcached : (z.2.cache (Call.H z.1.sk.S
-        ((pathPos J ℓ).treeNode (j + 1) ((pathPos J ℓ).leaf.toNat / 2 ^ (j.val + 1)))
-        (Forged.treeChildren H z.1.sk.S (pathPos J ℓ) (Forged.signed H z.1.sk.S J indices σ ℓ)
-          (sigLayer σ ℓ) j).1
-        (Forged.treeChildren H z.1.sk.S (pathPos J ℓ) (Forged.signed H z.1.sk.S J indices σ ℓ)
-          (sigLayer σ ℓ) j).2).point).isSome = true := hforged _ (.tree ℓ j)
-    rw [index] at hcached
-    revert preimage hcached
-    generalize (Forged.treeChildren H z.1.sk.S (pathPos J ℓ)
-      (Forged.signed H z.1.sk.S J indices σ ℓ) (sigLayer σ ℓ) j).1 = L
-    generalize (Forged.treeChildren H z.1.sk.S (pathPos J ℓ)
-      (Forged.signed H z.1.sk.S J indices σ ℓ) (sigLayer σ ℓ) j).2 = R
-    intro preimage hcached
-    subst hH
-    have hb : builtHeight z.1.sk.mode (pathPos J ℓ).layer ≤ j + 1 := by
-      rw [regular]
-      exact above
-    have hh : j.val + 1 < height (pathPos J ℓ).layer := by
-      rw [pathPos_layer]
-      exact below
-    obtain ⟨v, hv⟩ := derivedSibling_of_structureAt (hstruct J) ℓ (h := j + 1)
-      (by rw [pathPos_layer] at hb; exact hb) below
-    have hvf : (derivedSibling (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S z.1.sk.skPrf
-        (pathPos J ℓ) (j + 1)).run = v :=
-      (natural_derivedSibling _ _ _ _).ofTable_of_ofCache hv hf'
-    have hvf₁ : (derivedSibling (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.S z.1.sk.skPrf
-        (pathPos J ℓ) (j + 1)).run = v :=
-      (natural_derivedSibling _ _ _ _).ofTable_of_ofCache hv hf₁
-    have htgt : Sibling.siblingTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
-        (z.1.sk.S, (pathPos J ℓ).treeNode (j + 1) 1) = some v := by
-      rw [Sibling.siblingTarget, ite_eq_left rfl]
-      exact congrArg some hvf₁
-    obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp hcached
-    obtain rfl : u = v := (hf hu).symm.trans (Eq.trans preimage hvf)
-    obtain ⟨o, ho, hfresh⟩ := logged_after_prefix hy hz hcached
-    cases hoh : o.honest with
-    | false => exact ⟨pathPos J ℓ, j + 1, L, R, o, hb, hh, ho, hoh, hfresh hoh, u, hu, htgt⟩
-    | true =>
-      exact absurd rfl (Sibling.ne_siblingCall_of_honest hzd ho hoh (pathPos J ℓ) L R hb hh)
-
 /-- **The three events are hits of the joint target.** In a run of the direct finish, split at
 the end of the phase before the adversary into the state `y.2` and the rest: if the adversary's
 output shows a collision of F, H or T, a digit-hash collision or the preimage of a derived
@@ -524,7 +350,7 @@ theorem freshHit_of_targetWin (hy : y ∈ support (directPrefix mode))
     exact ⟨e, he, hn, hnone, u, hu, not_msg_of_digitTweak hw,
       jointTarget_of_digit (by rw [hw]; exact ht)⟩
   · obtain ⟨p, h', L, R, o, hb, hh, ho, hoh, hnone, u, hu, htgt⟩ :=
-      siblingHit_of_residualWin hy hz h
+      Sibling.siblingHit_of_residualWin hy hz h
     rw [← sk_of_mem_support_directSuffix hz]
     have htw := Sibling.hTweak_point z.1.sk.S (p.treeNode h' 1) L R
     refine ⟨(o, _), ho, hoh, hnone, u, hu, not_msg_of_hTweak htw,

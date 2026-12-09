@@ -29,7 +29,9 @@ The proof uses the designated-target lemma of `ROM/Target.lean`, with the split 
 3. **The forged call is a fresh non-honest sample.** Verification evaluates it, so it is cached.
    No honest computation evaluates H at the address of a derived sibling
    (`Bonsai.offSibling_keyGen`, `offSibling_structureOn`, `offSibling_sign`), so its owner is the
-   adversary or the final verification, and it was sampled after the phase.
+   adversary or the final verification, and it was sampled after the phase
+   (`Sibling.siblingHit_of_residualWin`, which states the address of the point;
+   `Sibling.targetHit_of_residualWin` is the hit of the target).
 4. **Bound.** `ROM.prEvent_directRun_targetHit_le` with `ε = 2^-160`.
 
 The sibling need not be unpredictable: signatures show it, and the bound holds for an adversary
@@ -88,20 +90,25 @@ theorem ne_siblingCall_of_honest {z : Transcript × OwnedCache Owner hashSpec}
   · exact offSibling_structureOn _ _ _ q hq p h L R hb hh
   · exact offSibling_sign _ _ _ q hq p h L R hb hh
 
-/-- **The sibling preimage of the extraction theorem is a hit of the designated target.** Take a
-run of the direct finish, split at the end of the phase before the adversary into the state `y.2`
-and the rest. If the adversary wins by the preimage of a derived sibling, then a point sampled
-after `y.2` by a query with a non-honest owner has, as its answer, the target of its tweak that
-the cache of `y.2` designates. -/
-theorem targetHit_of_residualWin
+/-- **The preimage of a derived sibling, with its point.** Take a run of the direct finish, split
+at the end of the phase before the adversary into the state `y.2` and the rest. If the adversary
+wins by the preimage of a derived sibling, then the point of a call of H at the address of a
+derived sibling was sampled after `y.2` by a query with a non-honest owner, and its answer is the
+value of the sibling that the cache of `y.2` gives. -/
+theorem siblingHit_of_residualWin
     {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
     (hy : y ∈ support (directPrefix mode)) {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directSuffix A y)) (hres : ResidualWin .siblingPreimage z) :
-    TargetHit Owner.honest hTweak nodeTag
-      (siblingTarget (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds) y.2 z.2 := by
+    ∃ (p : Position) (h : ℕ) (L R : Node) (o : Owner),
+      builtHeight z.1.sk.mode p.layer ≤ h ∧ h < height p.layer ∧
+      (o, (Call.H z.1.sk.S (p.treeNode h 1) L R).point) ∈ z.2.log ∧ o.honest = false ∧
+      y.2.cache (Call.H z.1.sk.S (p.treeNode h 1) L R).point = none ∧
+      ∃ u, z.2.cache (Call.H z.1.sk.S (p.treeNode h 1) L R).point = some u ∧
+        siblingTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
+          (z.1.sk.S, p.treeNode h 1) = some u := by
   have hzd := mem_support_directRun hy hz
   have hstruct := (directPrefix_facts hy).settled
-  rw [← sk_of_mem_support_directSuffix hz] at hstruct ⊢
+  rw [← sk_of_mem_support_directSuffix hz] at hstruct
   have hf := tableOf_agrees z.2.cache
   have hf₁ := tableOf_agrees y.2.cache
   have hf' : y.2.cache.AgreesWithFn (tableOf z.2.cache) :=
@@ -158,8 +165,23 @@ theorem targetHit_of_residualWin
     obtain rfl : u = v := (hf hu).symm.trans (Eq.trans preimage hvf)
     obtain ⟨o, ho, hfresh⟩ := logged_after_prefix hy hz hcached
     cases hoh : o.honest with
-    | false => exact ⟨(o, _), ho, hoh, hfresh hoh, u, hu, _, hTweak_point _ _ _ _, htgt⟩
+    | false => exact ⟨pathPos J ℓ, j + 1, L, R, o, hb, hh, ho, hoh, hfresh hoh, u, hu, htgt⟩
     | true => exact absurd rfl (ne_siblingCall_of_honest hzd ho hoh (pathPos J ℓ) L R hb hh)
+
+/-- **The sibling preimage of the extraction theorem is a hit of the designated target.** Take a
+run of the direct finish, split at the end of the phase before the adversary into the state `y.2`
+and the rest. If the adversary wins by the preimage of a derived sibling, then a point sampled
+after `y.2` by a query with a non-honest owner has, as its answer, the target of its tweak that
+the cache of `y.2` designates. -/
+theorem targetHit_of_residualWin
+    {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache Owner hashSpec}
+    (hy : y ∈ support (directPrefix mode)) {z : Transcript × OwnedCache Owner hashSpec}
+    (hz : z ∈ support (directSuffix A y)) (hres : ResidualWin .siblingPreimage z) :
+    TargetHit Owner.honest hTweak nodeTag
+      (siblingTarget (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds) y.2 z.2 := by
+  obtain ⟨p, h, L, R, o, -, -, ho, hoh, hnone, u, hu, htgt⟩ := siblingHit_of_residualWin hy hz hres
+  rw [← sk_of_mem_support_directSuffix hz]
+  exact ⟨(o, _), ho, hoh, hnone, u, hu, _, hTweak_point _ _ _ _, htgt⟩
 
 end Sibling
 

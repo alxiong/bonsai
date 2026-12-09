@@ -14,7 +14,7 @@ message has a bad accepted candidate (`BadAt`), plus `w` for every live pair of 
 message. One step of the argument is one query of the adversary or one whole signing query.
 
 - A query of the adversary adds at most one live pair, with probability at most `2^-9`
-  (`guessPot_step_le`).
+  (`guessPot_step_le`), and only at a point of the digest D (`guessPot_record_le`).
 - A signing query for a new message `M` with `ℓ` live pairs removes them from the potential and
   accepts one of them with probability at most `ℓ * w` (`guessPot_sign_le`, from
   `prEvent_search_le`). A signing query for a signed message changes nothing.
@@ -23,6 +23,13 @@ With `w = 2^9 / (2^160 - (q + 2^32))` the factors `2^9` cancel (`expected_guessP
 `prEvent_badAt_le`): the bound is `q / (2^160 - (q + 2^32))`. The term `q + 2^32` bounds the
 randomizers whose first stage is already known for one message: those of the adversary and those
 of the search itself.
+
+**The budget of the digest queries.** The potential grows, in expectation, only at the digest
+points with a non-honest owner (`otherDigests`). `guessCount` is `guessPot` plus `w / 2^9` for
+every such point that is left of a budget `b`, and its expectation does not grow over the
+adversary's stage (`expected_guessCount_le`). `expected_guessPot_le` is the case of the budget of
+the `n` hash queries that the adversary has left. `ROM/SharedRegular.lean` uses the budget of the
+digest queries alone, and charges the other queries to another event.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -60,6 +67,45 @@ theorem prEvent_live_digest_le (sk : SecretKey) (p : Point) :
     obtain ⟨R, x, hp, -⟩ := hu
     exact ⟨R, x, hp⟩
 
+open Classical in
+/-- **One fresh answer** raises the potential by at most `w`, and only if it is a live digest at
+a digest point: it adds at most one live pair. -/
+theorem guessPot_record_le_add (h : RegInv sk signed s) (o : Owner) {p : Point}
+    (hp : s.cache p = none) (u : p.Out) :
+    guessPot sk w signed (s.record o p u) ≤ guessPot sk w signed s +
+      w * (if ∃ R x, p = dPt sk R x ∧ LiveD (asDigest p u) then 1 else 0) := by
+  have hs' : Sound (s.record o p u) := sound_record h.sound hp u
+  have hlog : s.log <:+ (s.record o p u).log := List.suffix_cons _ _
+  have hc : s.cache ≤ (s.record o p u).cache := QueryCache.le_cacheQuery _ hp
+  by_cases hd' : Dirty sk (s.record o p u)
+  · simp [guessPot, hd']
+  have hd : ¬ Dirty sk s := fun hd => hd' (hd.mono hlog hc)
+  have hn := pairs_record_le (· ∉ signed) h.sound hp u hd'
+  simp only [guessPot, hd', hd, ↓reduceIte]
+  rw [add_assoc, ← mul_add]
+  refine add_le_add ?_ (mul_le_mul_right ?_ w)
+  · by_cases hb : ∃ M ∈ signed, BadAt sk (s.record o p u) M
+    · obtain ⟨M, hM, hbM⟩ := hb
+      obtain ⟨r, hr⟩ := h.settled M hM
+      rw [ite_eq_left (⟨M, hM, hbM.of_le hr h.sound hs' hlog hc⟩ :
+        ∃ M ∈ signed, BadAt sk s M)]
+      split <;> simp
+    · rw [ite_eq_right hb]
+      exact zero_le
+  · refine (Nat.cast_le.mpr hn).trans (le_of_eq ?_)
+    push_cast
+    rfl
+
+/-- **A fresh answer at a point that is no digest point does not raise the potential**: it adds
+no live pair. -/
+theorem guessPot_record_le (h : RegInv sk signed s) (o : Owner) {p : Point}
+    (hp : s.cache p = none) (hD : ∀ R x, p ≠ dPt sk R x) (u : p.Out) :
+    guessPot sk w signed (s.record o p u) ≤ guessPot sk w signed s := by
+  classical
+  have hno : ¬ ∃ R x, p = dPt sk R x ∧ LiveD (asDigest p u) := fun ⟨R, x, hpx, _⟩ => hD R x hpx
+  have hle := guessPot_record_le_add (w := w) h o hp u
+  rwa [ite_eq_right hno, mul_zero, add_zero] at hle
+
 /-- **One query outside the signing oracle** raises the expected potential by at most `w * 2^-9`. -/
 theorem guessPot_step_le (h : RegInv sk signed s) (o : Owner) (p : Point) :
     ∑' z, Pr{let u ← (ownedRomImpl Owner hashSpec (.inr (o, p))).run s}[u = z] *
@@ -72,31 +118,7 @@ theorem guessPot_step_le (h : RegInv sk signed s) (o : Owner) (p : Point) :
   | none =>
     rw [ownedRomImpl_run_of_none o hp, tsum_prEvent_map_mul]
     dsimp only
-    have hout : ∀ u : p.Out, guessPot sk w signed (s.record o p u) ≤ guessPot sk w signed s +
-        w * (if ∃ R x, p = dPt sk R x ∧ LiveD (asDigest p u) then 1 else 0) := by
-      intro u
-      have hs' : Sound (s.record o p u) := sound_record h.sound hp u
-      have hlog : s.log <:+ (s.record o p u).log := List.suffix_cons _ _
-      have hc : s.cache ≤ (s.record o p u).cache := QueryCache.le_cacheQuery _ hp
-      by_cases hd' : Dirty sk (s.record o p u)
-      · simp [guessPot, hd']
-      have hd : ¬ Dirty sk s := fun hd => hd' (hd.mono hlog hc)
-      have hn := pairs_record_le (· ∉ signed) h.sound hp u hd'
-      simp only [guessPot, hd', hd, ↓reduceIte]
-      rw [add_assoc, ← mul_add]
-      refine add_le_add ?_ (mul_le_mul_right ?_ w)
-      · by_cases hb : ∃ M ∈ signed, BadAt sk (s.record o p u) M
-        · obtain ⟨M, hM, hbM⟩ := hb
-          obtain ⟨r, hr⟩ := h.settled M hM
-          rw [ite_eq_left (⟨M, hM, hbM.of_le hr h.sound hs' hlog hc⟩ :
-            ∃ M ∈ signed, BadAt sk s M)]
-          split <;> simp
-        · rw [ite_eq_right hb]
-          exact zero_le
-      · refine (Nat.cast_le.mpr hn).trans (le_of_eq ?_)
-        push_cast
-        rfl
-    refine (tsum_le_tsum fun u => mul_le_mul_right (hout u) _).trans ?_
+    refine (tsum_le_tsum fun u => mul_le_mul_right (guessPot_record_le_add h o hp u) _).trans ?_
     simp only [mul_add]
     rw [tsum_add]
     refine add_le_add (tsum_uniform_mul_const (spec := hashSpec) p _).le ?_
@@ -275,18 +297,96 @@ theorem guessPot_sign_le (hmode : sk.mode = .regular) (h : RegInv sk signed s) (
           rfl
       _ ≤ _ := mul_le_mul_right (Nat.cast_le.mpr (pairs_add_le hM s)) w
 
+/-! ## The digest points of the adversary -/
+
+/-- The number of logged digest points with a non-honest owner. -/
+def otherDigests (S : Node) (s : OwnedCache Owner hashSpec) : ℕ :=
+  s.log.countP fun e => !Owner.honest e.1 && isRole S .D e.2
+
+theorem otherDigests_le_otherCount (S : Node) (s : OwnedCache Owner hashSpec) :
+    otherDigests S s ≤ otherCount Owner.honest s :=
+  List.countP_mono_left fun e _ h => by
+    simp only [Bool.and_eq_true] at h
+    exact h.1
+
+theorem otherDigests_record (S : Node) (o : Owner) (p : Point) (u : p.Out) :
+    otherDigests S (s.record o p u) =
+      otherDigests S s + if (!Owner.honest o && isRole S .D p) = true then 1 else 0 := by
+  change List.countP _ ((o, p) :: s.log) = _
+  rw [List.countP_cons, otherDigests]
+
+/-- A longer log has at least as many digest points with a non-honest owner. -/
+theorem otherDigests_mono (S : Node) {s s' : OwnedCache Owner hashSpec} (h : s.log <:+ s'.log) :
+    otherDigests S s ≤ otherDigests S s' :=
+  h.sublist.countP_le
+
+/-- Entries with honest owners add no digest point with a non-honest owner. -/
+theorem otherDigests_of_honest (S : Node) {s s' : OwnedCache Owner hashSpec}
+    {ext : List (Owner × Point)} (hlog : s'.log = ext ++ s.log)
+    (hext : ∀ e ∈ ext, e.1.honest = true) : otherDigests S s' = otherDigests S s := by
+  unfold otherDigests
+  rw [hlog, List.countP_append, Nat.add_eq_right]
+  refine List.countP_eq_zero.mpr fun e he => ?_
+  simp [hext e he]
+
+/-! ## The budget of the digest queries -/
+
+/-- The potential of the accepted randomizers with a budget `b` of digest queries: `guessPot`,
+and `w / 2^9` for every digest query that the adversary has left out of `b`. -/
+noncomputable def guessCount (sk : SecretKey) (w : ℝ≥0∞) (b : ℕ) (signed : List Bytes)
+    (s : OwnedCache Owner hashSpec) : ℝ≥0∞ :=
+  guessPot sk w signed s + w * (1 / 2 ^ 9) * ((b - otherDigests sk.S s : ℕ) : ℝ≥0∞)
+
+/-- **One hash query of the adversary** does not raise the expectation of `guessCount`, while
+the budget is not used up: a fresh answer at a digest point raises `guessPot` by at most `w / 2^9`
+in expectation and uses one unit of the budget, and a fresh answer elsewhere raises nothing. -/
+theorem guessCount_step_le (h : RegInv sk signed s) (p : Point) {b : ℕ}
+    (hb : otherDigests sk.S s < b) :
+    ∑' z, Pr{let u ← (ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s}[u = z] *
+        guessCount sk w b signed z.2 ≤ guessCount sk w b signed s := by
+  cases hp : s.cache p with
+  | some u => rw [ownedRomImpl_run_of_some _ hp, tsum_prEvent_pure_mul]
+  | none =>
+    have h1 := guessPot_step_le (w := w) h .adversary p
+    rw [ownedRomImpl_run_of_none _ hp, tsum_prEvent_map_mul] at h1 ⊢
+    dsimp only at h1 ⊢
+    unfold guessCount
+    by_cases hD : isRole sk.S .D p = true
+    · have hcount : ∀ u : p.Out, otherDigests sk.S (s.record .adversary p u) =
+          otherDigests sk.S s + 1 := fun u => by
+        rw [otherDigests_record]
+        simp [hD, Owner.honest]
+      simp only [hcount, mul_add]
+      rw [tsum_add, tsum_uniform_mul_const (spec := hashSpec) p]
+      refine (add_le_add h1 le_rfl).trans (le_of_eq ?_)
+      obtain ⟨k, hk⟩ : ∃ k, b - otherDigests sk.S s = k + 1 :=
+        ⟨b - otherDigests sk.S s - 1, by omega⟩
+      rw [show b - (otherDigests sk.S s + 1) = k by omega, hk, Nat.cast_add, Nat.cast_one,
+        mul_add, mul_one, add_assoc, add_comm (w * (1 / 2 ^ 9))]
+    · have hcount : ∀ u : p.Out, otherDigests sk.S (s.record .adversary p u) =
+          otherDigests sk.S s := fun u => by
+        rw [otherDigests_record]
+        simp [hD]
+      simp only [hcount, mul_add]
+      rw [tsum_add, tsum_uniform_mul_const (spec := hashSpec) p]
+      refine add_le_add ?_ le_rfl
+      refine (tsum_le_tsum fun u => mul_le_mul_right (guessPot_record_le h _ hp
+        (fun R x hpx => hD (by rw [hpx]; exact isRole_dPt R x)) u) _).trans
+        (tsum_uniform_mul_const (spec := hashSpec) p _).le
+
 /-! ## The adversary's stage -/
 
-/-- **The expected potential at the end of the adversary's stage**, for an adversary with at most
-`n` hash queries left. -/
-theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ ⊤)
+/-- **The expected potential at the end of the adversary's stage, with a budget of digest
+queries.** For an adversary with at most `n` hash queries left, and a budget `b` of at least `n`
+more digest points with a non-honest owner than the state has, the expectation of `guessCount`
+does not grow over the adversary's stage. -/
+theorem expected_guessCount_le (hmode : sk.mode = .regular) {q b : ℕ} (hw : w ≠ ⊤)
     (hwq : 1 / 2 ^ 160 ≤ 1 / 2 ^ 9 * w * (1 - ((q + 2 ^ 32 : ℕ) : ℝ≥0∞) / 2 ^ 160))
     {α : Type} (oa : OracleComp (gameSpec + signSpec) α) {n : ℕ}
     (hn : IsQueryBoundP oa (isHashQuery · = true) n) (h : RegInv sk signed s)
-    (hq : otherCount Owner.honest s + n ≤ q) :
+    (hq : otherCount Owner.honest s + n ≤ q) (hb : otherDigests sk.S s + n ≤ b) :
     ∑' z, Pr{let u ← advRun sk oa s}[u = z] *
-        guessPot sk w (signed ++ z.1.2.map (·.1)) z.2 ≤
-      guessPot sk w signed s + n * (w * (1 / 2 ^ 9)) := by
+        guessCount sk w b (signed ++ z.1.2.map (·.1)) z.2 ≤ guessCount sk w b signed s := by
   induction oa using OracleComp.inductionOn generalizing n signed s with
   | pure a =>
     have hp : advRun sk (pure a : OracleComp (gameSpec + signSpec) α) s = pure ((a, []), s) := by
@@ -300,7 +400,7 @@ theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ 
     · have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) n := fun u => hk u
       rw [advRun_ambient sk (.inl m) (.inl m) id (by simp [advTagImpl]), tsum_prEvent_bind_mul,
         ownedRomImpl_run_inl, tsum_prEvent_map_mul]
-      exact (tsum_le_tsum fun u => mul_le_mul_right (ih _ (hk' u) h hq) _).trans
+      exact (tsum_le_tsum fun u => mul_le_mul_right (ih _ (hk' u) h hq hb) _).trans
         (tsum_prEvent_mul_of_const_on_support _ fun _ _ => rfl).le
     · have hn0 : 0 < n := hpos.resolve_left (by simp [isHashQuery])
       have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) (n - 1) := fun u => hk u
@@ -309,18 +409,18 @@ theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ 
       have hstep : ∑' z₁, Pr{let u ← (ownedRomImpl Owner hashSpec
           (.inr (.adversary, p))).run s}[u = z₁] *
             (∑' z, Pr{let u ← advRun sk (k (id z₁.1)) z₁.2}[u = z] *
-              guessPot sk w (signed ++ z.1.2.map (·.1)) z.2) ≤
+              guessCount sk w b (signed ++ z.1.2.map (·.1)) z.2) ≤
           ∑' z₁, Pr{let u ← (ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s}[u = z₁] *
-            (guessPot sk w signed z₁.2 + ((n - 1 : ℕ) : ℝ≥0∞) * (w * (1 / 2 ^ 9))) := by
+            guessCount sk w b signed z₁.2 := by
         refine tsum_le_tsum fun z₁ => ?_
         by_cases hz : z₁ ∈ support ((ownedRomImpl Owner hashSpec (.inr (.adversary, p))).run s)
         · refine mul_le_mul_right ?_ _
           rcases step_cases _ s hz with he | ⟨o, x, u, ht, hx, he⟩
-          · refine ih _ (hk' _) (he ▸ h) ?_
-            rw [he]
-            omega
+          · refine ih _ (hk' _) (he ▸ h) ?_ ?_ <;>
+            · rw [he]
+              omega
           · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Sum.inr.inj ht)
-            refine ih _ (hk' _) ?_ ?_
+            refine ih _ (hk' _) ?_ ?_ ?_
             · rw [he]
               exact regInv_ext (ext := [(.adversary, p)]) h (sound_record h.sound hx u)
                 (QueryCache.le_cacheQuery _ hx) rfl fun e he => by
@@ -329,25 +429,21 @@ theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ 
             · rw [he, otherCount_record]
               simp only [Owner.honest, Bool.false_eq_true, ↓reduceIte]
               omega
+            · rw [he, otherDigests_record]
+              split <;> omega
         · exact (mul_eq_zero_of_left (prEvent_eq_zero_of_not_mem_support _ hz) _).le.trans zero_le
-      refine hstep.trans ?_
-      simp only [mul_add]
-      rw [tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
-      refine (add_le_add (guessPot_step_le h .adversary p) le_rfl).trans (le_of_eq ?_)
-      rw [add_assoc]
-      congr 1
-      obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
-      rw [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
+      exact hstep.trans (guessCount_step_le h p (by omega))
     · have hk' : ∀ u, IsQueryBoundP (k u) (isHashQuery · = true) n := fun u => hk u
       rw [advRun_sign, tsum_prEvent_bind_mul]
       have hstep : ∑' z₁, Pr{let u ← (simulateQ (ownedRomImpl Owner hashSpec)
           (ownedSigningOracle sk M)).run s}[u = z₁] *
             (∑' z, Pr{let u ← (fun z' : (α × QueryLog signSpec) × OwnedCache Owner hashSpec =>
                 ((z'.1.1, ⟨M, z₁.1⟩ :: z'.1.2), z'.2)) <$> advRun sk (k z₁.1) z₁.2}[u = z] *
-              guessPot sk w (signed ++ z.1.2.map (·.1)) z.2) ≤
+              guessCount sk w b (signed ++ z.1.2.map (·.1)) z.2) ≤
           ∑' z₁, Pr{let u ← (simulateQ (ownedRomImpl Owner hashSpec)
             (ownedSigningOracle sk M)).run s}[u = z₁] *
-            (guessPot sk w (signed ++ [M]) z₁.2 + (n : ℝ≥0∞) * (w * (1 / 2 ^ 9))) := by
+            (guessPot sk w (signed ++ [M]) z₁.2 +
+              w * (1 / 2 ^ 9) * ((b - otherDigests sk.S s : ℕ) : ℝ≥0∞)) := by
         refine tsum_le_tsum fun z₁ => ?_
         by_cases hz : z₁ ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
             (ownedSigningOracle sk M)).run s)
@@ -356,14 +452,37 @@ theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ 
           have hc := otherCount_le_of_mem_support_run Owner.honest
             (isQueryBoundP_tagged_of_honest Owner.honest (o := .sign) rfl (signingOracle sk M))
             s hz
-          refine le_trans (le_of_eq ?_) (ih _ (hk' z₁.1) (regInv_sign hmode h M hz) (by omega))
+          obtain ⟨-, ext, hlog, hown⟩ :=
+            tagged_run Owner.sign (signingOracle sk M) (a := z₁.1) (s' := z₁.2) hz
+          have hcount : otherDigests sk.S z₁.2 = otherDigests sk.S s :=
+            otherDigests_of_honest sk.S hlog fun e he => by rw [(hown e he).1]; rfl
+          have hih := ih _ (hk' z₁.1) (regInv_sign hmode h M hz) (by omega) (by omega)
+          unfold guessCount at hih
+          rw [hcount] at hih
+          refine le_trans (le_of_eq ?_) hih
           refine tsum_congr fun z => ?_
-          simp
+          simp [guessCount]
         · simp [prEvent_eq_zero_of_not_mem_support _ hz]
       refine hstep.trans ?_
       simp only [mul_add]
       rw [tsum_add, ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
       exact add_le_add (guessPot_sign_le hmode h M (by omega) hw hwq) le_rfl
+
+/-- **The expected potential at the end of the adversary's stage**, for an adversary with at most
+`n` hash queries left: `expected_guessCount_le` with a budget of `n` more digest points than the
+state has. -/
+theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ ⊤)
+    (hwq : 1 / 2 ^ 160 ≤ 1 / 2 ^ 9 * w * (1 - ((q + 2 ^ 32 : ℕ) : ℝ≥0∞) / 2 ^ 160))
+    {α : Type} (oa : OracleComp (gameSpec + signSpec) α) {n : ℕ}
+    (hn : IsQueryBoundP oa (isHashQuery · = true) n) (h : RegInv sk signed s)
+    (hq : otherCount Owner.honest s + n ≤ q) :
+    ∑' z, Pr{let u ← advRun sk oa s}[u = z] *
+        guessPot sk w (signed ++ z.1.2.map (·.1)) z.2 ≤
+      guessPot sk w signed s + n * (w * (1 / 2 ^ 9)) := by
+  have hexp := expected_guessCount_le (b := otherDigests sk.S s + n) hmode hw hwq oa hn h hq le_rfl
+  unfold guessCount at hexp
+  rw [Nat.add_sub_cancel_left, mul_comm (w * (1 / 2 ^ 9))] at hexp
+  exact (tsum_le_tsum fun z => mul_le_mul_right le_self_add _).trans hexp
 
 /-- The bound on the guessed randomizers of a regular key. The subtraction is truncated, so the
 bound is infinite for `q ≥ 2^160 - 2^32`. -/
