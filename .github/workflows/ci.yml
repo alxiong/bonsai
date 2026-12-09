@@ -86,6 +86,24 @@ jobs:
             cargo build $flags
           done
 
+  # The constant-time check of src/ctgrind.rs: memcheck runs key generation and signing with the
+  # secret key undefined, and with only the values that the leakage statement makes public marked
+  # defined (fv/plans/side-channels.md). The custody key takes about two minutes under memcheck.
+  ctgrind:
+    name: Constant-time check under valgrind
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust and valgrind
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends valgrind
+      - name: A regular key with two signatures, a custody key with one
+        run: tests/ctgrind/run.sh regular_key custody_key
+
   # The Kani harnesses of src/uniqueness.rs: check A1 of fv/plans/address-uniqueness.md, that each
   # address helper is injective for all inputs.
   kani:
