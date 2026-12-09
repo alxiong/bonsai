@@ -1,6 +1,7 @@
 import Numerics.Num1
 import Mathlib.Algebra.Order.Field.Basic
 import Mathlib.Algebra.Order.Ring.Abs
+import Mathlib.Basic.ENNReal.Inv
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
@@ -14,10 +15,9 @@ Plan: `fv/plans/lemmas.md` (concrete bounds).
 
 ## The exhaustion part of η (PROB2)
 
-This file has, so far, the arithmetic of the exhausted counter searches
-(`fv/plans/lemmas.md`, PROB2; `fv/plans/assumptions.md`, exhaustion semantics). A search tries
-`2^32` counters, and each counter is accepted with probability `p`. The probability that all fail
-is `(1 - p)^(2^32)`.
+The arithmetic of the exhausted counter searches (`fv/plans/lemmas.md`, PROB2;
+`fv/plans/assumptions.md`, exhaustion semantics). A search tries `2^32` counters, and each counter
+is accepted with probability `p`. The probability that all fail is `(1 - p)^(2^32)`.
 
 * `pow_le_half_pow`: from `x^m ≤ 1/2` and `m * N ≤ n`, `x^n ≤ (1/2)^N`. The powers are never
   expanded.
@@ -34,6 +34,18 @@ is `(1 - p)^(2^32)`.
   one-time keys of the hypertree, of which there are fewer than `2^33`
   (`Roadmap.Counts.bonsai_wots_lt`); `ROM/Exhaustion.lean` uses `a = 194`, a union over the
   one-time keys on all paths and all `2^160` nodes that a key could sign.
+
+## The custody constants of the direct finish
+
+The arithmetic in `ℝ≥0∞` that `Pending.lean` uses for a custody key. The hidden-input bounds enter
+through their constants: `cH` units of `q / 2^160` and `kH` units of `q / 2^320`.
+
+* `custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with
+  `c = 33/8 + cH + (1 + kH) / 2^160`. Here `33/8 = 2 + 17/8`: one unit for the collisions of F, H
+  and T, one for the digit hash, and `17/8` for FORS coverage. A term `q / 2^320` adds `2^(-160)`.
+* `custody_eta_le`: for `q ≤ 2^160` and `qs ≤ 2^28`, the exhaustion term and the two terms of the
+  first digest stage are together at most `2^(-161)`. `custody_lowerOrder_le`: with a further term
+  of at most `2^(-161)`, they are at most `2^(-160)`.
 -/
 
 namespace Numerics.Num3
@@ -129,5 +141,75 @@ theorem randomizerMiss_pow_le :
 theorem randomizer_union_le {k : ℚ} {a : ℕ} (hk : k ≤ 2 ^ a) (ha : a ≤ randomizerExhaustionBits) :
     k * (1 - 1 / 2 ^ 9 : ℚ) ^ 2 ^ 32 ≤ (1 / 2) ^ (randomizerExhaustionBits - a) :=
   mul_half_pow_le hk (pow_nonneg (by norm_num) _) randomizerMiss_pow_le ha
+
+/-! ## The custody constants of the direct finish -/
+
+section Custody
+
+open ENNReal NNReal
+
+/-- `1 / 2^n ≤ 1 / 2^k` for `k ≤ n`. The powers are not expanded. -/
+theorem one_div_two_pow_le {k n : ℕ} (h : k ≤ n) : (1 : ℝ≥0∞) / 2 ^ n ≤ 1 / 2 ^ k :=
+  ENNReal.div_le_div_left (pow_le_pow_right₀ one_le_two h) 1
+
+/-- `1 / 2^(k + 1) + 1 / 2^(k + 1) = 1 / 2^k`. -/
+theorem one_div_two_pow_succ_add (k : ℕ) :
+    (1 : ℝ≥0∞) / 2 ^ (k + 1) + 1 / 2 ^ (k + 1) = 1 / 2 ^ k := by
+  rw [one_div, one_div, ENNReal.inv_pow, ENNReal.inv_pow, pow_succ, ← mul_add,
+    ENNReal.inv_two_add_inv_two, mul_one]
+
+/-- Division by a power of two commutes with the coercion from `ℝ≥0` to `ℝ≥0∞`. -/
+theorem coe_div_two_pow (x : ℝ≥0) (k : ℕ) :
+    ((x / 2 ^ k : ℝ≥0) : ℝ≥0∞) = (x : ℝ≥0∞) / 2 ^ k := by
+  rw [ENNReal.coe_div (by positivity), ENNReal.coe_pow, ENNReal.coe_ofNat]
+
+/-- **The linear terms of the custody bound.** Two units of `q / 2^160` (the collisions of F, H
+and T, and the digit hash), the linear terms `17/8 · q / 2^160 + q / 2^320` of FORS coverage, and
+the linear terms `cH · q / 2^160 + kH · q / 2^320` of the hidden-input bounds sum to
+`c · q / 2^160` with `c = 33/8 + cH + (1 + kH) / 2^160`. -/
+theorem custody_linear_eq (cH kH : ℝ≥0) (q : ℝ≥0∞) :
+    2 * q / 2 ^ 160 + (17 / 8 * q / 2 ^ 160 + q / 2 ^ 320) +
+        (cH * q / 2 ^ 160 + kH * q / 2 ^ 320) =
+      ((33 / 8 + cH + (1 + kH) / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h33 : ((33 / 8 : ℝ≥0) : ℝ≥0∞) = 2 + 17 / 8 := by
+    rw [show (33 / 8 : ℝ≥0) = 2 + 17 / 8 by norm_num, ENNReal.coe_add,
+      ENNReal.coe_div (by norm_num)]
+    rfl
+  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
+    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
+  rw [ENNReal.coe_add, ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_add, ENNReal.coe_one, h33]
+  simp only [div_eq_mul_inv, h320]
+  ring
+
+set_option exponentiation.threshold 513 in
+/-- **The lower-order terms of the custody bound.** For `q ≤ 2^160` hash queries and
+`qs ≤ 2^28` signing queries, the exhaustion term `1 / 2^E`, with `E ≥ 200`, and the two terms of
+the first digest stage are together at most `2^(-161)`. -/
+theorem custody_eta_le {q qs E : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^ 28) (hE : 200 ≤ E) :
+    1 / 2 ^ E + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 ≤
+      (1 / 2 ^ 161 : ℝ≥0∞) := by
+  have h1 : q * qs ≤ 2 ^ 188 := (Nat.mul_le_mul hq hqs).trans_eq (by norm_num)
+  have h2 : (q + qs) ^ 2 ≤ 2 ^ 322 :=
+    (Nat.pow_le_pow_left (Nat.add_le_add hq hqs) 2).trans (by norm_num)
+  have key : 1 / 2 ^ 200 + ((2 ^ 188 : ℕ) : ℝ≥0) / 2 ^ 512 + ((2 ^ 322 : ℕ) : ℝ≥0) / 2 ^ 513 ≤
+      1 / 2 ^ 161 := by
+    rw [← NNReal.coe_le_coe]
+    push_cast
+    norm_num
+  have key' := ENNReal.coe_le_coe.2 key
+  rw [ENNReal.coe_add, ENNReal.coe_add, coe_div_two_pow, coe_div_two_pow, coe_div_two_pow,
+    coe_div_two_pow, ENNReal.coe_one, ENNReal.coe_natCast, ENNReal.coe_natCast] at key'
+  exact (add_le_add (add_le_add (one_div_two_pow_le hE)
+    (ENNReal.div_le_div_right (Nat.cast_le.2 h1) _))
+    (ENNReal.div_le_div_right (Nat.cast_le.2 h2) _)).trans key'
+
+/-- The terms of `custody_eta_le` and a further term `t ≤ 2^(-161)` are together at most
+`2^(-160)`. -/
+theorem custody_lowerOrder_le {q qs E : ℕ} {t : ℝ≥0∞} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^ 28)
+    (hE : 200 ≤ E) (ht : t ≤ 1 / 2 ^ 161) :
+    1 / 2 ^ E + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 + t ≤ 1 / 2 ^ 160 :=
+  (add_le_add (custody_eta_le hq hqs hE) ht).trans_eq (one_div_two_pow_succ_add 160)
+
+end Custody
 
 end Numerics.Num3
