@@ -40,13 +40,13 @@ namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 
+attribute [local irreducible] allPositions
+
 /-! ## The events of a covered digest that keep their own budget (custody keys) -/
 
 namespace Coverage
 
 open Numerics.Num2 Bonsai.Coverage
-
-attribute [local irreducible] allPositions
 
 variable {A : Adversary} {q qs : ℕ}
 
