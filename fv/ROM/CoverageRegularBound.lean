@@ -232,19 +232,7 @@ theorem countP_role_le (h : RegInv sk signed s) {r : Enc.Role} (hr : r = .I ∨ 
 theorem hitID_le (S : Node) (e e' : Owner × Point) (h : linkID S e e' = true) (u' : e'.2.Out) :
     Pr{let u ← ($ᵗ e.2.Out : ProbComp e.2.Out)}[hitP S e.2 u e'.2 u'] ≤ 1 / 2 ^ 512 := by
   simp only [linkID, Bool.and_eq_true] at h
-  have h64 : is64 e.2 = true := by
-    have := h.1
-    simp only [isRole, Bool.and_eq_true] at this
-    exact this.1
-  cases hd : dArg S e'.2 with
-  | none =>
-    refine (prEvent_mono _ _ (fun _ => False) fun u hu => ?_).trans (by simp)
-    simp [hitP, hd] at hu
-  | some x =>
-    refine (prEvent_mono _ _ (fun u => asDigest e.2 u = x) fun u hu => ?_).trans
-      (prEvent_asDigest_eq_le h64 x)
-    rw [hitP, hd] at hu
-    exact (Option.some.inj hu).symm
+  exact hitP_le_of_role S h.1 _ u'
 
 end Count
 

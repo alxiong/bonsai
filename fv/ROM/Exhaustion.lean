@@ -193,12 +193,6 @@ open Surface.Spec
 
 variable {α : Type} {attempt : UInt32 → Option (Option α)}
 
-/-- Counter arithmetic: `c + (j + 1) = (c + 1) + j`. -/
-private theorem add_ofNat_succ (c : UInt32) (j : ℕ) :
-    c + UInt32.ofNat (j + 1) = c + 1 + UInt32.ofNat j := by
-  rw [UInt32.ofNat_add, UInt32.add_assoc, UInt32.add_comm (UInt32.ofNat j)]
-  rfl
-
 /-- One step of a search in the monad `Option`. -/
 theorem searchFrom_option_succ (fuel : ℕ) (c : UInt32) :
     searchFrom attempt (fuel + 1) c =
@@ -226,7 +220,7 @@ theorem searchFrom_option_eq_some_none (fuel : ℕ) (c : UInt32)
         cases j with
         | zero => simpa using hc
         | succ j =>
-          rw [add_ofNat_succ]
+          rw [Bonsai.SpecLemmas.add_ofNat_succ]
           exact ih (c + 1) h j (Nat.lt_of_succ_lt_succ hj)
 
 /-- A search over a cache that ends with a result has evaluated the attempt of the counter it

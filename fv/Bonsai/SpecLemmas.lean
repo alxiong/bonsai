@@ -60,7 +60,8 @@ theorem searchFrom_succ (fuel : Nat) (c : UInt32) :
       | some result => some (c, result)
       | none => (searchFrom attempt fuel (c + 1)).run := rfl
 
-private theorem add_ofNat_succ (c : UInt32) (j : Nat) :
+/-- Counter arithmetic: `c + (j + 1) = (c + 1) + j`. -/
+theorem add_ofNat_succ (c : UInt32) (j : Nat) :
     c + UInt32.ofNat (j + 1) = c + 1 + UInt32.ofNat j := by
   rw [UInt32.ofNat_add, UInt32.add_assoc, UInt32.add_comm (UInt32.ofNat j)]
   rfl

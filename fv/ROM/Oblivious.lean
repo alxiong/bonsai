@@ -714,13 +714,6 @@ section Drop
 
 variable {Sct : Type} (C : SecretClass Sct) {α : Type}
 
-/-- The zero answer at a point. -/
-def zeroAnswer : (t : Point) → t.Out
-  | .blake2s _ => Vector.replicate 20 0
-  | .blake2b _ => Vector.replicate 64 0
-  | .blake2bKey40 _ _ => Vector.replicate 64 0
-  | .blake2bKey20 _ _ => Vector.replicate 64 0
-
 /-- **Dropping the honest class queries.** The class points queried by honest owners are
 answered with zeros, without a query; all other queries are unchanged. A computation that this
 rewriting leaves unchanged makes no honest class query. -/
@@ -728,7 +721,7 @@ def dropImpl : QueryImpl ownedGameSpec (OracleComp ownedGameSpec) :=
   ⟨fun
     | .inl n => liftM (ownedGameSpec.query (.inl n))
     | .inr (o, t) =>
-      if o.honest = true ∧ (C.sec t).isSome = true then pure (zeroAnswer t)
+      if o.honest = true ∧ (C.sec t).isSome = true then pure (zeroOut t)
       else liftM (ownedGameSpec.query (.inr (o, t)))⟩
 
 /-- **Without honest class queries, the oblivious oracle is the random oracle.** On a

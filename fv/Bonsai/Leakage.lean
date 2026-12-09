@@ -400,11 +400,6 @@ observations of the attempts at the counters 0 to `n`. -/
 def searchObs (step : UInt32 → List Obs) (n : ℕ) : List Obs :=
   (List.range (n + 1)).flatMap fun i => step (UInt32.ofNat i)
 
-theorem add_ofNat_succ (c : UInt32) (j : ℕ) :
-    c + UInt32.ofNat (j + 1) = c + 1 + UInt32.ofNat j := by
-  rw [UInt32.ofNat_add, UInt32.add_assoc, UInt32.add_comm (UInt32.ofNat j)]
-  rfl
-
 /-- One step of a search, in any monad. -/
 theorem searchFrom_succ_eq {m : Type → Type} [Monad m] {α : Type}
     (attempt : UInt32 → m (Option α)) (fuel : ℕ) (c : UInt32) :

@@ -111,9 +111,9 @@ theorem isMsgPoint_of_isRole {S : Node} {r : Enc.Role} {p : Point} (h : isRole S
 
 variable {sk : SecretKey}
 
-theorem decode_randPt (M : Bytes) :
-    Enc.decode sk.S (randPt sk M) = some (.randomizer sk.skPrf sk.S M 0) :=
-  Enc.decode_point _ _ (Enc.decodable_of_ofSeed (c := .randomizer sk.skPrf sk.S M 0) rfl)
+theorem decode_randAt (M : Bytes) (c : UInt32) :
+    Enc.decode sk.S (randAt sk M c) = some (.randomizer sk.skPrf sk.S M c) :=
+  Enc.decode_point _ _ (Enc.decodable_of_ofSeed (c := .randomizer sk.skPrf sk.S M c) rfl)
 
 theorem decode_iPt (R : Node) (M : Bytes) :
     Enc.decode sk.S (iPt sk R M) = some (.I R sk.publicKey M) :=
@@ -304,7 +304,7 @@ theorem signer_digest_honest (hs : Sound s) (hinv : SignInv sk signed s)
       obtain rfl : oa = Owner.sign :=
         hs.owner_eq (hl ▸ List.mem_append_right _ List.mem_cons_self) hY
       refine .inr (.inl ⟨l₁, _, l₂, hl, _, hX₂, ?_, y, x, hy, hx, first20 y, M, ?_, rfl⟩)
-      · simp [linkG, hoX, honest_sign, is64_randPt, randMsg, iArgs, decode_randPt, decode_iPt]
+      · simp [linkG, hoX, honest_sign, is64_randPt, randMsg, iArgs, decode_randAt, decode_iPt]
       · simp [iArgs, decode_iPt]
     | true =>
       obtain rfl := hF _ _ hX hoX (isMsgPoint_iPt _ M)
@@ -387,7 +387,7 @@ theorem randPt_of_randMsg (hinv : SignInv sk signed s)
   obtain rfl := hF o p hmem ho hm
   obtain ⟨M', -, y, x, -, -, hcase⟩ := hinv.prov p hmem hm
   rcases hcase with rfl | rfl | rfl
-  · rw [randMsg, decode_randPt] at h
+  · rw [randMsg, decode_randAt] at h
     rw [Option.some.inj h]
   · simp [randMsg, decode_iPt] at h
   · simp [randMsg, decode_dPt] at h
@@ -641,22 +641,28 @@ theorem hitG_le (S : Node) (e e' : Owner × Point) (h : linkG S e e' = true) (u'
   rw [← (Prod.mk.inj (Option.some.inj hi')).1] at hR
   exact hR
 
-theorem hitP_le (S : Node) (e e' : Owner × Point) (h : linkP S e e' = true) (u' : e'.2.Out) :
-    Pr{let u ← ($ᵗ e.2.Out : ProbComp e.2.Out)}[hitP S e.2 u e'.2 u'] ≤ 1 / 2 ^ 512 := by
-  simp only [linkP, Bool.and_eq_true] at h
-  have h64 : is64 e.2 = true := by
-    have := h.1.2
-    simp only [isRole, Bool.and_eq_true] at this
-    exact this.1
-  cases hd : dArg S e'.2 with
+/-- A fresh first-stage digest is the first-stage input of a given point with probability at most
+`2^-512`. -/
+theorem hitP_le_of_role (S : Node) {t : Point} (hI : isRole S .I t = true) (t' : Point)
+    (u' : t'.Out) :
+    Pr{let u ← ($ᵗ t.Out : ProbComp t.Out)}[hitP S t u t' u'] ≤ 1 / 2 ^ 512 := by
+  have h64 : is64 t = true := by
+    simp only [isRole, Bool.and_eq_true] at hI
+    exact hI.1
+  cases hd : dArg S t' with
   | none =>
     refine (prEvent_mono _ _ (fun _ => False) fun u hu => ?_).trans (by simp)
     simp [hitP, hd] at hu
   | some x =>
-    refine (prEvent_mono _ _ (fun u => asDigest e.2 u = x) fun u hu => ?_).trans
+    refine (prEvent_mono _ _ (fun u => asDigest t u = x) fun u hu => ?_).trans
       (prEvent_asDigest_eq_le h64 x)
     rw [hitP, hd] at hu
     exact (Option.some.inj hu).symm
+
+theorem hitP_le (S : Node) (e e' : Owner × Point) (h : linkP S e e' = true) (u' : e'.2.Out) :
+    Pr{let u ← ($ᵗ e.2.Out : ProbComp e.2.Out)}[hitP S e.2 u e'.2 u'] ≤ 1 / 2 ^ 512 := by
+  simp only [linkP, Bool.and_eq_true] at h
+  exact hitP_le_of_role S h.1.2 _ u'
 
 theorem hitC_le (S : Node) (e e' : Owner × Point) (h : linkC S e e' = true) (u' : e'.2.Out) :
     Pr{let u ← ($ᵗ e.2.Out : ProbComp e.2.Out)}[hitC e.2 u e'.2 u'] ≤ 1 / 2 ^ 512 := by

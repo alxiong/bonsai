@@ -153,12 +153,12 @@ def labStep (S : Node) (ops : LabOps γ) (o : Owner) : (t : Point) → StateT (L
       if o = .post then
         (if X = zeroNode then toOut i <$> ops.rd A else (fun _ => toOut i zeroNode) <$> ops.tc A)
       else ops.cls o A X i
-    | none => if o = .post then pure (zeroAnswer (.blake2s i)) else pubOp (.blake2s i)
-  | .blake2b i => if o = .post then pure (zeroAnswer (.blake2b i)) else pubOp (.blake2b i)
+    | none => if o = .post then pure (zeroOut (.blake2s i)) else pubOp (.blake2s i)
+  | .blake2b i => if o = .post then pure (zeroOut (.blake2b i)) else pubOp (.blake2b i)
   | .blake2bKey40 k i =>
-    if o = .post then pure (zeroAnswer (.blake2bKey40 k i)) else pubOp (.blake2bKey40 k i)
+    if o = .post then pure (zeroOut (.blake2bKey40 k i)) else pubOp (.blake2bKey40 k i)
   | .blake2bKey20 k i =>
-    if o = .post then pure (zeroAnswer (.blake2bKey20 k i)) else pubOp (.blake2bKey20 k i)
+    if o = .post then pure (zeroOut (.blake2bKey20 k i)) else pubOp (.blake2bKey20 k i)
 
 /-- **A label game.** Uniform sampling passes through; a hash query is answered by `labStep` on
 the base state, and its point is logged if its owner is not honest. -/
@@ -216,7 +216,7 @@ theorem labStep_of_not_cell (S : Node) (ops : LabOps γ) {o : Owner} (ho : o ≠
   | blake2bKey20 k i => simp only [labStep, ho, ↓reduceIte]
 
 theorem labStep_post_of_not_cell (S : Node) (ops : LabOps γ) {t : Point}
-    (ht : ¬ IsCellPoint S t) : labStep S ops .post t = pure (zeroAnswer t) := by
+    (ht : ¬ IsCellPoint S t) : labStep S ops .post t = pure (zeroOut t) := by
   cases t with
   | blake2s i =>
     cases h : cellOf S (.blake2s i) with
@@ -288,7 +288,7 @@ def noPost : QueryImpl ownedGameSpec (OracleComp ownedGameSpec) :=
   ⟨fun
     | .inl n => liftM (ownedGameSpec.query (.inl n))
     | .inr (o, t) =>
-      if o = .post then pure (zeroAnswer t) else liftM (ownedGameSpec.query (.inr (o, t)))⟩
+      if o = .post then pure (zeroOut t) else liftM (ownedGameSpec.query (.inr (o, t)))⟩
 
 /-- The queries of the honest owners other than `post` at the points of F under `S` are answered
 with zeros, without a query. -/
@@ -296,7 +296,7 @@ def dropCells (S : Node) : QueryImpl ownedGameSpec (OracleComp ownedGameSpec) :=
   ⟨fun
     | .inl n => liftM (ownedGameSpec.query (.inl n))
     | .inr (o, t) =>
-      if o ≠ .post ∧ o.honest = true ∧ IsCellPoint S t then pure (zeroAnswer t)
+      if o ≠ .post ∧ o.honest = true ∧ IsCellPoint S t then pure (zeroOut t)
       else liftM (ownedGameSpec.query (.inr (o, t)))⟩
 
 theorem fixesOthers_noPost : FixesOthers noPost :=
@@ -367,7 +367,7 @@ theorem faith_step_cases (S s : Node) {o : Owner} (ho : o ≠ .post) (t : Point)
 /-- A step of the composition with `noPost` of a handler: a query of `post` returns zeros. -/
 theorem compose_noPost_run_post {σ : Type} (impl : QueryImpl ownedGameSpec (StateT σ ProbComp))
     (t : Point) (st : σ) :
-    ((impl ∘ₛ noPost) (.inr (Owner.post, t))).run st = pure (zeroAnswer t, st) := by
+    ((impl ∘ₛ noPost) (.inr (Owner.post, t))).run st = pure (zeroOut t, st) := by
   simp [noPost]
 
 /-- A step of the composition with `noPost` of a handler: other queries are unchanged. -/
@@ -706,7 +706,7 @@ than `post` at a point of F returns zeros. -/
 theorem compose_dropCells_run_drop {σ : Type} (S : Node)
     (impl : QueryImpl ownedGameSpec (StateT σ ProbComp)) {o : Owner} {t : Point}
     (h : o ≠ .post ∧ o.honest = true ∧ IsCellPoint S t) (st : σ) :
-    ((impl ∘ₛ dropCells S) (.inr (o, t))).run st = pure (zeroAnswer t, st) := by
+    ((impl ∘ₛ dropCells S) (.inr (o, t))).run st = pure (zeroOut t, st) := by
   simp [dropCells, h]
 
 /-- A step of the composition with `dropCells` of a handler: other queries are unchanged. -/

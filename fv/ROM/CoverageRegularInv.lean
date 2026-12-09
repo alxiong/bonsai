@@ -54,10 +54,10 @@ theorem searchFrom_option_first {α : Type} {attempt : UInt32 → Option (Option
         exact ⟨0, Nat.succ_pos _, (UInt32.add_zero c).symm, hc, fun i hi => by omega⟩
       | none =>
         obtain ⟨j, hj, hc', hr, hlt⟩ := ih (c + 1) h
-        refine ⟨j + 1, by omega, by rw [add_ofNat_succ', hc'], hr, fun i hi => ?_⟩
+        refine ⟨j + 1, by omega, by rw [SpecLemmas.add_ofNat_succ, hc'], hr, fun i hi => ?_⟩
         cases i with
         | zero => rw [show c + UInt32.ofNat 0 = c from UInt32.add_zero c]; exact hc
-        | succ i => rw [add_ofNat_succ']; exact hlt i (by omega)
+        | succ i => rw [SpecLemmas.add_ofNat_succ]; exact hlt i (by omega)
 
 variable (sk : SecretKey) (s : OwnedCache Owner hashSpec) (M : Bytes)
 

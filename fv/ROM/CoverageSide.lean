@@ -46,8 +46,12 @@ attribute [local irreducible] allPositions
 
 /-! ## The three points of a signed message -/
 
-/-- The randomizer point of counter 0 for the message `M`. -/
-def randPt (sk : SecretKey) (M : Bytes) : Point := (Call.randomizer sk.skPrf sk.S M 0).point
+/-- The randomizer point of the counter `c` for the message `M`. -/
+def randAt (sk : SecretKey) (M : Bytes) (c : UInt32) : Point :=
+  (Call.randomizer sk.skPrf sk.S M c).point
+
+/-- The randomizer point of counter 0 for the message `M`, the one that a custody key uses. -/
+abbrev randPt (sk : SecretKey) (M : Bytes) : Point := randAt sk M 0
 
 /-- The point of the first digest stage for the randomizer `R` and the message `M`. -/
 def iPt (sk : SecretKey) (R : Node) (M : Bytes) : Point := (Call.I R sk.publicKey M).point

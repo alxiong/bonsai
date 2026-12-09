@@ -40,20 +40,12 @@ namespace Coverage
 
 /-! ## Points and dirty states -/
 
-/-- The randomizer point of the counter `c` for the message `M`. -/
-def randAt (sk : SecretKey) (M : Bytes) (c : UInt32) : Point :=
-  (Call.randomizer sk.skPrf sk.S M c).point
-
 /-- The position of a digest is live. -/
 def LiveD (d : Vector UInt8 64) : Prop := isLive (positionJ d) = true
 
 instance : DecidablePred LiveD := fun _ => inferInstanceAs (Decidable (_ = true))
 
 variable {sk : SecretKey} {M : Bytes}
-
-theorem decode_randAt (M : Bytes) (c : UInt32) :
-    Enc.decode sk.S (randAt sk M c) = some (.randomizer sk.skPrf sk.S M c) :=
-  Enc.decode_point _ _ (Enc.decodable_of_ofSeed (c := .randomizer sk.skPrf sk.S M c) rfl)
 
 theorem randAt_inj {M M' : Bytes} {c c' : UInt32} (h : randAt sk M c = randAt sk M' c') :
     M = M' ∧ c = c' := by
@@ -280,11 +272,6 @@ structure SearchInv (sk : SecretKey) (M : Bytes) (L : Finset Node) (τ fuel : �
 
 variable {L : Finset Node} {τ fuel : ℕ} {c : UInt32} {s s' : OwnedCache Owner hashSpec}
 
-theorem add_ofNat_succ' (c : UInt32) (j : ℕ) :
-    c + UInt32.ofNat (j + 1) = c + 1 + UInt32.ofNat j := by
-  rw [UInt32.ofNat_add, UInt32.add_assoc, UInt32.add_comm (UInt32.ofNat j)]
-  rfl
-
 /-- The state after a rejected candidate with the randomizer `R`. -/
 theorem SearchInv.next (h : SearchInv sk M L τ (fuel + 1) c s) (hs' : Sound s') (R : Node)
     (hY : ∀ c', c' ≠ c → getY sk s' M c' = getY sk s M c')
@@ -294,7 +281,7 @@ theorem SearchInv.next (h : SearchInv sk M L τ (fuel + 1) c s) (hs' : Sound s')
     SearchInv sk M L τ fuel (c + 1) s' := by
   have hf := h.fuel_le
   refine ⟨hs', by omega, fun j hj => ?_, ?_, fun R' hR' x d hx hd => ?_⟩
-  · rw [← add_ofNat_succ', hY, h.fresh (j + 1) (by omega)]
+  · rw [← SpecLemmas.add_ofNat_succ, hY, h.fresh (j + 1) (by omega)]
     intro hc
     have h0 : UInt32.ofNat (j + 1) = 0 := by simpa using hc
     have h1 := congrArg UInt32.toNat h0

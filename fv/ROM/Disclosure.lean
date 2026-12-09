@@ -116,10 +116,10 @@ end Values
 /-- The table `f` with the calls of F under `S` answered with zeros, as the masked game answers
 the honest ones. -/
 def zeroCells (S : Node) (f : QueryImpl hashSpec Id) : QueryImpl hashSpec Id :=
-  ⟨fun t => if IsCellPoint S t then zeroAnswer t else f t⟩
+  ⟨fun t => if IsCellPoint S t then zeroOut t else f t⟩
 
 theorem zeroCells_of_cell {S : Node} {t : Point} (h : IsCellPoint S t)
-    (f : QueryImpl hashSpec Id) : zeroCells S f t = zeroAnswer t :=
+    (f : QueryImpl hashSpec Id) : zeroCells S f t = zeroOut t :=
   ite_eq_left_of_eq_true _ _ (eq_true h)
 
 theorem zeroCells_of_not {S : Node} {t : Point} (h : ¬ IsCellPoint S t)

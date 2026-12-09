@@ -62,6 +62,13 @@ namespace ROM
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
 
 
+/-- The zero answer at a point. -/
+def zeroOut : (point : Point) → point.Out
+  | .blake2s _ => Vector.replicate 20 0
+  | .blake2b _ => Vector.replicate 64 0
+  | .blake2bKey40 _ _ => Vector.replicate 64 0
+  | .blake2bKey20 _ _ => Vector.replicate 64 0
+
 /-! ## Natural families under handlers
 
 `Bonsai.Natural g` packages the naturality of one specification function, with its arguments

@@ -284,8 +284,8 @@ theorem ownedHashes_map_drop40 {o : Owner} (ho : o.honest = true) :
     exact (simulateQ_spec_query (dropImpl key40Class) (.inr (o, _))).trans
       (by
         first
-          | (simp [dropImpl, ho, key40Class, zeroAnswer]; done)
-          | (simp [dropImpl, ho, key40Class, zeroAnswer]; rfl))
+          | (simp [dropImpl, ho, key40Class, zeroOut]; done)
+          | (simp [dropImpl, ho, key40Class, zeroOut]; rfl))
 
 /-! ## The honest computations under the three rewritings -/
 

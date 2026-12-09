@@ -84,13 +84,6 @@ theorem forM_option_mem {α : Type} {f : α → Option Unit} {l : List α}
 
 /-! ## The table of a cache -/
 
-/-- The zero answer at a point. -/
-def zeroOut : (point : Point) → point.Out
-  | .blake2s _ => Vector.replicate 20 0
-  | .blake2b _ => Vector.replicate 64 0
-  | .blake2bKey40 _ _ => Vector.replicate 64 0
-  | .blake2bKey20 _ _ => Vector.replicate 64 0
-
 /-- The table that answers a cached point with the cached answer and every other point with
 zeros. -/
 def tableOf (c : hashSpec.QueryCache) : QueryImpl hashSpec Id :=
