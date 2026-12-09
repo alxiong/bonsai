@@ -467,11 +467,6 @@ theorem searchFrom_succ {α : Type} (attempt : UInt32 → Id (Option α)) (n : N
   simp only [searchFrom, Id.run_bind]
   cases h : Id.run (attempt c) <;> rfl
 
-/-- A model that satisfies a postcondition returns a value that satisfies it. -/
-theorem exists_ok_of_spec {α : Type} {m : Result α} {P : α → Prop} (h : WP.spec m P) :
-    ∃ v, m = ok v ∧ P v := by
-  cases m <;> simp_all
-
 /-! ## The loop over counters -/
 
 /-- The bytes of `u32::to_be_bytes` are `be32`. -/

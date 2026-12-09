@@ -415,6 +415,11 @@ theorem eq_ok_of_spec {α : Type} {m : Result α} {v : α} (h : m ⦃ r => r = v
     m = Result.ok v := by
   cases m <;> simp_all
 
+/-- A model that satisfies a postcondition returns a value that satisfies it. -/
+theorem exists_ok_of_spec {α : Type} {m : Result α} {P : α → Prop} (h : WP.spec m P) :
+    ∃ v, m = Result.ok v ∧ P v := by
+  cases m <;> simp_all
+
 /-- The Rust zero word. -/
 @[simp] theorem u32_zero : u32 0#u32 = 0 := rfl
 

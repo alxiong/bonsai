@@ -13,6 +13,10 @@ import Refinement.Fors
 import Refinement.Verify
 import Refinement.Popcount
 import Refinement.Search
+import Refinement.SignWots
+import Refinement.Tree
+import Refinement.SignFors
+import Refinement.SignedNode
 
 /-!
 # Audit
@@ -111,3 +115,4 @@ end Refinement.Audit
 #refinement_release Refinement.verify_refines : Refinement.VerifyRefines
 #refinement_release Refinement.counter_refines : Refinement.CounterRefines
 #refinement_release Refinement.digit_sum_refines : Refinement.DigitSumRefines
+#refinement_release Refinement.signed_node_refines : Refinement.SignedNodeRefines
