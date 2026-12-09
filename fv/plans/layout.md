@@ -66,6 +66,8 @@ fv/
     DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
     CellReads.lean           -- the cells that key generation, the honest structure and signing read
+    CellsSim.lean            -- congruence of the computations over cells in the public roles and the cells they read
+    SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
     L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
     Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
@@ -92,8 +94,14 @@ fv/
     KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed
     KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`
     SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2)
-    HiddenQueries.lean       -- the hidden-input events as logged queries; the two open statements of RB-R2
+    HiddenQueries.lean       -- the hidden-input events as logged queries; the two statements of RB-R2
     CellsNatural.lean        -- naturality of the computations over cells in the monad
+    Labels.lean              -- cells named by address, their parents, labels, the merged cache, conflicts
+    LabelGames.lean          -- the faithful, masked and deferred label games; random oracle to faithful to masked
+    Deferred.lean            -- the masked game is the deferred game and a fill; a conflict has probability at most q/2^160
+    LabelCells.lean          -- the experiment over cell operations; its run in the faithful game
+    Disclosure.lean          -- hidden cells are not named in the masked game
+    HiddenBound.lean         -- RB-R2: `hiddenChainBound`, `unrevealedQueryBound` and the joint bounds
     SharedBudget.lean        -- research target
     B1.lean … B5.lean  T7B.lean   -- compositional finish
     B6C.lean                 -- stretch goal (stretch-b6.md)
