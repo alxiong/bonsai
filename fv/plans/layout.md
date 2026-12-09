@@ -35,6 +35,7 @@ fv/
       Trace.lean             -- verification that also returns every oracle call
       Concrete.lean          -- the entry points at BLAKE2: `Surface.Spec.Concrete.{keyGen, sign, verify, …}`
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
+    Compression.lean         -- B6-C: the two ideal compression functions, BLAKE2 composed from them (`Hashes.compression`) and the experiment with them; not in the globs of BonsaiProofs yet (stretch-b6.md)
     Games.lean               -- adversary type, query counting, the EU-CMA experiment
     Notions.lean             -- D4 to D14 as advantages; the rows of assumptions.md
     Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles
@@ -159,6 +160,11 @@ fv/
     B5.lean                  -- B5 (compositional finish)
     T7B.lean                 -- T7-B (compositional finish)
     B6C.lean                 -- B6-C, the stretch goal (stretch-b6.md)
+    -- B6-C, the stretch goal (stretch-b6.md)
+    B6CBlocks.lean           -- blocks determine the message: `LEWord`, `block_congr`, `eq_of_blocks_eq`
+    B6CDigit.lean            -- the first blocks of G: `digitBlocks`, `length_digitBlocks`, `digitPrefix_mem`; the birthday bound and the loss of G: `prEvent_digitCollision_le`
+    B6CBlake2.lean           -- the composition with `F` is BLAKE2: `hashWith_F`, `hashes_compression_F` (imports Surface.Compression)
+    B6CRoles.lean            -- the roles as compressions: `hashWith_prefix`, `F_compression`, `H_compression`, `G_compression`, `T_compression`, `F_final_inj`, `H_final_inj`, `G_final_inj`, `digitQuery_mem` (imports Surface.Compression)
   Numerics/                  -- certified evaluation
     Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
     Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]

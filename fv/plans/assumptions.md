@@ -40,7 +40,7 @@ So an oracle point is a triple: (primitive, key where applicable, exact input by
 
 The file also says how the specification is run against them: the `Hashes` structure (see [project layout](layout.md)) instantiated with VCVio's caching oracle. This is a modelling choice, not a Lean axiom. The theorems below the ROM line are about the oracle experiment, and the claim that BLAKE2 behaves like these oracles (A-ROM) is stated in the file header.
 
-This declaration is B6 in its idealized form. Milestone S and its regular-mode extension are proven against it. It hides the internal structure of BLAKE2. The step from the iterated hash to a per-role random oracle is a stretch goal ([stretch-b6.md](stretch-b6.md)).
+This declaration is B6 in its idealized form. Milestone S and its regular-mode extension are proven against it. It hides the internal structure of BLAKE2. The step from the iterated hash to a per-role random oracle is a stretch goal ([stretch-b6.md](stretch-b6.md)). The model of that step, two ideal compression functions with BLAKE2 composed from them as `Surface/Blake2.lean` composes it, is `Surface/Compression.lean`. The theorems below the ROM line do not use it, and the release theorems rest on the declaration above.
 
 ## Hypotheses on signers and game semantics
 

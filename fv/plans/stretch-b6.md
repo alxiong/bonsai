@@ -97,3 +97,23 @@ $$\mathrm{Adv}^{\text{comp}}(A) \le \mathrm{Adv}^{\text{ROM}}(A') + \frac{N_S (N
 Each compression query of $A$ makes at most one oracle query of $A'$, and verification makes one oracle query per hash where the composed verification makes at least one compression, so $A'$ has cost at most that of $A$, counted in compressions. With the release theorems, the compression experiment has the bounds of the release theorems with the two losses added to $\eta$.
 
 B6-C starts only after the custody and regular theorems are proven against the idealized B6. It adds the compression experiment and the proofs below the ROM line; `Surface/Oracle.lean` and the release theorems stay.
+
+## In Lean
+
+**The model.** `Surface/Compression.lean` (review surface, not yet in `fv/REVIEWED`):
+
+- `Input W`: the input `(h, m, t, f)` of `F`, with `t : Fin (2 ^ (2 * w))`; `compSpec`: one oracle per `Query`, BLAKE2s (`Input UInt32 → Vector UInt32 8`) or BLAKE2b (`Input UInt64 → Vector UInt64 8`); `compressS`, `compressB`: one compression as a query;
+- `compressBlocksWith`, `BLAKE2With`, `digest`, `hashWith`: `compressBlocks`, `BLAKE2` and `hash` of `Surface/Blake2.lean` for a compression function in a monad, from `Blake2.initState` and over `Blake2.blocks`;
+- `Spec.Hashes.compression`: the four primitives with every compression a query;
+- `Compression.experiment`, `Compression.advantage`, `Compression.Adversary.QueryBound`: the experiment of `Surface/Games.lean` with the compression oracles, and its cost in compressions.
+
+`Surface/Compression.lean` is not in the globs of the library `BonsaiProofs` (`lakefile.toml`), so Lake does not build it, and the modules that import it (`ROM/B6CBlake2.lean`, `ROM/B6CRoles.lean`) build only after `"Surface.Compression"` is added there.
+
+**Proven** (axioms `propext`, `Classical.choice`, `Quot.sound`):
+
+- the composition is BLAKE2 (`ROM/B6CBlake2.lean`): `F` reads the counter modulo $2^{2w}$ (`F_counter_mod_s`, `F_counter_mod_b`), `hashWith` with `F` is `Blake2.hash` (`hashWith_F`), and `Hashes.compression` with the oracles answered by `F` is `Hashes.blake2` (`hashes_compression_F`);
+- blocks determine the message (`ROM/B6CBlocks.lean`): `LEWord` for both word types, `block_congr`, `getD_of_block_eq`, `block_append_left`, `block_append_right`, and `eq_of_blocks_eq`: two messages of one length with the same unkeyed blocks are equal;
+- the roles as compressions (`ROM/B6CRoles.lean`): `hashWith_prefix` (a one-block prefix is one compression over the initial state, then the chain over the rest: the cached seed-block state); `F_compression`, `H_compression` (the seed block of S, `seedQuery`, then one final query with counter 106 or 126); `G_compression` (its first block, `digitQuery`, then one final query with counter 86); `T_compression` (the BLAKE2b seed block, `seedQueryT`, then the chain over the address and nodes); `F_final_inj`, `H_final_inj`, `G_final_inj` (within one key the blocks of the queries determine the call, through ENC2); `digitQuery_mem` (the first block of G at a position of a path is in $B_S$);
+- the loss of G (`ROM/B6CDigit.lean`, imported by `Audit.lean`): `digitBlocks S` is $B_S$ as a list, `length_digitBlocks` gives $N_S = 2^{48} + 2^{40} + 2^{32}$, `digitPrefix_mem` the membership at every position of a path, `prEvent_not_nodup_sampleList_le` the birthday bound for independent samples, and `prEvent_digitCollision_le` the bound $\binom{N_S}{2} 2^{-256} \le 2^{-160}$ for the chaining values of the distinct blocks of $B_S$.
+
+**Not started:** the simulator as a handler, the per-role statements in the experiment (the simulator run on a composed role answers as the role's random oracle), the BLAKE2b term, and the transfer theorem. VCVio's `OracleComp.RandomOracleRouting` (`RandomOracle/Routing.lean`), which preserves the output measure under an injective re-encoding of the inputs of one random oracle into another, and `QueryImpl.AgreeUntilBad` are the tools for the rerouting and for the BLAKE2b term.

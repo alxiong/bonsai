@@ -758,3 +758,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `examples/dudect.rs` compares a fixed input with one other input whose numbers of rejected randomizer candidates and of digit hashes are within 16 and 96 of those of the fixed input, and tests the residuals of an affine fit of the time to these two counts. The second class is one input, not random inputs. CI does not run it.
 - **Reason:** the time of a signature depends on these two counts, which LEAK makes public, and random inputs differ from a fixed one in them. With random inputs drawn from a pool of 16 matched ones, the input that runs half of the time is faster in the low percentiles than each pool input, and the cropped tests fail in both key modes; with one input on each side they pass. A run takes minutes and its outcome depends on the load of the machine.
 - **Plan file updated:** yes, [side-channels.md](side-channels.md#the-dudect-tests) and [milestones.md](milestones.md).
+
+## B6-C: the compression model is added beside the declaration
+
+- **Date:** 2026-12-09.
+- **Plan:** [stretch-b6.md](stretch-b6.md) said that B6-C changes `Surface/Oracle.lean` and the proofs below the ROM line, and that the four oracles are replaced by two ideal compression functions.
+- **Implementation:** `Surface/Oracle.lean`, `Surface/Games.lean` and the release theorems are unchanged. The compression model is a new review-surface file, `Surface/Compression.lean`, with its own experiment (`Compression.experiment`), and B6-C is to be a transfer from that experiment to the experiment of `Surface/Games.lean` through a simulator. The counter of an ideal compression is the byte offset modulo $2^{2w}$, as `F` reads it.
+- **Reason:** the release theorems are stated against the idealized B6 and stay valid; a transfer adds the losses without restating them.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md), [layout.md](layout.md) and [assumptions.md](assumptions.md).
+
+## B6-C: `Surface/Compression.lean` is outside the Lake libraries
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) builds every file under `Surface/` outside `Surface/Spec/` in the library `BonsaiProofs`.
+- **Implementation:** the globs of `BonsaiProofs` in `lakefile.toml` list the `Surface/` files by name and do not list `Surface.Compression`, so Lake does not build it. `ROM/B6CBlake2.lean` and `ROM/B6CRoles.lean`, which import it, are checked with `lake env lean` and are not committed, since `lake build --wfail` would fail on them. `ROM/B6CBlocks.lean` and `ROM/B6CDigit.lean` do not import it and build.
+- **Reason:** the change to `lakefile.toml` waits for the owner.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md) and [layout.md](layout.md).
+
+## B6-C: the first blocks of G as a list
+
+- **Date:** 2026-12-09.
+- **Plan:** [stretch-b6.md](stretch-b6.md) describes $B_S$ as a set of $N_S$ blocks.
+- **Implementation:** `ROM.B6C.digitBlocks S` is a list of $N_S$ blocks, counted with repetition, and the loss is stated for the chaining values of its distinct blocks (`prEvent_digitCollision_le`, over `(digitBlocks S).dedup.length` samples).
+- **Reason:** membership in a `Finset` built by `Finset.image` unfolds, under `whnf`, to the deduplication of its $2^{48}$ elements; membership in a list does not.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md).
