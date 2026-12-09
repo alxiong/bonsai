@@ -4,6 +4,7 @@ import Bonsai.EventSplit
 import Bonsai.ForgedTrace
 import Bonsai.HonestTrace
 import Bonsai.SpecLemmas
+import Roadmap.Attr
 
 /-!
 # The collision classes of F, H and T
@@ -82,6 +83,7 @@ theorem role_address_of_tweak_eq {c c' : Call} (h : Enc.tweak c = Enc.tweak c')
 adversary is the honest structure of all positions, at the end of every run the points sampled by
 honest owners have at most one call of F, H or T per role and address under the public seed of
 the key. It holds in both key modes. -/
+@[roadmap "R5"]
 theorem honestUnique_instrumented {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
       (instrumented mode A (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle)
@@ -203,6 +205,7 @@ in the instrumented custody experiment with the honest structure of all position
 the adversary: the probability that the adversary's output shows a collision of F, H or T
 against the honest structure is at most `q / 2^160`. The six collision events of the extraction
 theorem for these roles share this one bound. -/
+@[roadmap "DIRECT-COLL"]
 theorem prEvent_collisionWin_le (hA : A.QueryBound q qs) :
     Pr{let z ← (simulateQ (ownedRomImpl Owner hashSpec)
         (instrumented .custody A

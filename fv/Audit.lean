@@ -15,6 +15,10 @@ import Bonsai.L3P
 import Bonsai.Extraction
 import Numerics.Num1
 import Numerics.Num2
+import ROM.Collision
+import Bonsai.Classify
+import ROM.CollisionBound
+import ROM.Direct
 
 /-!
 # Audit

@@ -1,4 +1,5 @@
 import Bonsai.Calls
+import Roadmap.Attr
 
 /-!
 # One honest call per tweak, and the classification of the honest evaluations
@@ -137,6 +138,7 @@ theorem HonestCall.ofSeed {H : Hashes Id} {k : Seeds} {c : Call} (h : HonestCall
 
 /-- **One honest call per tweak** (R5). Two honest calls of F, H or T of one key with the same
 role and the same address are the same call. -/
+@[roadmap "R5"]
 theorem HonestCall.eq_of_tweak_eq {H : Hashes Id} {k : Seeds} {c c' : Call}
     (h : HonestCall H k c) (h' : HonestCall H k c')
     (hr : Enc.role c = Enc.role c') (ha : Enc.address c = Enc.address c') : c = c' := by

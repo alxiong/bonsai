@@ -88,7 +88,7 @@ So the honest structure is computed in the phase `pre`, before the adversary run
 `ROM/CollisionBound.lean` bounds the six collision events of `Bonsai.Event` for the roles F, H and T together, for custody keys, with one application of `ROM.prEvent_honestCollision_le`:
 
 - `ROM.CollisionWin z`: under some table that agrees with the final cache, the adversary's signature verifies and shows `Bonsai.CollisionEvent`, a collision between an honest call on the path of its position (`Bonsai.PathCall`) and a call that verification makes (`Bonsai.ForgedCall`).
-- `ROM.prEvent_collisionWin_le`: for `Adversary.QueryBound A q qs`, $\Pr[\texttt{CollisionWin}] \le q/2^{160}$ in the custody experiment with `pre := honestStructure` and no completion phase. The constant is 1 for the three roles together.
+- `ROM.prEvent_collisionWin_le` (DIRECT-COLL): for `Adversary.QueryBound A q qs`, $\Pr[\texttt{CollisionWin}] \le q/2^{160}$ in the custody experiment with `pre := honestStructure` and no completion phase. The constant is 1 for the three roles together.
 
 The proof has four parts:
 
@@ -99,7 +99,7 @@ The proof has four parts:
 
 ### The assembly
 
-`ROM/Direct.lean` reads a winning run under the table that extends its final cache with zeros. `Bonsai.extraction_keyGen` and `Bonsai.Event.collision_or_residual` give `CollisionWin` or a residual event of one of five kinds (`Bonsai.ResidualKind`: `digitCollision`, `searchExhausted`, `hiddenChainValue`, `secretsHonest`, `siblingPreimage`). `ROM.Pending mode b` collects the unproven bounds `b kind q qs` on $\Pr[\texttt{ResidualWin kind}]$, and for regular keys the bound of the collision classes. `ROM.direct_bound` gives `Statements.Bound mode 1 0 η` with $\eta(q, q_s) = \sum_{\text{kind}} b(\text{kind}, q, q_s)$, and `ROM.direct_bound_linear` moves the multiples of $q/2^{160}$ in the pending bounds into the constant. In custody mode `siblingPreimage` has probability zero and needs no bound. The key guesses and the FORS coverage enter inside the bounds of `hiddenChainValue` and `secretsHonest`.
+`ROM/Direct.lean` reads a winning run under the table that extends its final cache with zeros. `Bonsai.extraction_keyGen` and `Bonsai.Event.collision_or_residual` give `CollisionWin` or a residual event of one of five kinds (`Bonsai.ResidualKind`: `digitCollision`, `searchExhausted`, `hiddenChainValue`, `secretsHonest`, `siblingPreimage`). `ROM.Pending mode b` collects the unproven bounds `b kind q qs` on $\Pr[\texttt{ResidualWin kind}]$, and for regular keys the bound of the collision classes. `ROM.direct_bound` (DIRECT) gives `Statements.Bound mode 1 0 η` with $\eta(q, q_s) = \sum_{\text{kind}} b(\text{kind}, q, q_s)$, and `ROM.direct_bound_linear` moves the multiples of $q/2^{160}$ in the pending bounds into the constant. In custody mode `siblingPreimage` has probability zero and needs no bound. The key guesses and the FORS coverage enter inside the bounds of `hiddenChainValue` and `secretsHonest`.
 
 ### Statements still to prove
 

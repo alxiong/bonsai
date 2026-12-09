@@ -41,6 +41,7 @@ Identifiers are global across all plan files. A task can name them without furth
 | --- | --- | --- |
 | D, O, L, T, B | definitions, observations, lemmas, theorems and generic bounds of the notes | `fv/sphincs-roadmap.typ` |
 | G−1 to G4 | game hops of T6, with Bonsai's G−1 | [proof-direct.md](plans/proof-direct.md) |
+| DIRECT-COLL, DIRECT | the joint bound of the collision classes of F, H and T; the assembly of the direct finish | [proof-direct.md](plans/proof-direct.md#the-collision-classes-of-f-h-and-t) |
 | L3P, CHAIN | Bonsai's pruned-path extraction; chain extraction inside T1 | [lemmas.md](plans/lemmas.md) |
 | A-… | assumptions (notions) for Bonsai | [assumptions.md](plans/assumptions.md) |
 | ENC, OTS, PROB, NUM | encoding, one-time-use, probability and numeric lemmas | [lemmas.md](plans/lemmas.md) |

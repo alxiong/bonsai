@@ -1,6 +1,7 @@
 import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedPotential
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
+import Roadmap.Attr
 
 /-!
 # Collisions at honest points of a lazily sampled random oracle
@@ -754,6 +755,7 @@ hash queries with non-honest owners against the random oracle with owners, from 
 The probability that, at the end, the entries with honest owners have at most one point per tweak
 and some entry with an honest owner collides with another cached point of its tweak is at most
 `q * ε`. The number of queries with honest owners does not enter. -/
+@[roadmap "O1"]
 theorem prEvent_honestCollision_le
     (hunif : ∀ t, (tw t).isSome = true → ∀ v : T,
       Pr{let u ← ($ᵗ spec.Range t : ProbComp (spec.Range t))}[tag t u = v] ≤ ε)

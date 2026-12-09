@@ -1,5 +1,6 @@
 import ROM.CollisionBound
 import Surface.Statements
+import Roadmap.Attr
 
 /-!
 # Direct finish
@@ -203,6 +204,7 @@ theorem advantage_le_of_pending {mode : Mode} {b : ResidualKind → ℕ → ℕ 
 /-- **The direct bound, from the pending register.** With the residual events bounded by
 `b kind q qs`, a key of mode `mode` satisfies the EU-CMA bound with `c = 1`, `c₀ = 0` and
 `η q qs = Σ kind, b kind q qs`. -/
+@[roadmap "DIRECT"]
 theorem direct_bound (mode : Mode) (b : ResidualKind → ℕ → ℕ → ℝ≥0∞) (hp : Pending mode b) :
     Statements.Bound mode 1 0 fun q qs => ∑ kind, b kind q qs := by
   intro A q qs hs hA
