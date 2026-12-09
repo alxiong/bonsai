@@ -90,7 +90,7 @@ fv/
     CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
     CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
     CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
-    Direct.lean              -- direct finish: extraction on the run, `Pending`, `direct_bound`; later the release theorems
+    Direct.lean              -- direct finish: the run `directRun`, and the extraction theorem on it
     Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
     Digit.lean               -- the digit-hash target: the residual event `digitCollision`
@@ -107,13 +107,13 @@ fv/
     LabelCells.lean          -- the experiment over cell operations; its run in the faithful game
     Disclosure.lean          -- hidden cells are not named in the masked game
     HiddenBound.lean         -- RB-R2: `hiddenChainBound`, `unrevealedQueryBound` and the joint bounds
+    Assembly.lean            -- the assembly of the direct finish: `custodyBound`, `regularBound`
     SharedBudget.lean        -- research target
     B1.lean … B5.lean  T7B.lean   -- compositional finish
     B6C.lean                 -- stretch goal (stretch-b6.md)
   Numerics/                  -- certified evaluation
     Num1.lean  Num2.lean
-    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the custody constants of the direct finish
-  Pending.lean               -- the pending register (roadblocks.md): the open statements as hypotheses, and the bounds from them, with the custody form of the release statement; no sorry
+    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
@@ -149,5 +149,5 @@ The specification's functions take the hashes as an argument, as in `Surface.Spe
 **Axiom policy.**
 
 - `BonsaiProofs` contains no `axiom`.
-- No file contains `sorry`. `Pending.lean` holds the open statements as the hypotheses of `ROM.bound_of_openStatements` ([roadblocks.md](roadblocks.md#mechanism)).
+- No file contains `sorry`. An open statement is a hypothesis ([roadblocks.md](roadblocks.md#mechanism)).
 - `Refinement/` contains no `axiom`, which `Refinement/Refinement/Audit.lean` checks. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.

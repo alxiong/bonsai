@@ -449,3 +449,19 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `ROM.coverageBound_regular` proves `ROM.CoverageBound .regular` with $\tfrac{45}{16} \cdot q/2^{160} + q/2^{320} + 3(q + 2^{32} q_s)^2/2^{513}$. The guessed randomizers cost $q/(2^{160} - (q + 2^{32}))$, which is at most $\tfrac{25}{16} \cdot q/2^{160}$ as long as the whole bound is below 1. PROB1 is not used as a statement about an independent sequence: `ROM.Coverage.prEvent_search_le` bounds the probability that the search of the signer ends in a given set of randomizers, from a state that the adversary prepared.
 - **Reason:** the candidates of a search are not independent of the cache: the adversary may have queried some of them. Charging every candidate gives $2^{9} \cdot q/2^{160}$. A prepared randomizer matters only if its digest is live, which costs the adversary $2^{9}$ queries on average and cancels the $2^{9}$ candidates of the search. The factor above 1 comes from prepared randomizers with a digest that is not live: they make the search longer.
 - **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#regular-keys), [proof-direct.md](proof-direct.md#statements-still-to-prove), [roadblocks.md](roadblocks.md), [milestones.md](milestones.md) and [layout.md](layout.md).
+
+## The assembly bounds the two hidden-input events together
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#the-assembly) and [roadblocks.md](roadblocks.md#mechanism) had one bound per kind of residual event (`ROM.Pending`), and `Pending.lean` derived the custody statement from separate bounds on the hidden chain values and the unrevealed FORS secrets.
+- **Implementation:** `ROM.win_cases` splits a win into six events, with `ResidualWin .hiddenChainValue` or `UnrevealedWin` as one of them, bounded by `ROM.prEvent_hiddenWin_le`. `ROM.Pending`, `ROM.direct_bound`, `ROM.direct_bound_linear` and the parametric custody theorems are deleted.
+- **Reason:** `UnrevealedWin` is a part of the kind `secretsHonest`, so a sum over the kinds cannot use the joint bound. The separate bounds sum to $2q/2^{160} + 2q/2^{320}$ and give $c = \tfrac{49}{8} + 3/2^{160}$ for custody keys, about 157.39 bits. The joint bound gives $c = \tfrac{41}{8} + 2/2^{160}$, about 157.64 bits.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-assembly), [lemmas.md](lemmas.md#concrete-bounds), [goals.md](goals.md#security-level) and [milestones.md](milestones.md).
+
+## `Pending.lean` is `ROM/Assembly.lean`
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) and [roadblocks.md](roadblocks.md#mechanism) had a pending register `Pending.lean` with the open statements of the direct finish as hypotheses.
+- **Implementation:** no statement of the direct finish is open in either key mode. `ROM.OpenStatements` is deleted, and the assembly is in `ROM/Assembly.lean`. The Lake globs, `ci_checks.py`, `Roadmap/Attr.lean` and the workflow no longer name `Pending`.
+- **Reason:** without open statements the file is an ordinary module above the ROM line.
+- **Plan file updated:** yes, [layout.md](layout.md), [roadblocks.md](roadblocks.md#mechanism) and [review-guide.md](review-guide.md#ci).

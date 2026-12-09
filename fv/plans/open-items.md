@@ -3,7 +3,7 @@
 Part of the [formal verification plan](../PLAN.md). Read with: the file each item names.
 
 - Work out the attack of [generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional) end to end, including the fresh-message step and the count of neighbouring digit vectors with leading bit zero, before stating that $c = 2$ is optimal.
-- Decide how the specification's "160-bit" claim reads once milestone S fixes $c$, and record it in `docs/security.md`.
+- Decide how the specification's "160-bit" claim reads, and record it in `docs/security.md`. The proven figures, for a single key in the classical ROM with $c_0 = 0$: $c = \tfrac{41}{8} + 2/2^{160}$, a security level of about 157.64 bits, for custody keys up to $2^{28}$ signatures (`custody_release`); $c = \tfrac{109}{16} + 2/2^{160}$, about 157.23 bits, for regular keys up to $2^{21}$ signatures (`regular_release`). They are upper bounds on the advantage, not attacks.
 - Obtain [BHK+19] for Claim 23 (RB-L7), if the compositional finish is pursued.
 - Decide RB-T8, if the compositional finish is pursued: restate the collection notions, or give the digit hash its own address type.
 - RB-B6: write down the two-block argument for the digit hash before B6-C starts. If it needs a specification change, it is cheaper to make before the parameter block is frozen.

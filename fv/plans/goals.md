@@ -18,9 +18,9 @@ Part of the [formal verification plan](../PLAN.md). Read with: nothing else; thi
 where:
 
 - $c$ and $c_0$ are explicit finite constants (`ℝ≥0` in `Surface.Statements.SecurityLevel`). The statement has content only while $c \cdot (q + c_0) < 2^{160}$, so a reader of a release theorem checks the values of $c$ and $c_0$;
-- $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: collisions of the 512-bit stage I, and exhausted counter searches. The key-guess terms $q/2^{320}$ (the 320-bit key K, and the second term of each guess of SK.seed and SK.prf) are linear in $q$ and equal $2^{-160}$ at $q = 2^{160}$, so they are counted in $c$, each adding $2^{-160}$ to it, and $\eta$ keeps only the terms $q \cdot q_s/2^{512}$ and $(q + q_s)^2/2^{513}$ of the stage I and the exhaustion term; NUM3 fixes the constants.
+- $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: collisions of the 512-bit stage I, and exhausted counter searches. The key-guess terms $q/2^{320}$ (the 320-bit key K, and the second term of each guess of SK.seed and SK.prf) are linear in $q$ and equal $2^{-160}$ at $q = 2^{160}$, so they are counted in $c$, each adding $2^{-160}$ to it, and $\eta$ keeps only the terms of the stage I ($q \cdot q_s/2^{512}$ and $(q + q_s)^2/2^{513}$ for custody keys, $3(q + 2^{32} q_s)^2/2^{513}$ for regular keys) and the exhaustion terms; NUM3 fixes the constants.
 
-The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S makes this precise, with the $c$ that the proof reaches.
+The specification calls Bonsai 160-bit secure, and `docs/security.md` sets the target as 160-bit classical preimage resistance. Milestone S and its regular-mode extension make this precise, with the $c$ that the proof reaches and $c_0 = 0$: $c = \tfrac{41}{8} + 2/2^{160}$ for custody keys (`custody_release`), so $\lambda \approx 157.64$, and $c = \tfrac{109}{16} + 2/2^{160}$ for regular keys (`regular_release`), so $\lambda \approx 157.23$.
 
 ## Research target
 
@@ -36,7 +36,7 @@ Every finish uses the game sequence of T6 (the hop table of the notes, with Bons
 
 | Finish | How each event is bounded | Expected $c$ | Status |
 | --- | --- | --- | --- |
-| Direct | In the ROM, each event against the full budget, then summed. | The sum of per-event constants, comparable to the compositional one. NUM3 computes it. | milestone S |
+| Direct | In the ROM, each event against the full budget, then summed. | The sum of per-event constants, computed by NUM3 and proven: about 5.125 (custody) and 6.8125 (regular). | milestones S and 5, proven |
 | Shared budget | In the ROM, all events together, each query charged once. | 2 | research target |
 | Compositional | Through the standard-model theorem T6-B and the generic bounds B1 to B6, as Figure 1 draws it. | $\approx 2^{4.5}$ | optional |
 
