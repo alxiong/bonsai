@@ -18,6 +18,15 @@ public seed padded with zero bytes to one block (64 bytes for BLAKE2s, 128 for B
 and `long` continue those states with one more input and finalize. Their definitions are the
 one-shot hash of the padded seed block followed by that input. The two agree because the input
 is nonempty, so the seed block is not the last block (RFC 7693 section 3.3).
+
+A `Prefixed` value stands for the BLAKE2s-256 state after a prefix: `new` absorbs the prefix and
+`finish` continues a copy of the state with a suffix and finalizes. The definition of `finish` is
+the one-shot hash of the prefix followed by the suffix, which an incremental hash computes for
+every split of its input.
+
+`keyed_blake2b_512` is BLAKE2b-512 with a 20-byte key (RFC 7693 section 2.5). The Rust function
+compresses the key block before the message. The two agree because the message is nonempty: it
+starts with the 20-byte seed.
 -/
 
 namespace zpq_blake2_160
@@ -58,5 +67,22 @@ def primitive.blake2b_512 (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array 
 /-- [zpq_blake2_160::primitive::blake2s_256]: BLAKE2s-256 of the concatenation of `parts`. -/
 def primitive.blake2s_256 (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array U8 32#usize) :=
   .ok (toArray (blake2s 32 #[] (ofSlices parts.val)) (by simp))
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Prefixed}::new]: the state after the
+concatenation of `parts`. -/
+def primitive.Prefixed.new (parts : Slice (Slice U8)) : Result primitive.Prefixed :=
+  .ok (parts.val.flatMap Slice.val)
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Prefixed}::finish]: BLAKE2s-256 of
+the prefix followed by `suffix`. -/
+def primitive.Prefixed.finish (self : primitive.Prefixed) (suffix : Slice U8) :
+    Result (Aeneas.Std.Array U8 32#usize) :=
+  .ok (toArray (blake2s 32 #[] (ofList self ++ ofSlice suffix)) (by simp))
+
+/-- [zpq_blake2_160::primitive::keyed_blake2b_512]: BLAKE2b-512 with the 20-byte `key`, of `seed`
+followed by the concatenation of `parts`. -/
+def primitive.keyed_blake2b_512 (key seed : Aeneas.Std.Array U8 20#usize)
+    (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array U8 64#usize) :=
+  .ok (toArray (blake2b 64 (ofArray key) (ofArray seed ++ ofSlices parts.val)) (by simp))
 
 end zpq_blake2_160
