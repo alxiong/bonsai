@@ -1,4 +1,5 @@
 import Surface.Spec.Sign
+import Bonsai.Bits
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -18,7 +19,6 @@ Sections:
 - Merkle trees: `subtree`, `prunedSubtree` and `foldPath`, through the pure node functions
   `merkleNode` and `prunedNode`;
 - chains: composition (L2);
-- bits: `bit`, `bits`, digits and FORS indices;
 - positions: `position`, the path of positions `pathPosition` of an index `J`, live positions;
 - signer components: `xmssTree`, `otsSign`, `xmssSign`, `forsSign`, `findRandomizer`,
   `signDetail` and `sign`;
@@ -381,82 +381,6 @@ theorem chain_succ (X : Node) {start stop : Nat} (h : start ≤ stop) :
   simp [chain]
 
 end Chain
-
-/-! ## Bits -/
-
-section Bits
-
-/-- A bit is 0 or 1. -/
-theorem bit_lt_two (data : Bytes) (i : Nat) : bit data i < 2 := Nat.mod_lt _ (by decide)
-
-/-- Reading no bits gives 0. -/
-theorem bits_zero (data : Bytes) (start : Nat) : bits data start 0 = 0 := rfl
-
-/-- Reading one more bit doubles the value and adds the bit. -/
-theorem bits_succ (data : Bytes) (start count : Nat) :
-    bits data start (count + 1) = 2 * bits data start count + bit data (start + count) := by
-  simp [bits, List.range_succ, List.foldl_append]
-
-/-- `count` bits give a number below `2^count`. -/
-theorem bits_lt (data : Bytes) (start count : Nat) : bits data start count < 2 ^ count := by
-  induction count with
-  | zero => simp [bits_zero]
-  | succ count ih =>
-    have := bit_lt_two data (start + count)
-    rw [bits_succ, Nat.pow_succ]
-    omega
-
-/-- Reading `a + b` bits is reading `a` bits and then `b` bits. -/
-theorem bits_add (data : Bytes) (start a b : Nat) :
-    bits data start (a + b) = bits data start a * 2 ^ b + bits data (start + a) b := by
-  induction b with
-  | zero => simp [bits_zero]
-  | succ b ih =>
-    rw [← Nat.add_assoc, bits_succ, bits_succ, ih, Nat.pow_succ, Nat.add_assoc start a b]
-    have e : bits data start a * (2 ^ b * 2) = 2 * (bits data start a * 2 ^ b) := by
-      rw [Nat.mul_comm (2 ^ b) 2, Nat.mul_left_comm]
-    rw [e]
-    omega
-
-/-- The eight bits of byte `k` are the byte. -/
-theorem bits_byte (data : Bytes) (k : Nat) : bits data (8 * k) 8 = (data.getD k 0).toNat := by
-  have hlt := (data.getD k 0).toNat_lt
-  have e : ∀ j, j < 8 → (8 * k + j) / 8 = k ∧ (8 * k + j) % 8 = j := by intro j hj; omega
-  show bits data (8 * k) (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1) = _
-  simp only [bits_succ, bits_zero, bit, e 0, e 1, e 2, e 3, e 4, e 5, e 6, e 7, Nat.reduceLT,
-    Nat.zero_add, Nat.reduceAdd, Nat.reduceSub, Nat.reducePow]
-  generalize (data.getD k 0).toNat = b at hlt ⊢
-  have h1 := Nat.div_add_mod b 2
-  have h2 := Nat.div_add_mod (b / 2) 2
-  have h3 := Nat.div_add_mod (b / 4) 2
-  have h4 := Nat.div_add_mod (b / 8) 2
-  have h5 := Nat.div_add_mod (b / 16) 2
-  have h6 := Nat.div_add_mod (b / 32) 2
-  have h7 := Nat.div_add_mod (b / 64) 2
-  have h8 := Nat.div_add_mod (b / 128) 2
-  simp only [Nat.div_div_eq_div_mul, Nat.reduceMul] at h1 h2 h3 h4 h5 h6 h7 h8
-  have h9 : b / 256 = 0 := by omega
-  rw [h9] at h8
-  omega
-
-/-- A digit is at most 7: three bits. -/
-theorem digit_lt (G : Node) (i : Nat) : digit G i < 8 := bits_lt _ _ 3
-
-/-- Entry `i` of `digits` is `digit i`. -/
-theorem getElem_digits (G : Node) (i : Nat) (h : i < 53) : (digits G)[i] = digit G i := by
-  simp [digits]
-
-/-- Entry `i` of `digits` is `digit i`, for an index in `Fin 53`. -/
-theorem getElem_digits_fin (G : Node) (i : Fin 53) : (digits G)[i] = digit G i :=
-  getElem_digits G i i.isLt
-
-/-- Each FORS index is below `2^10`: it selects a leaf of its FORS tree. -/
-theorem getElem_forsIndices_lt (D : Vector UInt8 64) (t : Nat) (h : t < 18) :
-    (forsIndices D)[t] < 2 ^ forsHeight := by
-  simp only [forsIndices, Vector.getElem_ofFn]
-  exact bits_lt _ _ _
-
-end Bits
 
 /-! ## Positions -/
 

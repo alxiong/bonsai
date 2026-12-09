@@ -332,19 +332,6 @@ inductive Event (H : Hashes Id) (k : Seeds) (J : UInt32) (indices : Vector ℕ 1
 
 /-! ## One layer -/
 
-/-- The leading-bit condition of a qualifying digit hash. -/
-theorem leadingBitZero_of_qualifies {G : Node} (h : qualifies G = true) :
-    leadingBitZero G = true := by
-  simp only [qualifies, Bool.and_eq_true] at h
-  exact h.1
-
-/-- The digit-sum condition of a qualifying digit hash. -/
-theorem sum_digits_of_qualifies {G : Node} (h : qualifies G = true) :
-    (digits G).toList.sum = digitSum := by
-  simp only [qualifies, Bool.and_eq_true, beq_iff_eq] at h
-  rw [Vector.sum_toList]
-  exact h.2
-
 /-- **Extraction for one layer** (L3, L3P, L1, CHAIN; the step of L4). The layer of the
 signature recomputes the honest root of the tree of `p` from the node `V'`. Then `V'` is the
 node that the honest one-time key at `p` signs and the leaf of `p` is in the built slice, or

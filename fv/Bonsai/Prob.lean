@@ -177,16 +177,7 @@ theorem getD_toArray {n : ℕ} (D : Vector UInt8 n) (j : ℕ) (hj : j < n) :
 /-- The position `J` of a digest is its bits `[180, 212)`. -/
 theorem positionJ_toNat (D : Vector UInt8 64) : (positionJ D).toNat = bits D.toArray 180 32 := by
   simp only [positionJ, forsTrees, forsHeight, Nat.toUInt32_eq, UInt32.toNat_ofNat']
-  exact Nat.mod_eq_of_lt (L1WotsC.bits_lt _ _ _)
-
-/-- Bits `[s, s + m + n)` are bits `[s, s + m)` followed by bits `[s + m, s + m + n)`. -/
-private theorem bits_append (data : Bytes) (s m n : ℕ) :
-    bits data s (m + n) = 2 ^ n * bits data s m + bits data (s + m) n := by
-  induction n with
-  | zero => simp [L1WotsC.bits_zero]
-  | succ n ih =>
-    rw [← Nat.add_assoc, L1WotsC.bits_succ, ih, L1WotsC.bits_succ, pow_succ, Nat.add_assoc]
-    ring
+  exact Nat.mod_eq_of_lt (bits_lt _ _ _)
 
 /-- Bit `b` of byte `j` of a 64-byte string. -/
 theorem bitAt (D : Vector UInt8 64) (j b : ℕ) (hj : j < 64) (hb : b < 8) :
@@ -204,28 +195,28 @@ theorem isLive_positionJ_iff (D : Vector UInt8 64) :
         D[25].toNat / 8 % 2 = 0 := by
   rw [Sizes.isLive_iff_toNat, Sizes.and_mask_eq_zero_iff _ (positionJ D).toNat_lt_size,
     positionJ_toNat]
-  have hb : ∀ i, bit D.toArray i < 2 := fun i => L1WotsC.bit_lt _ _
-  have hl : ∀ s n, bits D.toArray s n < 2 ^ n := fun s n => L1WotsC.bits_lt _ _ _
+  have hb : ∀ i, bit D.toArray i < 2 := fun i => bit_lt _ _
+  have hl : ∀ s n, bits D.toArray s n < 2 ^ n := fun s n => bits_lt _ _ _
   -- the position as three fields: the leaves of layers 2, 1 and 0
   have e : bits D.toArray 180 32 =
       65536 * bits D.toArray 180 16 + 256 * bits D.toArray 196 8 + bits D.toArray 204 8 := by
-    rw [show (32 : ℕ) = 24 + 8 from rfl, bits_append, show (24 : ℕ) = 16 + 8 from rfl, bits_append]
+    rw [show (32 : ℕ) = 24 + 8 from rfl, bits_add, show (24 : ℕ) = 16 + 8 from rfl, bits_add]
     ring
   -- the pruned bit of each field
   have e2 : bits D.toArray 180 16 = 512 * bits D.toArray 180 7 + bits D.toArray 187 9 := by
-    rw [show (16 : ℕ) = 7 + 9 from rfl, bits_append]
+    rw [show (16 : ℕ) = 7 + 9 from rfl, bits_add, Nat.mul_comm]
     rfl
   have e1 : bits D.toArray 196 8 = 128 * bit D.toArray 196 + bits D.toArray 197 7 := by
-    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_append]
-    simp [L1WotsC.bits_succ, L1WotsC.bits_zero]
+    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
+    simp [bits_succ, bits_zero, Nat.mul_comm]
   have e0 : bits D.toArray 204 8 = 128 * bit D.toArray 204 + bits D.toArray 205 7 := by
-    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_append]
-    simp [L1WotsC.bits_succ, L1WotsC.bits_zero]
+    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
+    simp [bits_succ, bits_zero, Nat.mul_comm]
   have e7 : bits D.toArray 180 7 =
       64 * bit D.toArray 180 + 32 * bit D.toArray 181 + 16 * bit D.toArray 182 +
         8 * bit D.toArray 183 + 4 * bit D.toArray 184 + 2 * bit D.toArray 185 +
         bit D.toArray 186 := by
-    simp only [L1WotsC.bits_succ, L1WotsC.bits_zero, Nat.reduceAdd]
+    simp only [bits_succ, bits_zero, Nat.reduceAdd]
     ring
   have b0 := bitAt D 22 4 (by decide) (by decide)
   have b1 := bitAt D 22 5 (by decide) (by decide)

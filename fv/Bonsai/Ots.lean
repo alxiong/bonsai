@@ -182,12 +182,12 @@ theorem otsRelease_eq_some (k : Seeds) (p : Position) (c : UInt32) (values : Vec
     refine ⟨hq, hlt, ?_⟩
     apply Vector.ext
     intro i hi
-    rw [Vector.getElem_ofFn, Vector.getElem_ofFn, getElem_digits_fin]
+    rw [Vector.getElem_ofFn, Vector.getElem_ofFn, digits_getElem]
   · rintro ⟨hq, hlt, rfl⟩
     refine ⟨_, (otsCounter_eq_some H _ _ _ _ _).mpr ⟨hq, rfl, hlt⟩, ?_⟩
     apply Vector.ext
     intro i hi
-    rw [Vector.getElem_ofFn, Vector.getElem_ofFn, getElem_digits_fin]
+    rw [Vector.getElem_ofFn, Vector.getElem_ofFn, digits_getElem]
 
 /-- OTS1 and OTS2. Each layer of an honest signature holds the release of the one-time key at
 the position of that layer. -/

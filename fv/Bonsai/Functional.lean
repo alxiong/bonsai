@@ -130,7 +130,7 @@ theorem verifySignature_signDetail (sk : SecretKey) (hsk : WellFormed H sk) (M :
   have e0 : (forsPublicKeyFromSig H sk.toSeeds.S (pathPosition d.J 0) (forsIndices D)
       d.signature.fors).run = d.forsPublicKey := by
     have := forsPublicKeyFromSig_forsSign H sk.toSeeds (pathPosition d.J 0) (forsIndices D)
-      (fun t ht => getElem_forsIndices_lt D t ht)
+      (fun t ht => forsIndices_lt D ⟨t, ht⟩)
     rw [hfs] at this
     exact this
   have r0 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPosition d.J 0) _ _ _ h0

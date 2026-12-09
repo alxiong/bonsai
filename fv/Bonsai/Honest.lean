@@ -3,6 +3,7 @@ import Surface.Spec.Sign
 import Roadmap.L2
 import Roadmap.L3
 import Bonsai.L3P
+import Bonsai.Bits
 
 /-!
 # The honest structure
@@ -29,8 +30,6 @@ The file has these parts.
    below (OTS1).
 4. Counter searches: the counter that a search returns qualifies (OTS2, the part the extraction
    uses).
-5. Bits and digits: digits are at most 7, FORS indices are below `2^10`, and a digit hash with a
-   zero leading bit is determined by its 53 digits.
 
 Every definition here is deterministic. There is no probability and no oracle.
 -/
@@ -421,118 +420,5 @@ theorem otsCounter_run_some (H : Hashes Id) (S : Node) (p : Position) (V : Node)
   · rename_i hq
     exact ⟨hq, by simpa using h'.symm⟩
   · simp at h'
-
-/-! ## Bits and digits -/
-
-/-- Reading bits most significant first from the value `v`: the result is below
-`2^length · (v + 1)`. -/
-theorem foldl_bits_lt (b : ℕ → ℕ) (hb : ∀ i, b i < 2) (l : List ℕ) (v : ℕ) :
-    l.foldl (fun value i => 2 * value + b i) v < 2 ^ l.length * (v + 1) := by
-  induction l generalizing v with
-  | nil => simp
-  | cons a l ih =>
-    have h := ih (2 * v + b a)
-    have hb' := hb a
-    calc (a :: l).foldl (fun value i => 2 * value + b i) v
-        < 2 ^ l.length * (2 * v + b a + 1) := h
-      _ ≤ 2 ^ l.length * (2 * (v + 1)) := Nat.mul_le_mul_left _ (by omega)
-      _ = 2 ^ (a :: l).length * (v + 1) := by
-        rw [List.length_cons, Nat.pow_succ, Nat.mul_assoc]
-
-/-- A bit is 0 or 1. -/
-theorem bit_lt (data : Bytes) (i : ℕ) : bit data i < 2 := Nat.mod_lt _ (by decide)
-
-/-- A number read from `count` bits is below `2^count`. -/
-theorem bits_lt (data : Bytes) (start count : ℕ) : bits data start count < 2 ^ count := by
-  have h := foldl_bits_lt (fun i => bit data (start + i)) (fun i => bit_lt data _)
-    (List.range count) 0
-  simpa [bits] using h
-
-/-- Every FORS index is below `2^10`. -/
-theorem forsIndices_lt (D : Vector UInt8 64) (t : Fin 18) :
-    (forsIndices D)[t] < 2 ^ forsHeight := by
-  simp only [forsIndices, Fin.getElem_fin, Vector.getElem_ofFn]
-  exact bits_lt _ _ _
-
-/-- Every digit is at most 7. -/
-theorem digit_le (G : Node) (i : ℕ) : digit G i ≤ chainSteps := by
-  have := bits_lt G.toArray (leadingZeroBits + digitBits * i) digitBits
-  simp only [digit]
-  show _ ≤ 7
-  have h8 : 2 ^ digitBits = 8 := by decide
-  omega
-
-/-- Entry `i` of the digit vector is digit `i`. -/
-theorem digits_getElem (G : Node) (i : Fin 53) : (digits G)[i] = digit G i := by
-  simp [digits]
-
-/-- Digit `i` in terms of its three bits, the bits `1 + 3i`, `2 + 3i` and `3 + 3i` of the
-node. -/
-theorem digit_eq_bits (G : Node) (i : ℕ) :
-    digit G i = 4 * bit G.toArray (1 + 3 * i) + 2 * bit G.toArray (1 + 3 * i + 1) +
-      bit G.toArray (1 + 3 * i + 2) := by
-  show bits G.toArray (1 + 3 * i) 3 = _
-  simp only [bits, List.range_succ, List.range_zero, List.nil_append, List.cons_append,
-    List.foldl_cons, List.foldl_nil, Nat.add_zero]
-  omega
-
-/-- A byte is determined by its eight bits. -/
-theorem byte_eq_of_bits (x y : UInt8)
-    (h : ∀ b, b < 8 → x.toNat / 2 ^ (7 - b) % 2 = y.toNat / 2 ^ (7 - b) % 2) : x = y := by
-  apply UInt8.toNat_inj.mp
-  have hx := x.toNat_lt
-  have hy := y.toNat_lt
-  have h0 := h 0 (by decide)
-  have h1 := h 1 (by decide)
-  have h2 := h 2 (by decide)
-  have h3 := h 3 (by decide)
-  have h4 := h 4 (by decide)
-  have h5 := h 5 (by decide)
-  have h6 := h 6 (by decide)
-  have h7 := h 7 (by decide)
-  simp only [Nat.reduceSub, Nat.reducePow] at h0 h1 h2 h3 h4 h5 h6 h7
-  omega
-
-/-- Bit `8j + b` of a node is bit `b` of its byte `j`, most significant first. -/
-theorem bit_node (G : Node) (j b : ℕ) (hj : j < 20) (hb : b < 8) :
-    bit G.toArray (8 * j + b) = G[j].toNat / 2 ^ (7 - b) % 2 := by
-  have h1 : (8 * j + b) / 8 = j := by omega
-  have h2 : (8 * j + b) % 8 = b := by omega
-  simp [bit, h1, h2, hj]
-
-/-- A node is determined by its 160 bits. -/
-theorem node_eq_of_bits (G G' : Node) (h : ∀ n, n < 160 → bit G.toArray n = bit G'.toArray n) :
-    G = G' := by
-  ext j hj
-  apply byte_eq_of_bits
-  intro b hb
-  rw [← bit_node G j b hj hb, ← bit_node G' j b hj hb]
-  exact h _ (by omega)
-
-/-- Two digit hashes with a zero leading bit and the same 53 digits are equal: the leading bit
-and the digits are all 160 bits of a node. -/
-theorem eq_of_digits_eq (G G' : Node) (hG : leadingBitZero G = true)
-    (hG' : leadingBitZero G' = true) (hd : digits G = digits G') : G = G' := by
-  apply node_eq_of_bits
-  intro n hn
-  rcases Nat.eq_zero_or_pos n with h0 | hpos
-  · have e : ∀ X : Node, leadingBitZero X = true → bit X.toArray 0 = 0 := by
-      intro X hX
-      simpa [leadingBitZero, bits, List.range_succ] using hX
-    rw [h0, e G hG, e G' hG']
-  · have hi : (n - 1) / 3 < 53 := by omega
-    have hdi : digit G ((n - 1) / 3) = digit G' ((n - 1) / 3) := by
-      have := congrArg (fun v : Vector ℕ 53 => v[(⟨(n - 1) / 3, hi⟩ : Fin 53)]) hd
-      simpa [digits] using this
-    rw [digit_eq_bits, digit_eq_bits] at hdi
-    have a1 := bit_lt G.toArray (1 + 3 * ((n - 1) / 3))
-    have a2 := bit_lt G.toArray (1 + 3 * ((n - 1) / 3) + 1)
-    have a3 := bit_lt G.toArray (1 + 3 * ((n - 1) / 3) + 2)
-    have b1 := bit_lt G'.toArray (1 + 3 * ((n - 1) / 3))
-    have b2 := bit_lt G'.toArray (1 + 3 * ((n - 1) / 3) + 1)
-    have b3 := bit_lt G'.toArray (1 + 3 * ((n - 1) / 3) + 2)
-    have hcases : n = 1 + 3 * ((n - 1) / 3) ∨ n = 1 + 3 * ((n - 1) / 3) + 1 ∨
-        n = 1 + 3 * ((n - 1) / 3) + 2 := by omega
-    rcases hcases with hn | hn | hn <;> rw [hn] <;> omega
 
 end Bonsai
