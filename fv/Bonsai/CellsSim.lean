@@ -1,5 +1,6 @@
 import Bonsai.Cells
 import Bonsai.Bits
+import Bonsai.Sim
 
 /-!
 # Congruence of the honest computations over cells
@@ -13,7 +14,8 @@ Plan: `fv/plans/proof-direct.md` (the hidden-input events); `fv/plans/roadblocks
 
 - `PubSim H H' S prf`: the hash family `H'` agrees with `H` on the roles G, H, T, I and D under
   the public seed `S`, and on the derived siblings and the randomizers under the key `prf`.
-  Nothing is asked of F.
+  Nothing is asked of F. It extends `RoleSim` of `Bonsai/Sim.lean`, which holds the congruences
+  of the functions that use only the five roles.
 - `Cells.xmssRoot_congr`: the root of a tree depends on the cells only through the chain ends.
 - `Cells.structureOn_congr`: the honest structure depends on the cells only through the chain
   ends, the FORS leaves and the effects of the reads of FORS secrets. The values of the FORS
@@ -31,18 +33,9 @@ open Surface.Spec
 
 variable {m : Type → Type} [Monad m]
 
-/-- `H'` agrees with `H` on the public roles under the public seed `S` and the key `prf`. -/
-structure PubSim (H H' : Hashes m) (S prf : Node) : Prop where
-  /-- The digit hash. -/
-  roleG : ∀ (A : Address) (V : Node) (c : UInt32), H'.G S A V c = H.G S A V c
-  /-- H. -/
-  roleH : ∀ (A : Address) (L R : Node), H'.H S A L R = H.H S A L R
-  /-- T. -/
-  roleT : ∀ (A : Address) (X : Array Node), H'.T S A X = H.T S A X
-  /-- The first digest stage. -/
-  roleI : ∀ (R : Node) (pk : PublicKey) (M : Bytes), H'.I R pk M = H.I R pk M
-  /-- The digest. -/
-  roleD : ∀ (R : Node) (digestI : Vector UInt8 64), H'.D R S digestI = H.D R S digestI
+/-- `H'` agrees with `H` on the public roles under the public seed `S` and the key `prf`: the
+roles of `RoleSim`, the derived siblings and the randomizers. -/
+structure PubSim (H H' : Hashes m) (S prf : Node) : Prop extends RoleSim H H' S where
   /-- The derived siblings. -/
   sibling : ∀ A : Address, H'.sibling prf S A = H.sibling prf S A
   /-- The randomizers. -/
@@ -50,65 +43,13 @@ structure PubSim (H H' : Hashes m) (S prf : Node) : Prop where
 
 /-- A hash family agrees with itself. -/
 theorem PubSim.refl (H : Hashes m) (S prf : Node) : PubSim H H S prf :=
-  ⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl,
-    fun _ => rfl, fun _ _ => rfl⟩
-
-/-! ## The public roles -/
-
-namespace PubSim
-
-variable {H H' : Hashes m} {S prf : Node}
-
-/-- The one-time public keys agree. -/
-theorem otsPublicKey_eq (h : PubSim H H' S prf) (p : Position) (ends : Vector Node 53) :
-    otsPublicKey H' S p ends = otsPublicKey H S p ends := by
-  simp only [otsPublicKey, h.roleT]
-
-/-- The parents of tree nodes agree. -/
-theorem treeParent_eq (h : PubSim H H' S prf) (p : Position) :
-    treeParent H' S p = treeParent H S p := by
-  funext j i L R
-  simp only [treeParent, h.roleH]
+  ⟨.refl H S, fun _ => rfl, fun _ _ => rfl⟩
 
 /-- The derived siblings agree. -/
-theorem derivedSibling_eq (h : PubSim H H' S prf) (p : Position) :
-    derivedSibling H' S prf p = derivedSibling H S prf p := by
+theorem PubSim.derivedSibling_eq {H H' : Hashes m} {S prf : Node} (h : PubSim H H' S prf)
+    (p : Position) : derivedSibling H' S prf p = derivedSibling H S prf p := by
   funext j
   simp only [derivedSibling, h.sibling]
-
-/-- The parents of FORS nodes agree. -/
-theorem forsParent_eq (h : PubSim H H' S prf) (p : Position) :
-    forsParent H' S p = forsParent H S p := by
-  funext j i L R
-  simp only [forsParent, h.roleH]
-
-/-- The FORS public keys agree. -/
-theorem forsPublicKey_eq (h : PubSim H H' S prf) (p : Position) (roots : Vector Node 18) :
-    forsPublicKey H' S p roots = forsPublicKey H S p roots := by
-  simp only [forsPublicKey, h.roleT]
-
-/-- The digit hashes agree. -/
-theorem digitHash_eq (h : PubSim H H' S prf) (p : Position) (V : Node) (c : UInt32) :
-    digitHash H' S p V c = digitHash H S p V c := by
-  simp only [digitHash, h.roleG]
-
-/-- The attempts of the counter search agree. -/
-theorem otsAttempt_eq (h : PubSim H H' S prf) (p : Position) (V : Node) :
-    otsAttempt H' S p V = otsAttempt H S p V := by
-  funext c
-  simp only [otsAttempt, h.digitHash_eq]
-
-/-- The counter searches agree. -/
-theorem otsCounter_eq (h : PubSim H H' S prf) (p : Position) (V : Node) :
-    otsCounter H' S p V = otsCounter H S p V := by
-  simp only [otsCounter, h.otsAttempt_eq]
-
-/-- The message digests agree. -/
-theorem messageDigest_eq (h : PubSim H H' S prf) (R root : Node) (M : Bytes) :
-    messageDigest H' R { S, root } M = messageDigest H R { S, root } M := by
-  simp only [messageDigest, h.roleI, h.roleD]
-
-end PubSim
 
 variable [LawfulMonad m]
 

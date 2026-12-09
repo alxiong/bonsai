@@ -169,8 +169,8 @@ theorem sim_of_off40 {H H' : Hashes Id} (hs : H'.blake2s = H.blake2s) (hb : H'.b
   obtain rfl : s' = s := hs
   obtain rfl : b' = b := hb
   obtain rfl : k20' = k20 := hk
-  exact ⟨rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl,
-    fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
+  exact ⟨⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩,
+    rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
     fun _ _ => rfl⟩
 
 /-- `HidEvent` depends on the cache only off the points keyed by 40-byte keys. -/

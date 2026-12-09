@@ -13,11 +13,15 @@ signatures.
 Plan: `fv/plans/proof-direct.md` (the game sequence, hops G−1 to G2; organization in Lean, key
 guesses); `fv/plans/roadblocks.md` (RB-R2).
 
+- `RoleSim H H' S`: the hash family `H'` agrees with `H` on the roles G, H, T, I and D under the
+  public seed `S`. Its lemmas (`RoleSim.otsPublicKey_eq` to `RoleSim.messageDigest_eq`) are the
+  congruences of the functions of the specification that use only these roles. `Sim` extends it,
+  and so does `PubSim` of `Bonsai/CellsSim.lean`, so the lemmas apply to both.
 - `Sim H H' k k'`: the hash family `H'` with the seeds `k'` simulates `H` with `k`. The seeds
   have the same mode and public seed. The roles F at chain and FORS-leaf addresses, G, H, T, I
   and D agree as functions of their inputs. The one-time and FORS secrets, the derived siblings
   and the randomizers agree as computations, each with its own secret.
-- `Sim.keyGenRoot`, `Sim.structureOn`, `Sim.sign`: the root of the top tree, the honest
+- `Sim.xmssRoot_eq`, `Sim.structureOn_eq`, `Sim.sign_eq`: the roots of the trees, the honest
   structure and the signatures agree.
 
 Everything here holds in every monad. There is no oracle and no probability. The three key hops
@@ -31,10 +35,76 @@ open Surface.Spec
 
 variable {m : Type → Type} [Monad m]
 
+/-- `H'` agrees with `H` on the public roles G, H, T, I and D under the public seed `S`. -/
+structure RoleSim (H H' : Hashes m) (S : Node) : Prop where
+  /-- The digit hash. -/
+  roleG : ∀ (A : Address) (V : Node) (c : UInt32), H'.G S A V c = H.G S A V c
+  /-- H. -/
+  roleH : ∀ (A : Address) (L R : Node), H'.H S A L R = H.H S A L R
+  /-- T. -/
+  roleT : ∀ (A : Address) (X : Array Node), H'.T S A X = H.T S A X
+  /-- The first digest stage. -/
+  roleI : ∀ (R : Node) (pk : PublicKey) (M : Bytes), H'.I R pk M = H.I R pk M
+  /-- The digest. -/
+  roleD : ∀ (R : Node) (digestI : Vector UInt8 64), H'.D R S digestI = H.D R S digestI
+
+namespace RoleSim
+
+variable {H H' : Hashes m} {S : Node}
+
+/-- A hash family agrees with itself. -/
+protected theorem refl (H : Hashes m) (S : Node) : RoleSim H H S :=
+  ⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩
+
+/-- The one-time public keys agree. -/
+theorem otsPublicKey_eq (h : RoleSim H H' S) (p : Position) (ends : Vector Node 53) :
+    otsPublicKey H' S p ends = otsPublicKey H S p ends := by
+  simp only [otsPublicKey, h.roleT]
+
+/-- The parents of tree nodes agree. -/
+theorem treeParent_eq (h : RoleSim H H' S) (p : Position) :
+    treeParent H' S p = treeParent H S p := by
+  funext j i L R
+  simp only [treeParent, h.roleH]
+
+/-- The parents of FORS nodes agree. -/
+theorem forsParent_eq (h : RoleSim H H' S) (p : Position) :
+    forsParent H' S p = forsParent H S p := by
+  funext j i L R
+  simp only [forsParent, h.roleH]
+
+/-- The FORS public keys agree. -/
+theorem forsPublicKey_eq (h : RoleSim H H' S) (p : Position) (roots : Vector Node 18) :
+    forsPublicKey H' S p roots = forsPublicKey H S p roots := by
+  simp only [forsPublicKey, h.roleT]
+
+/-- The digit hashes agree. -/
+theorem digitHash_eq (h : RoleSim H H' S) (p : Position) (V : Node) (c : UInt32) :
+    digitHash H' S p V c = digitHash H S p V c := by
+  simp only [digitHash, h.roleG]
+
+/-- The attempts of the counter search agree. -/
+theorem otsAttempt_eq (h : RoleSim H H' S) (p : Position) (V : Node) :
+    otsAttempt H' S p V = otsAttempt H S p V := by
+  funext c
+  simp only [otsAttempt, h.digitHash_eq]
+
+/-- The counter searches agree. -/
+theorem otsCounter_eq (h : RoleSim H H' S) (p : Position) (V : Node) :
+    otsCounter H' S p V = otsCounter H S p V := by
+  simp only [otsCounter, h.otsAttempt_eq]
+
+/-- The message digests agree. -/
+theorem messageDigest_eq (h : RoleSim H H' S) (R root : Node) (M : Bytes) :
+    messageDigest H' R { S, root } M = messageDigest H R { S, root } M := by
+  simp only [messageDigest, h.roleI, h.roleD]
+
+end RoleSim
+
 /-- **`H'` with the seeds `k'` simulates `H` with the seeds `k`** on the honest computations:
 the public roles agree at the addresses that the honest computations use, and each secret
 derivation agrees, with the secret of its side. -/
-structure Sim (H H' : Hashes m) (k k' : Seeds) : Prop where
+structure Sim (H H' : Hashes m) (k k' : Seeds) : Prop extends RoleSim H H' k.S where
   /-- The key modes are equal. -/
   mode : k'.mode = k.mode
   /-- The public seeds are equal. -/
@@ -45,16 +115,6 @@ structure Sim (H H' : Hashes m) (k k' : Seeds) : Prop where
   /-- F at FORS-leaf addresses. -/
   forsLeaf : ∀ (p : Position) (x : ℕ) (X : Node),
     H'.F k.S (p.forsNode 0 x) X = H.F k.S (p.forsNode 0 x) X
-  /-- The digit hash. -/
-  roleG : ∀ (A : Address) (V : Node) (c : UInt32), H'.G k.S A V c = H.G k.S A V c
-  /-- H. -/
-  roleH : ∀ (A : Address) (L R : Node), H'.H k.S A L R = H.H k.S A L R
-  /-- T. -/
-  roleT : ∀ (A : Address) (X : Array Node), H'.T k.S A X = H.T k.S A X
-  /-- The first digest stage. -/
-  roleI : ∀ (R : Node) (pk : PublicKey) (M : Bytes), H'.I R pk M = H.I R pk M
-  /-- The digest. -/
-  roleD : ∀ (R : Node) (digestI : Vector UInt8 64), H'.D R k.S digestI = H.D R k.S digestI
   /-- The one-time secrets, each side with its SK.seed. -/
   otsSecret : ∀ (p : Position) (i : ℕ),
     H'.F k.S (p.otsSecret i) k'.skSeed = H.F k.S (p.otsSecret i) k.skSeed
@@ -85,19 +145,10 @@ theorem otsChainValue_eq (h : Sim H H' k k') (p : Position) (i s : ℕ) :
     otsChainValue H' k' p i s = otsChainValue H k p i s := by
   simp only [otsChainValue, h.S, h.otsSecret_eq, h.chain_eq]
 
-theorem otsPublicKey_eq (h : Sim H H' k k') (p : Position) (ends : Vector Node 53) :
-    otsPublicKey H' k.S p ends = otsPublicKey H k.S p ends := by
-  simp only [otsPublicKey, h.roleT]
-
 theorem otsLeaf_eq (h : Sim H H' k k') (p : Position) : otsLeaf H' k' p = otsLeaf H k p := by
   simp only [otsLeaf, h.S, h.otsChainValue_eq, h.otsPublicKey_eq]
 
 /-! ### Trees -/
-
-theorem treeParent_eq (h : Sim H H' k k') (p : Position) :
-    treeParent H' k.S p = treeParent H k.S p := by
-  funext j i L R
-  simp only [treeParent, h.roleH]
 
 theorem derivedSibling_eq (h : Sim H H' k k') (p : Position) :
     derivedSibling H' k.S k'.skPrf p = derivedSibling H k.S k.skPrf p := by
@@ -121,15 +172,6 @@ theorem forsLeaf_eq (h : Sim H H' k k') (p : Position) (x : ℕ) (secret : Node)
     Surface.Spec.forsLeaf H' k.S p x secret = Surface.Spec.forsLeaf H k.S p x secret := by
   simp only [Surface.Spec.forsLeaf, h.forsLeaf]
 
-theorem forsParent_eq (h : Sim H H' k k') (p : Position) :
-    forsParent H' k.S p = forsParent H k.S p := by
-  funext j i L R
-  simp only [forsParent, h.roleH]
-
-theorem forsPublicKey_eq (h : Sim H H' k k') (p : Position) (roots : Vector Node 18) :
-    forsPublicKey H' k.S p roots = forsPublicKey H k.S p roots := by
-  simp only [forsPublicKey, h.roleT]
-
 theorem forsTree_eq (h : Sim H H' k k') (p : Position) (t index : ℕ) :
     forsTree H' k' p t index = forsTree H k p t index := by
   simp only [forsTree, h.S, h.forsSecret_eq, h.forsLeaf_eq, h.forsParent_eq]
@@ -139,19 +181,6 @@ theorem forsSign_eq (h : Sim H H' k k') (p : Position) (indices : Vector ℕ 18)
   simp only [forsSign, h.S, h.forsTree_eq, h.forsSecret_eq, h.forsPublicKey_eq]
 
 /-! ### One-time signatures -/
-
-theorem digitHash_eq (h : Sim H H' k k') (p : Position) (V : Node) (c : UInt32) :
-    digitHash H' k.S p V c = digitHash H k.S p V c := by
-  simp only [digitHash, h.roleG]
-
-theorem otsAttempt_eq (h : Sim H H' k k') (p : Position) (V : Node) :
-    otsAttempt H' k.S p V = otsAttempt H k.S p V := by
-  funext c
-  simp only [otsAttempt, h.digitHash_eq]
-
-theorem otsCounter_eq (h : Sim H H' k k') (p : Position) (V : Node) :
-    otsCounter H' k.S p V = otsCounter H k.S p V := by
-  simp only [otsCounter, h.otsAttempt_eq]
 
 theorem otsSign_eq (h : Sim H H' k k') (p : Position) (V : Node) :
     otsSign H' k' p V = otsSign H k p V := by
@@ -178,13 +207,9 @@ theorem structureOn_eq (h : Sim H H' k k') (positions : List UInt32) :
   have hf : structureAt H' k' = structureAt H k := funext h.structureAt_eq
   simp only [structureOn, hf]
 
-/-! ### Signing -/
-
-theorem messageDigest_eq (h : Sim H H' k k') (R root : Node) (M : Bytes) :
-    messageDigest H' R { S := k.S, root } M = messageDigest H R { S := k.S, root } M := by
-  simp only [messageDigest, h.roleI, h.roleD]
-
 end Sim
+
+/-! ### Signing -/
 
 /-- The signing key with the seeds `k` and the root `root`. -/
 def keyOf (k : Seeds) (root : Node) : SecretKey := { k with root }
