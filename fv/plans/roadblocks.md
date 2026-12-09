@@ -17,7 +17,7 @@ structure Pending (mode : Mode) : Prop where
 theorem direct_bound (mode : Mode) (hp : Pending mode) : Statements.Bound mode (c_direct mode) := …
 ```
 
-For the direct finish the structure is `ROM.Pending mode b` in `ROM/Direct.lean`: one bound `b kind q qs` per kind of residual event of the extraction theorem (digit-hash collision, exhausted search, hidden chain value, honest FORS secrets, and the sibling preimage of regular keys), and the collision classes of regular keys. `ROM.direct_bound` is proven from it ([the assembly](proof-direct.md#the-assembly)).
+For the direct finish the structure is `ROM.Pending mode b` in `ROM/Direct.lean`: one bound `b kind q qs` per kind of residual event of the extraction theorem (digit-hash collision, exhausted search, hidden chain value, honest FORS secrets, and the sibling preimage of regular keys). Its field `regularCollision` is proven (`ROM.prEvent_collisionWin_le`) and goes with the next change to that file. `ROM.direct_bound` is proven from it ([the assembly](proof-direct.md#the-assembly)).
 
 Each finish uses only the fields it needs, so the register shows separately what blocks each finish. A release theorem is `direct_bound` applied to proven fields only, and it exists only once the fields it needs are proven. [CI](review-guide.md#ci) checks that no release theorem depends on `sorryAx`.
 
