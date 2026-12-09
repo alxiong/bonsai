@@ -3,12 +3,16 @@ import Extracted.TypesExternal
 import Extracted.FunsExternal
 import Extracted.Funs
 import Refinement.Bytes
+import Refinement.Values
 import Refinement.Statement
+import Refinement.SignerStatement
 import Refinement.Convert
 import Refinement.Hash
 import Refinement.Wots
 import Refinement.Fors
 import Refinement.Verify
+import Refinement.Popcount
+import Refinement.Search
 
 /-!
 # Audit
@@ -19,8 +23,8 @@ The release check of the package. Plan: `fv/plans/review-guide.md` (CI).
 file imports the whole formalization, so this package has its own check in the same style.
 `#refinement_release thm : Statement` fails the build unless all of the following hold:
 
-- (a) `Statement` is a definition of the module `Refinement.Statement` whose type is `Prop`, with
-  no universe parameters;
+- (a) `Statement` is a definition of the module `Refinement.Statement` or
+  `Refinement.SignerStatement` whose type is `Prop`, with no universe parameters;
 - (b) `thm` is a theorem with no universe parameters whose declared type is the constant
   `Statement` itself, so it has no hypotheses of its own;
 - (c) every axiom that `thm` depends on is `propext`, `Classical.choice` or `Quot.sound`;
@@ -37,8 +41,8 @@ open Lean Elab Command Meta
 /-- The axioms that the release theorem may depend on. -/
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- The module that declares the release statement. -/
-def statementModule : Name := `Refinement.Statement
+/-- The modules that declare the release statements: the verifier's and the signer's. -/
+def statementModules : List Name := [`Refinement.Statement, `Refinement.SignerStatement]
 
 /-- The root names of the package's modules. -/
 def packageRoots : List Name := [`Extracted, `Refinement]
@@ -66,8 +70,9 @@ def elabRefinementRelease : CommandElab := fun stx => do
     let some sinfo := env.find? stmt | throwError "unknown constant {stmt}"
     let mut errors : Array MessageData := #[]
     -- (a) The statement.
-    unless moduleOf? env stmt == some statementModule do
-      errors := errors.push m!"(a) {.ofConstName stmt} is not declared in {statementModule}"
+    unless (moduleOf? env stmt).any (statementModules.contains ·) do
+      errors := errors.push
+        m!"(a) {.ofConstName stmt} is not declared in one of {names statementModules.toArray}"
     unless sinfo matches .defnInfo _ do
       errors := errors.push m!"(a) {.ofConstName stmt} is not a definition"
     unless sinfo.levelParams.isEmpty do
@@ -104,3 +109,5 @@ def elabRefinementRelease : CommandElab := fun stx => do
 end Refinement.Audit
 
 #refinement_release Refinement.verify_refines : Refinement.VerifyRefines
+#refinement_release Refinement.counter_refines : Refinement.CounterRefines
+#refinement_release Refinement.digit_sum_refines : Refinement.DigitSumRefines
