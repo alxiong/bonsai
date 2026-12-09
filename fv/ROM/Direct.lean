@@ -22,7 +22,8 @@ Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean; the assem
 
 The collision classes are bounded in `ROM/CollisionBound.lean`, and the modules above this one
 bound the residual events (`ROM/Digit.lean`, `ROM/Exhaustion.lean`, `ROM/Sibling.lean`,
-`ROM/HiddenBound.lean`, `ROM/CoverageBound.lean`). `fv/Pending.lean` adds the bounds.
+`ROM/HiddenBound.lean`, `ROM/CoverageBound.lean`, `ROM/CoverageRegularBound.lean`).
+`ROM/Assembly.lean` adds the bounds.
 -/
 
 open OracleSpec OracleComp ENNReal

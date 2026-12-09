@@ -35,9 +35,9 @@ is accepted with probability `p`. The probability that all fail is `(1 - p)^(2^3
   (`Roadmap.Counts.bonsai_wots_lt`); `ROM/Exhaustion.lean` uses `a = 194`, a union over the
   one-time keys on all paths and all `2^160` nodes that a key could sign.
 
-## The custody constants of the direct finish
+## The constants of the direct finish
 
-The arithmetic in `ℝ≥0∞` that `Pending.lean` uses for a custody key.
+The arithmetic in `ℝ≥0∞` that `ROM/Assembly.lean` uses.
 
 * `custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with `c = 41/8 + 2 / 2^160`.
   Here `41/8 = 3 + 17/8`: one unit for the collisions of F, H and T, one for the digit hash, one
@@ -45,6 +45,9 @@ The arithmetic in `ℝ≥0∞` that `Pending.lean` uses for a custody key.
   hidden inputs and FORS coverage have one each.
 * `custody_eta_le`: for `q ≤ 2^160` and `qs ≤ 2^28`, the two exhaustion terms and the two terms of
   the first digest stage are together at most `2^(-160)`.
+* `regular_linear_eq` and `regular_eta_le` are the same for a regular key, with
+  `c = 109/16 + 2 / 2^160`. Here `109/16 = 4 + 45/16`: one more unit for the preimage of a derived
+  sibling, and `45/16` for FORS coverage.
 -/
 
 namespace Numerics.Num3
@@ -141,9 +144,9 @@ theorem randomizer_union_le {k : ℚ} {a : ℕ} (hk : k ≤ 2 ^ a) (ha : a ≤ r
     k * (1 - 1 / 2 ^ 9 : ℚ) ^ 2 ^ 32 ≤ (1 / 2) ^ (randomizerExhaustionBits - a) :=
   mul_half_pow_le hk (pow_nonneg (by norm_num) _) randomizerMiss_pow_le ha
 
-/-! ## The custody constants of the direct finish -/
+/-! ## The constants of the direct finish -/
 
-section Custody
+section Direct
 
 open ENNReal NNReal
 
@@ -192,6 +195,37 @@ theorem custody_eta_le {q qs E : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^ 28)
     (ENNReal.div_le_div_right (Nat.cast_le.2 h1) _))
     (ENNReal.div_le_div_right (Nat.cast_le.2 h2) _)).trans key'
 
-end Custody
+/-- **The linear terms of the regular bound.** The three units of `q / 2^160` and the term
+`q / 2^320` of `custody_linear_eq`, one unit for the preimage of a derived sibling, and the linear
+terms `45/16 · q / 2^160 + q / 2^320` of FORS coverage, sum to `c · q / 2^160` with
+`c = 109/16 + 2 / 2^160`. -/
+theorem regular_linear_eq (q : ℝ≥0∞) :
+    3 * q / 2 ^ 160 + q / 2 ^ 320 + q / 2 ^ 160 + (45 / 16 * q / 2 ^ 160 + q / 2 ^ 320) =
+      ((109 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h109 : ((109 / 16 : ℝ≥0) : ℝ≥0∞) = 4 + 45 / 16 := by
+    rw [show (109 / 16 : ℝ≥0) = 4 + 45 / 16 by norm_num, ENNReal.coe_add,
+      ENNReal.coe_div (by norm_num)]
+    rfl
+  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
+    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h109]
+  simp only [div_eq_mul_inv, h320]
+  ring
+
+/-- **The lower-order terms of the regular bound.** The exhaustion terms `2 / 2^E`, with
+`E ≥ 200`, and a term of at most `2^(-189)` (the first digest stage,
+`ROM.Coverage.regularCoverEta_le`) are together at most `2^(-160)`. -/
+theorem regular_eta_le {E : ℕ} {t : ℝ≥0∞} (hE : 200 ≤ E) (ht : t ≤ 1 / 2 ^ 189) :
+    2 / 2 ^ E + t ≤ 1 / 2 ^ 160 := by
+  have key : 2 / 2 ^ 200 + 1 / 2 ^ 189 ≤ (1 / 2 ^ 160 : ℝ≥0) := by
+    rw [← NNReal.coe_le_coe]
+    push_cast
+    norm_num
+  have key' := ENNReal.coe_le_coe.2 key
+  rw [ENNReal.coe_add, coe_div_two_pow, coe_div_two_pow, coe_div_two_pow, ENNReal.coe_one,
+    ENNReal.coe_ofNat] at key'
+  exact (add_le_add (ENNReal.div_le_div_left (pow_le_pow_right₀ one_le_two hE) 2) ht).trans key'
+
+end Direct
 
 end Numerics.Num3

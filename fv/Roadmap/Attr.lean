@@ -21,8 +21,8 @@ Plan: `fv/plans/lean-components.md` (item 10); `fv/plans/review-guide.md` (CI, a
 A constant depends on the constants that occur in its type and in its value. The walk starts at
 each tagged constant, passes through untagged constants and stops at tagged ones. It enters only
 constants declared in the current file or in this project's modules (module roots `Surface`,
-`Roadmap`, `Bonsai`, `ROM`, `Numerics`, `Pending`, `Audit`), not those of Lean, Mathlib or
-VCVio. Results are memoized per constant, so each constant is visited once per report.
+`Roadmap`, `Bonsai`, `ROM`, `Numerics`, `Audit`), not those of Lean, Mathlib or VCVio.
+Results are memoized per constant, so each constant is visited once per report.
 
 The report is advisory: the commands log an info message and never fail. They see only the
 tagged constants of the modules that the current file imports.
@@ -36,7 +36,7 @@ open Lean Elab Command
 
 /-- The root components of the module names of this project. -/
 def projectRoots : List Name :=
-  [`Surface, `Roadmap, `Bonsai, `ROM, `Numerics, `Pending, `Audit]
+  [`Surface, `Roadmap, `Bonsai, `ROM, `Numerics, `Audit]
 
 /-- The tagged constants with their identifiers, from the imported modules and the current one. -/
 initialize roadmapExt : SimplePersistentEnvExtension (Name × String) (NameMap String) ←

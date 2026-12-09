@@ -6,7 +6,7 @@ Add --update-reviewed to rewrite fv/REVIEWED after reviewing the Surface/ change
 The checks are the gates of fv/plans/review-guide.md (CI) that can run on source text:
   1. every Surface/ file, and every hand-written file of Refinement/ that the statement
      of the refinement theorem depends on, matches its hash in REVIEWED;
-  2. no `sorry` in any file (Pending.lean holds the open statements as hypotheses);
+  2. no `sorry` in any file;
   3. the standard-model modules (Roadmap/, Bonsai/) do not import, even transitively,
      the oracle declaration Surface.Oracle or anything under ROM/;
   4. no `axiom` declaration and no use of `native_decide` or `bv_decide` (outside comments);
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 FV = Path(__file__).resolve().parent.parent
-LOCAL_ROOTS = ("Surface", "Roadmap", "Bonsai", "ROM", "Numerics", "Pending", "Audit", "Vectors")
+LOCAL_ROOTS = ("Surface", "Roadmap", "Bonsai", "ROM", "Numerics", "Audit", "Vectors")
 STANDARD_MODEL = ("Roadmap", "Bonsai")
 SKIP_DIRS = {".lake", "Refinement"}
 # The trusted files of the refinement package: the statement, the byte conversions it uses, and

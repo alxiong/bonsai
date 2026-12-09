@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      # Reviewed Surface/ hashes, no sorry outside Pending.lean, and no oracle or ROM/ import
+      # Reviewed Surface/ hashes, no sorry, and no oracle or ROM/ import
       # from the standard-model modules (fv/plans/review-guide.md, CI).
       - run: python3 -I fv/scripts/ci_checks.py
 
@@ -75,9 +75,9 @@ jobs:
         run: |
           set -euo pipefail
           external="$(grep -rhoE '^import [A-Za-z0-9_.]+' --include='*.lean' \
-              Surface Roadmap Bonsai ROM Numerics Pending.lean Audit.lean Vectors.lean \
+              Surface Roadmap Bonsai ROM Numerics Audit.lean Vectors.lean \
             | sed 's/^import //' \
-            | grep -vE '^(Surface|Roadmap|Bonsai|ROM|Numerics|Pending|Audit|Vectors)(\.|$)' \
+            | grep -vE '^(Surface|Roadmap|Bonsai|ROM|Numerics|Audit|Vectors)(\.|$)' \
             | sort -u | sha256sum | cut -c1-16 || true)"
           echo "imports=${external}" >> "$GITHUB_OUTPUT"
 

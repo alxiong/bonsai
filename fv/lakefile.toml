@@ -27,7 +27,7 @@ name = "BonsaiProofs"
 allowNonModules = true
 globs = [
   "Surface.Games", "Surface.Notions", "Surface.Oracle", "Surface.SignerHyp", "Surface.Statements",
-  "Roadmap.+", "Bonsai.+", "ROM.+", "Numerics.+", "Pending", "Audit",
+  "Roadmap.+", "Bonsai.+", "ROM.+", "Numerics.+", "Audit",
 ]
 
 # Writes vectors/kat.json from the specification.

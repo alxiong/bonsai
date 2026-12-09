@@ -22,9 +22,9 @@ RB-R2).
   secret at a leaf that the signing history does not reveal.
 - `coveredWin_or_unrevealedWin`: the residual event `secretsHonest` gives one of the two.
 - `CoverageBound mode b` and `UnrevealedBound mode b` are the bounds on the two events, as
-  propositions. The first is proven for custody keys (`ROM.coverageBound_custody`) and open for
-  regular keys. The assembly bounds `UnrevealedWin` together with the hidden chain values, in both
-  key modes (`ROM.prEvent_hiddenWin_le`).
+  propositions. The first is proven in both key modes (`ROM.coverageBound_custody`,
+  `ROM.coverageBound_regular`). The assembly bounds `UnrevealedWin` together with the
+  hidden chain values, in both key modes (`ROM.prEvent_hiddenWin_le`).
 - `residual_secretsHonest_le` bounds the residual event `secretsHonest` by the sum of the two
   bounds.
 -/
@@ -81,8 +81,8 @@ theorem coveredWin_or_unrevealedWin {z : Transcript × OwnedCache Owner hashSpec
   · exact .inl ⟨hwin, σ, hσ, hres, (covered_iff_revealed _ _).mpr hall⟩
   · exact .inr ⟨hwin, σ, hσ, hun⟩
 
-/-- **The statement of FORS coverage** (RB-B3; proven for custody keys, `ROM.coverageBound_custody`,
-and open for regular keys), for a key of mode `mode` and a bound `b q qs`: for every adversary of
+/-- **The statement of FORS coverage** (RB-B3; proven, `ROM.coverageBound_custody` and
+`ROM.coverageBound_regular`), for a key of mode `mode` and a bound `b q qs`: for every adversary of
 cost at most `q` with at most `qs` signing queries within the budget of the mode, the probability
 that it wins the run of the direct finish with a covered digest is at most `b q qs`. -/
 def CoverageBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=

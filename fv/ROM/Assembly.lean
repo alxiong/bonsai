@@ -1,4 +1,4 @@
-import ROM.CoverageBound
+import ROM.CoverageRegularBound
 import ROM.Digit
 import ROM.HiddenBound
 import ROM.Sibling
@@ -6,34 +6,31 @@ import Numerics.Num3
 import Roadmap.Attr
 
 /-!
-# The assembly of the direct finish, and the pending register
+# The assembly of the direct finish
 
-The bound of the direct finish in both key modes, from the one statement that is open for regular
-keys, and the release bound of custody keys, with no open statement.
+The security statements of custody and regular keys, from the bounds of the events of a win. No
+statement is open.
 
-Plan: `fv/plans/roadblocks.md` (mechanism); `fv/plans/proof-direct.md` (the assembly; statements
-still to prove).
+Plan: `fv/plans/proof-direct.md` (the assembly); `fv/plans/lemmas.md` (NUM3).
 
-The register holds no `sorry` and no `axiom`. An open statement is a field of the structure
-`ROM.OpenStatements`, a hypothesis of the theorem `ROM.bound_of_openStatements`, and nothing is
-assumed. `#release` (`Audit.lean`) accepts no theorem with a hypothesis.
-
-- `ROM.OpenStatements mode bCover` has one field, `coverage` (RB-B3): `ROM.CoverageBound mode
-  bCover`, a win with a digest covered by the signing history. It is proven for custody keys
-  (`ROM.coverageBound_custody`) and open for regular keys.
 - `ROM.siblingBound mode q` is the bound of the preimage of a derived sibling: 0 for a custody
   key, which has no derived sibling, and `q / 2^160` for a regular key
   (`ROM.prEvent_residualWin_siblingPreimage_le`).
 - `ROM.win_cases`: a winning run shows one of six events: a collision of F, H or T, a digit-hash
   collision, a hidden input (a hidden chain value or an unrevealed FORS secret), an exhausted
   search, the preimage of a derived sibling, or a covered digest.
-- `ROM.bound_of_openStatements` (DIRECT): `Statements.Bound mode 3 0 η` with
+- `ROM.bound_of_coverage` (DIRECT): from a bound `bCover` on the covered digest,
+  `Statements.Bound mode 3 0 η` with
   `η q qs = q / 2^320 + 2 / 2^1496310 + siblingBound mode q + bCover q qs`. The constant 3 is one
   unit for the collisions of F, H and T together, one for the digit-hash collision, and one for
   the two hidden-input events together (`ROM.prEvent_hiddenWin_le`).
 - `ROM.custodyBound` (NUM3): `Statements.CustodyBound c 0 η` with `c = 41/8 + 2 / 2^160` and
-  `η q qs = 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`. `custody_release` (`Audit.lean`)
-  is this theorem with the exponent written out.
+  `η q qs = 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`.
+- `ROM.regularBound` (NUM3): `Statements.RegularBound c 0 η` with `c = 109/16 + 2 / 2^160` and
+  `η q qs = 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`.
+
+The release theorems `custody_release` and `regular_release` (`Audit.lean`) are the last two, with
+the exponent written out.
 -/
 
 open OracleComp ENNReal NNReal
@@ -41,12 +38,6 @@ open OracleComp ENNReal NNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
-
-/-- **The open statements of the direct finish**, for a key of mode `mode`, with their bounds as
-parameters. The field is proven for custody keys and open for regular keys. -/
-structure OpenStatements (mode : Mode) (bCover : ℕ → ℕ → ℝ≥0∞) : Prop where
-  /-- RB-B3: a win with a digest that the signing history covers. -/
-  coverage : CoverageBound mode bCover
 
 /-- The bound of a win by the preimage of a derived sibling: 0 for a custody key, which has no
 derived sibling, and `q / 2^160` for a regular key. -/
@@ -83,11 +74,11 @@ theorem win_cases {z : Transcript × OwnedCache Owner hashSpec}
       · exact .inr (.inr (.inr (.inr (.inr h))))
       · exact .inr (.inr (.inl (.inr h)))
 
-/-- **The bound of the direct finish, from the open statements.** A key of mode `mode` satisfies
-the EU-CMA bound with `c = 3`, `c₀ = 0` and the further term
+/-- **The bound of the direct finish, from a bound on FORS coverage.** A key of mode `mode`
+satisfies the EU-CMA bound with `c = 3`, `c₀ = 0` and the further term
 `q / 2^320 + 2 / 2^1496310 + siblingBound mode + bCover`. -/
 @[roadmap "DIRECT"]
-theorem bound_of_openStatements (h : OpenStatements mode bCover) :
+theorem bound_of_coverage (h : CoverageBound mode bCover) :
     Statements.Bound mode 3 0 fun q qs =>
       q / 2 ^ 320 + 2 / 2 ^ exhaustionBits + siblingBound mode q + bCover q qs := by
   intro A q qs hs hA
@@ -100,7 +91,7 @@ theorem bound_of_openStatements (h : OpenStatements mode bCover) :
     ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_hiddenWin_le hA mode)
     ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_residualWin_searchExhausted_le mode A)
     ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_siblingPreimage_le_siblingBound hA mode)
-    (h.coverage A q qs hs hA))))))))))).trans (le_of_eq ?_)
+    (h A q qs hs hA))))))))))).trans (le_of_eq ?_)
   simp only [div_eq_mul_inv, add_zero]
   ring
 
@@ -120,10 +111,31 @@ theorem custodyBound : Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs
     2 / 2 ^ exhaustionBits + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs =>
     Numerics.Num3.custody_eta_le hq hs.budget le_exhaustionBits⟩
-  refine (bound_of_openStatements ⟨coverageBound_custody⟩ A q qs hs hA).trans (le_of_eq ?_)
+  refine (bound_of_coverage coverageBound_custody A q qs hs hA).trans (le_of_eq ?_)
   beta_reduce
   rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.custody_linear_eq,
     Coverage.custodyCoverBound_eq, siblingBound]
   ring
+
+/-- **NUM3, regular keys, direct finish.** The regular statement holds with
+`c = 109/16 + 2 / 2^160`, `c₀ = 0` and the lower-order term
+`2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`.
+
+In `c`, `109/16` is 1 for the collisions of F, H and T, 1 for the digit-hash collision, 1 for the
+hidden inputs, 1 for the preimage of a derived sibling and `45/16` for FORS coverage. The hidden
+inputs and FORS coverage have one term `q / 2^320` each, which counts `2^-160`. -/
+@[roadmap "NUM3"]
+theorem regularBound : Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ exhaustionBits + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+      ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
+  refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs => ?_⟩
+  · refine (bound_of_coverage coverageBound_regular A q qs hs hA).trans (le_of_eq ?_)
+    beta_reduce
+    rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.regular_linear_eq,
+      Coverage.regularCoverBound, Coverage.regularCoverEta, siblingBound]
+    ring
+  · beta_reduce
+    rw [add_assoc]
+    exact Numerics.Num3.regular_eta_le le_exhaustionBits (Coverage.regularCoverEta_le hq hs.budget)
 
 end ROM

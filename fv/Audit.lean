@@ -26,7 +26,7 @@ import ROM.Digit
 import ROM.CoverageBound
 import ROM.CoverageRegularBound
 import ROM.HiddenBound
-import Pending
+import ROM.Assembly
 
 /-!
 # Audit
@@ -154,10 +154,8 @@ theorem completeness : Surface.Statements.Completeness :=
 
 /-! ## Security
 
-`custody_release` is the security theorem of custody keys. The theorem of regular keys,
-`regular_release : Surface.Statements.RegularBound c c₀ η`, is still to come: it needs FORS
-coverage for regular keys (`fv/plans/roadblocks.md`, RB-B3). It is registered in the same way,
-with the constants written out. -/
+`custody_release` and `regular_release` are the security theorems of the two key modes
+(`ROM/Assembly.lean`), with the constants written out. -/
 
 open ENNReal NNReal ROM in
 /-- **Security of custody keys.** In the classical random-oracle model, for a single custody key
@@ -177,6 +175,27 @@ theorem custody_release : Surface.Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160)
 
 #release custody_release : Surface.Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
   2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513
+
+open ENNReal NNReal ROM in
+/-- **Security of regular keys.** In the classical random-oracle model, for a single regular key
+and every adversary that makes at most `q` hash queries, including those that verify its output,
+and at most `qs ≤ 2^21` signing queries, the EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`,
+  `c = 109/16 + 2 / 2^160`.
+
+The last three terms are together at most `2^-160` for `q ≤ 2^160`. The constant `c` is about
+6.8125, so the security level `160 − log₂ c` is about 157.23 bits. -/
+theorem regular_release : Surface.Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+      ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := regularBound
+  rw [hE] at h
+  exact h
+
+#release regular_release : Surface.Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+  2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
 
 /-! ## Roadmap report (advisory) -/
 
