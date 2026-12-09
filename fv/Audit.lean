@@ -30,6 +30,7 @@ import ROM.LeakageCount
 import ROM.HiddenBound
 import ROM.Assembly
 import ROM.SharedAssembly
+import ROM.SharedPrfAssembly
 
 /-!
 # Audit
@@ -58,7 +59,8 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
   On success it logs one info line `release: thm : Statement — axioms: …`. On failure it reports
   every failed check in one error, which fails the build.
 - The release theorems: `completeness` (both key modes), then the security theorems of the
-  direct finish and of the shared-budget finish.
+  direct finish, of the shared-budget finish, and of the shared-budget finish with the query
+  keyed by SK.prf.
 - `#roadmap_report` (`Roadmap/Attr.lean`), at the end. It sees the tags of the modules that this
   file imports.
 -/
@@ -249,6 +251,55 @@ theorem regular_release_shared :
 
 #release regular_release_shared :
   Surface.Statements.RegularBound (59 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+      ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
+
+open ENNReal NNReal ROM in
+/-- **Security of custody keys, shared budget with the query keyed by SK.prf.** The statement of
+`custody_release` with `c = 17/8 + 2 / 2^160`: for a single custody key and every adversary that
+makes at most `q` hash queries, including those that verify its output, and at most `qs ≤ 2^28`
+signing queries, the EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`, `c = 17/8 + 2 / 2^160`.
+
+The collisions of F, H and T, the digit-hash collision, the guessed randomizers and the query
+keyed by SK.prf are charged to one query budget. The constant `c` is about 2.125, so the security
+level `160 − log₂ c` is about 158.91 bits. -/
+theorem custody_release_shared_prf :
+    Surface.Statements.CustodyBound (17 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := custodyBoundPrf
+  rw [hE] at h
+  exact h
+
+#release custody_release_shared_prf :
+  Surface.Statements.CustodyBound (17 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513
+
+open ENNReal NNReal ROM in
+/-- **Security of regular keys, shared budget with the query keyed by SK.prf.** The statement of
+`regular_release` with `c = 45/16 + 2 / 2^160`: for a single regular key and every adversary that
+makes at most `q` hash queries, including those that verify its output, and at most `qs ≤ 2^21`
+signing queries, the EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`,
+  `c = 45/16 + 2 / 2^160`.
+
+The collisions of F, H and T, the digit-hash collision, the preimage of a derived sibling, the
+accepted randomizers and the query keyed by SK.prf are charged to one query budget. The constant
+`c` is about 2.8125, so the security level `160 − log₂ c` is about 158.51 bits. -/
+theorem regular_release_shared_prf :
+    Surface.Statements.RegularBound (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+        ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := regularBoundPrf
+  rw [hE] at h
+  exact h
+
+#release regular_release_shared_prf :
+  Surface.Statements.RegularBound (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
 

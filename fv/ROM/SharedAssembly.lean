@@ -168,20 +168,9 @@ theorem guessBound_le_23 {q : ℕ} (hq : 59 * q < 16 * 2 ^ 160) :
 /-- The linear bound of a regular key is at least 1 once `59 · q ≥ 16 · 2^160`. -/
 theorem one_le_shared_regular {q : ℕ} (hq : ¬ 59 * q < 16 * 2 ^ 160) :
     (1 : ℝ≥0∞) ≤ ((59 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have hn : ((16 * 2 ^ 160 : ℕ) : ℝ≥0∞) ≤ ((59 * q : ℕ) : ℝ≥0∞) :=
-    Nat.cast_le.mpr (Nat.le_of_not_lt hq)
-  rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Nat.cast_ofNat,
-    Nat.cast_ofNat] at hn
-  have h1 : (1 : ℝ≥0∞) ≤ 59 / 16 * q / 2 ^ 160 := by
-    rw [ENNReal.le_div_iff_mul_le (by simp) (by simp), one_mul, div_eq_mul_inv, mul_right_comm,
-      ← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (by simp) (by simp), mul_comm]
-    exact hn
-  have h59 : (59 : ℝ≥0∞) / 16 = ((59 / 16 : ℝ≥0) : ℝ≥0∞) := by
-    rw [ENNReal.coe_div (by norm_num)]
-    rfl
-  refine h1.trans ?_
-  rw [h59, ENNReal.coe_add]
-  exact ENNReal.div_le_div_right (mul_le_mul_left le_self_add _) _
+  have h := Numerics.Num3.one_le_coe_mul_div (c := 59) (q := q) (2 / 2 ^ 160)
+    (Nat.le_of_not_lt hq)
+  rwa [Nat.cast_ofNat] at h
 
 /-- **NUM3, custody keys, shared-budget finish.** The custody statement holds with
 `c = 25/8 + 2 / 2^160`, `c₀ = 0` and the lower-order term
