@@ -721,7 +721,7 @@ def sign.FORS_BYTES : Result Std.Usize := do
   params.FORS_TREES * i
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::randomizer_prefix]:
-    Source: 'src/sign.rs', lines 299:4-305:5 -/
+    Source: 'src/sign.rs', lines 287:4-293:5 -/
 def sign.SigningKey.randomizer_prefix
   (self : sign.SigningKey) (message : Slice Std.U8) :
   Result primitive.KeyedPrefix
@@ -732,7 +732,7 @@ def sign.SigningKey.randomizer_prefix
   primitive.KeyedPrefix.new self.sk_prf self.hashes.pk_seed s
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::randomizer]: loop body 0:
-    Source: 'src/sign.rs', lines 266:8-294:9 -/
+    Source: 'src/sign.rs', lines 254:8-282:9 -/
 @[rust_loop_body]
 def sign.SigningKey.randomizer_loop.body
   (message : Slice Std.U8) (mac : primitive.KeyedPrefix)
@@ -771,7 +771,7 @@ def sign.SigningKey.randomizer_loop.body
        ok (cont (self, counter1))
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::randomizer]: loop 0:
-    Source: 'src/sign.rs', lines 266:8-294:9 -/
+    Source: 'src/sign.rs', lines 254:8-282:9 -/
 @[rust_loop]
 def sign.SigningKey.randomizer_loop
   (self : sign.SigningKey) (message : Slice Std.U8)
@@ -785,7 +785,7 @@ def sign.SigningKey.randomizer_loop
     (self, counter)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::randomizer]:
-    Source: 'src/sign.rs', lines 263:4-295:5 -/
+    Source: 'src/sign.rs', lines 251:4-283:5 -/
 def sign.SigningKey.randomizer
   (self : sign.SigningKey) (message : Slice Std.U8) :
   Result ((Array Std.U8 20#usize) × hash.MessageDigest × Std.U32)
@@ -797,7 +797,7 @@ def sign.SigningKey.randomizer
   ok (randomizer, { fors_leaves := a, grind := i, index := i1 }, i2)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_secret]:
-    Source: 'src/sign.rs', lines 309:4-312:5 -/
+    Source: 'src/sign.rs', lines 297:4-300:5 -/
 def sign.SigningKey.fors_secret
   (self : sign.SigningKey) (key : hash.Position) (index : Std.U32)
   (secret : Array Std.U8 20#usize) :
@@ -809,7 +809,7 @@ def sign.SigningKey.fors_secret
   hash.Hashes.f self.hashes address self.sk_seed
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_tree]: loop body 1:
-    Source: 'src/sign.rs', lines 333:12-352:13 -/
+    Source: 'src/sign.rs', lines 321:12-340:13 -/
 @[rust_loop_body]
 def sign.SigningKey.fors_tree_loop0_loop0.body
   (h : hash.Hashes) (key : hash.Position) (first : Std.U32) (chosen : Std.U32)
@@ -848,7 +848,7 @@ def sign.SigningKey.fors_tree_loop0_loop0.body
       ok (cont (path1, node1, height1, index1))
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_tree]: loop 1:
-    Source: 'src/sign.rs', lines 333:12-352:13 -/
+    Source: 'src/sign.rs', lines 321:12-340:13 -/
 @[rust_loop]
 def sign.SigningKey.fors_tree_loop0_loop0
   (h : hash.Hashes) (key : hash.Position) (first : Std.U32) (chosen : Std.U32)
@@ -866,7 +866,7 @@ def sign.SigningKey.fors_tree_loop0_loop0
     (path, node, height, index)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_tree]: loop body 0:
-    Source: 'src/sign.rs', lines 329:8-353:9 -/
+    Source: 'src/sign.rs', lines 317:8-341:9 -/
 @[rust_loop_body]
 def sign.SigningKey.fors_tree_loop0.body
   (self : sign.SigningKey) (key : hash.Position) (first : Std.U32)
@@ -896,7 +896,7 @@ def sign.SigningKey.fors_tree_loop0.body
     ok (cont (iter1, secret1, path1, waiting1, tree_root1))
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_tree]: loop 0:
-    Source: 'src/sign.rs', lines 329:8-353:9 -/
+    Source: 'src/sign.rs', lines 317:8-341:9 -/
 @[rust_loop]
 def sign.SigningKey.fors_tree_loop0
   (iter : core.ops.range.Range Std.U32) (self : sign.SigningKey)
@@ -915,7 +915,7 @@ def sign.SigningKey.fors_tree_loop0
     (iter, secret, path, waiting, tree_root)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fors_tree]:
-    Source: 'src/sign.rs', lines 319:4-355:5 -/
+    Source: 'src/sign.rs', lines 307:4-343:5 -/
 def sign.SigningKey.fors_tree
   (self : sign.SigningKey) (key : hash.Position) (first : Std.U32)
   (chosen : Std.U32) (secret : Array Std.U8 20#usize) :
@@ -934,7 +934,7 @@ def sign.SigningKey.fors_tree
   ok ((tree_root1, path1), secret1)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::secret_chain]: loop body 0:
-    Source: 'src/sign.rs', lines 364:8-367:9 -/
+    Source: 'src/sign.rs', lines 352:8-355:9 -/
 @[rust_loop_body]
 def sign.SigningKey.secret_chain_loop.body
   (h : hash.Hashes) (i : Std.Usize) (i1 : Std.U32) (i2 : Std.U32)
@@ -956,7 +956,7 @@ def sign.SigningKey.secret_chain_loop.body
     ok (cont (iter1, value1))
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::secret_chain]: loop 0:
-    Source: 'src/sign.rs', lines 364:8-367:9 -/
+    Source: 'src/sign.rs', lines 352:8-355:9 -/
 @[rust_loop]
 def sign.SigningKey.secret_chain_loop
   (iter : core.ops.range.Range Std.U32) (h : hash.Hashes) (i : Std.Usize)
@@ -970,7 +970,7 @@ def sign.SigningKey.secret_chain_loop
     (iter, value)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::secret_chain]:
-    Source: 'src/sign.rs', lines 361:4-368:5 -/
+    Source: 'src/sign.rs', lines 349:4-356:5 -/
 def sign.SigningKey.secret_chain
   (self : sign.SigningKey) (key : hash.Position) (chain : Std.Usize)
   («to» : Std.U32) (value : Array Std.U8 20#usize) :
@@ -998,7 +998,7 @@ def wots.compress_endpoints
   hash.Hashes.t hashes a s
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::wots_public_key]: loop body 0:
-    Source: 'src/sign.rs', lines 373:8-376:9 -/
+    Source: 'src/sign.rs', lines 361:8-364:9 -/
 @[rust_loop_body]
 def sign.SigningKey.wots_public_key_loop.body
   (self : sign.SigningKey) (key : hash.Position)
@@ -1018,7 +1018,7 @@ def sign.SigningKey.wots_public_key_loop.body
   else ok (done endpoints)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::wots_public_key]: loop 0:
-    Source: 'src/sign.rs', lines 373:8-376:9 -/
+    Source: 'src/sign.rs', lines 361:8-364:9 -/
 @[rust_loop]
 def sign.SigningKey.wots_public_key_loop
   (self : sign.SigningKey) (key : hash.Position)
@@ -1031,7 +1031,7 @@ def sign.SigningKey.wots_public_key_loop
     (endpoints, chain)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::wots_public_key]:
-    Source: 'src/sign.rs', lines 370:4-378:5 -/
+    Source: 'src/sign.rs', lines 358:4-366:5 -/
 def sign.SigningKey.wots_public_key
   (self : sign.SigningKey) (key : hash.Position) :
   Result (Array Std.U8 20#usize)
@@ -1043,7 +1043,7 @@ def sign.SigningKey.wots_public_key
   wots.compress_endpoints self.hashes key endpoints1
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::derived_sibling]:
-    Source: 'src/sign.rs', lines 382:4-398:5 -/
+    Source: 'src/sign.rs', lines 370:4-386:5 -/
 def sign.SigningKey.derived_sibling
   (self : sign.SigningKey) (key : hash.Position) (height : Std.U32) :
   Result (Array Std.U8 20#usize)
@@ -1057,7 +1057,7 @@ def sign.SigningKey.derived_sibling
   hash.truncate s2
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fill_leaves]: loop body 0:
-    Source: 'src/sign.rs', lines 423:8-429:9 -/
+    Source: 'src/sign.rs', lines 411:8-417:9 -/
 @[rust_loop_body]
 def sign.SigningKey.fill_leaves_loop.body
   (self : sign.SigningKey) (key : hash.Position) (start : Std.Usize)
@@ -1077,7 +1077,7 @@ def sign.SigningKey.fill_leaves_loop.body
   else ok (done chunk)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fill_leaves]: loop 0:
-    Source: 'src/sign.rs', lines 423:8-429:9 -/
+    Source: 'src/sign.rs', lines 411:8-417:9 -/
 @[rust_loop]
 def sign.SigningKey.fill_leaves_loop
   (self : sign.SigningKey) (key : hash.Position) (start : Std.Usize)
@@ -1090,7 +1090,7 @@ def sign.SigningKey.fill_leaves_loop
     (chunk, offset)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::fill_leaves]:
-    Source: 'src/sign.rs', lines 421:4-430:5 -/
+    Source: 'src/sign.rs', lines 409:4-418:5 -/
 @[reducible]
 def sign.SigningKey.fill_leaves
   (self : sign.SigningKey) (key : hash.Position) (start : Std.Usize)
@@ -1100,7 +1100,7 @@ def sign.SigningKey.fill_leaves
   sign.SigningKey.fill_leaves_loop self key start chunk 0#usize
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::leaves]:
-    Source: 'src/sign.rs', lines 401:4-417:5 -/
+    Source: 'src/sign.rs', lines 389:4-405:5 -/
 def sign.SigningKey.leaves
   (self : sign.SigningKey) (key : hash.Position) (height : Std.Usize)
   (workers : Std.Usize) :
@@ -1116,7 +1116,7 @@ def sign.SigningKey.leaves
   ok (deref_mut_back s1)
 
 /-- [zpq_blake2_160::sign::fors_sign]: loop body 1:
-    Source: 'src/sign.rs', lines 451:8-455:9 -/
+    Source: 'src/sign.rs', lines 439:8-443:9 -/
 @[rust_loop_body]
 def sign.fors_sign_loop0_loop0.body
   (path : Array (Array Std.U8 20#usize) 10#usize) (proof : Std.Usize)
@@ -1143,7 +1143,7 @@ def sign.fors_sign_loop0_loop0.body
   else ok (done out)
 
 /-- [zpq_blake2_160::sign::fors_sign]: loop 1:
-    Source: 'src/sign.rs', lines 451:8-455:9 -/
+    Source: 'src/sign.rs', lines 439:8-443:9 -/
 @[rust_loop]
 def sign.fors_sign_loop0_loop0
   (out : Array Std.U8 3960#usize)
@@ -1157,7 +1157,7 @@ def sign.fors_sign_loop0_loop0
     (out, height)
 
 /-- [zpq_blake2_160::sign::fors_sign]: loop body 0:
-    Source: 'src/sign.rs', lines 443:4-457:5 -/
+    Source: 'src/sign.rs', lines 431:4-445:5 -/
 @[rust_loop_body]
 def sign.fors_sign_loop0.body
   (signer : sign.SigningKey) (a : Array Std.U32 18#usize) (key : hash.Position)
@@ -1195,7 +1195,7 @@ def sign.fors_sign_loop0.body
     ok (cont (iter1, out2, secret2, a1))
 
 /-- [zpq_blake2_160::sign::fors_sign]: loop 0:
-    Source: 'src/sign.rs', lines 443:4-457:5 -/
+    Source: 'src/sign.rs', lines 431:4-445:5 -/
 @[rust_loop]
 def sign.fors_sign_loop0
   (iter : core.ops.range.Range Std.Usize) (signer : sign.SigningKey)
@@ -1211,7 +1211,7 @@ def sign.fors_sign_loop0
     (iter, out, secret, roots)
 
 /-- [zpq_blake2_160::sign::fors_sign]:
-    Source: 'src/sign.rs', lines 435:0-459:1 -/
+    Source: 'src/sign.rs', lines 423:0-447:1 -/
 def sign.fors_sign
   (signer : sign.SigningKey) (digest : hash.MessageDigest)
   (out : Array Std.U8 3960#usize) (secret : Array Std.U8 20#usize) :
@@ -1228,7 +1228,7 @@ def sign.fors_sign
   ok (a1, out1, secret1)
 
 /-- [zpq_blake2_160::sign::wots_sign]: loop body 0:
-    Source: 'src/sign.rs', lines 473:4-478:5 -/
+    Source: 'src/sign.rs', lines 461:4-466:5 -/
 @[rust_loop_body]
 def sign.wots_sign_loop.body
   (signer : sign.SigningKey) (key : hash.Position)
@@ -1261,7 +1261,7 @@ def sign.wots_sign_loop.body
   else ok (done out)
 
 /-- [zpq_blake2_160::sign::wots_sign]: loop 0:
-    Source: 'src/sign.rs', lines 473:4-478:5 -/
+    Source: 'src/sign.rs', lines 461:4-466:5 -/
 @[rust_loop]
 def sign.wots_sign_loop
   (signer : sign.SigningKey) (key : hash.Position)
@@ -1275,7 +1275,7 @@ def sign.wots_sign_loop
     (out, chain)
 
 /-- [zpq_blake2_160::sign::wots_sign]:
-    Source: 'src/sign.rs', lines 464:0-479:1 -/
+    Source: 'src/sign.rs', lines 452:0-467:1 -/
 def sign.wots_sign
   (signer : sign.SigningKey) (key : hash.Position) (counter : Std.U32)
   (digits : Array Std.U32 53#usize) (out : Array Std.U8 1064#usize) :
@@ -1292,7 +1292,7 @@ def sign.wots_sign
   sign.wots_sign_loop signer key digits out1 0#usize
 
 /-- [zpq_blake2_160::sign::merkle_levels]: loop body 1:
-    Source: 'src/sign.rs', lines 700:8-706:9 -/
+    Source: 'src/sign.rs', lines 717:8-723:9 -/
 @[rust_loop_body]
 def sign.merkle_levels_loop0_loop0.body
   {T0 : Type _} (coreopsfunctionFnT0PairU32U32ArrayU822Inst :
@@ -1325,7 +1325,7 @@ def sign.merkle_levels_loop0_loop0.body
     ok (cont (iter1, parents1))
 
 /-- [zpq_blake2_160::sign::merkle_levels]: loop 1:
-    Source: 'src/sign.rs', lines 700:8-706:9 -/
+    Source: 'src/sign.rs', lines 717:8-723:9 -/
 @[rust_loop]
 def sign.merkle_levels_loop0_loop0
   {T0 : Type _} (coreopsfunctionFnT0PairU32U32ArrayU822Inst :
@@ -1343,7 +1343,7 @@ def sign.merkle_levels_loop0_loop0
     (iter, parents)
 
 /-- [zpq_blake2_160::sign::merkle_levels]: loop body 0:
-    Source: 'src/sign.rs', lines 694:4-709:5 -/
+    Source: 'src/sign.rs', lines 711:4-726:5 -/
 @[rust_loop_body]
 def sign.merkle_levels_loop0.body
   {T0 : Type _} (coreopsfunctionFnT0PairU32U32ArrayU822Inst :
@@ -1377,7 +1377,7 @@ def sign.merkle_levels_loop0.body
     ok (cont (levels1, height1))
 
 /-- [zpq_blake2_160::sign::merkle_levels]: loop 0:
-    Source: 'src/sign.rs', lines 694:4-709:5 -/
+    Source: 'src/sign.rs', lines 711:4-726:5 -/
 @[rust_loop]
 def sign.merkle_levels_loop0
   {T0 : Type _} (coreopsfunctionFnT0PairU32U32ArrayU822Inst :
@@ -1394,7 +1394,7 @@ def sign.merkle_levels_loop0
     (levels, height)
 
 /-- [zpq_blake2_160::sign::merkle_levels]:
-    Source: 'src/sign.rs', lines 687:0-711:1 -/
+    Source: 'src/sign.rs', lines 704:0-728:1 -/
 def sign.merkle_levels
   {T0 : Type _} (coreopsfunctionFnT0PairU32U32ArrayU822Inst :
   core.ops.function.Fn T0 (Std.U32 × Std.U32) (Array Std.U8 22#usize))
@@ -1407,7 +1407,7 @@ def sign.merkle_levels
     address_at levels 1#u32
 
 /-- [zpq_blake2_160::sign::tree::{impl core::ops::function::Fn<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}::call]:
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 def sign.tree.closure.Insts.CoreOpsFunctionFnPairU32U32ArrayU822.call
   {T0 : Type _} (traceLapsInst : trace.Laps T0) (c : sign.tree.closure T0)
   (tupled_args : (Std.U32 × Std.U32)) :
@@ -1417,7 +1417,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnPairU32U32ArrayU822.call
   hash.Position.tree_node c h i
 
 /-- [zpq_blake2_160::sign::tree::{impl core::ops::function::FnMut<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}::call_mut]:
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 def sign.tree.closure.Insts.CoreOpsFunctionFnMutPairU32U32ArrayU822.call_mut
   {T0 : Type _} (traceLapsInst : trace.Laps T0) (state : sign.tree.closure T0)
   (args : (Std.U32 × Std.U32)) :
@@ -1429,7 +1429,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnMutPairU32U32ArrayU822.call_mut
   ok (a, state)
 
 /-- [zpq_blake2_160::sign::tree::{impl core::ops::function::FnOnce<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}::call_once]:
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 def sign.tree.closure.Insts.CoreOpsFunctionFnOncePairU32U32ArrayU822.call_once
   {T0 : Type _} (traceLapsInst : trace.Laps T0) (c : sign.tree.closure T0)
   (p : (Std.U32 × Std.U32)) :
@@ -1441,7 +1441,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnOncePairU32U32ArrayU822.call_once
   ok a
 
 /-- Trait implementation: [zpq_blake2_160::sign::tree::{impl core::ops::function::FnOnce<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}]
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 @[reducible]
 def sign.tree.closure.Insts.CoreOpsFunctionFnOncePairU32U32ArrayU822 {T0 :
   Type _} (traceLapsInst : trace.Laps T0) : core.ops.function.FnOnce
@@ -1452,7 +1452,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnOncePairU32U32ArrayU822 {T0 :
 }
 
 /-- Trait implementation: [zpq_blake2_160::sign::tree::{impl core::ops::function::FnMut<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}]
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 @[reducible]
 def sign.tree.closure.Insts.CoreOpsFunctionFnMutPairU32U32ArrayU822 {T0 :
   Type _} (traceLapsInst : trace.Laps T0) : core.ops.function.FnMut
@@ -1466,7 +1466,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnMutPairU32U32ArrayU822 {T0 :
 }
 
 /-- Trait implementation: [zpq_blake2_160::sign::tree::{impl core::ops::function::Fn<(u32, u32), [u8; 22usize]> for zpq_blake2_160::sign::tree::{closure}<'_0, '_1, '_2, T0>}]
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 @[reducible]
 def sign.tree.closure.Insts.CoreOpsFunctionFnPairU32U32ArrayU822 {T0 : Type _}
   (traceLapsInst : trace.Laps T0) : core.ops.function.Fn (sign.tree.closure T0)
@@ -1478,7 +1478,7 @@ def sign.tree.closure.Insts.CoreOpsFunctionFnPairU32U32ArrayU822 {T0 : Type _}
 }
 
 /-- [zpq_blake2_160::sign::tree]: loop body 0:
-    Source: 'src/sign.rs', lines 498:4-508:5 -/
+    Source: 'src/sign.rs', lines 486:4-496:5 -/
 @[rust_loop_body]
 def sign.tree_loop.body
   (km : sign.KeyMode) (a : Array Std.U8 20#usize) (a1 : Array Std.U8 20#usize)
@@ -1532,7 +1532,7 @@ def sign.tree_loop.body
     ok (cont (iter1, levels2))
 
 /-- [zpq_blake2_160::sign::tree]: loop 0:
-    Source: 'src/sign.rs', lines 498:4-508:5 -/
+    Source: 'src/sign.rs', lines 486:4-496:5 -/
 @[rust_loop]
 def sign.tree_loop
   (iter : core.ops.range.Range Std.Usize) (km : sign.KeyMode)
@@ -1549,7 +1549,7 @@ def sign.tree_loop
     (iter, levels)
 
 /-- [zpq_blake2_160::sign::tree]:
-    Source: 'src/sign.rs', lines 483:0-515:1 -/
+    Source: 'src/sign.rs', lines 471:0-503:1 -/
 def sign.tree
   {T0 : Type _} (traceLapsInst : trace.Laps T0) (signer : sign.SigningKey)
   (key : hash.Position) (workers : Std.Usize) (stopwatch : T0) :
@@ -1967,7 +1967,7 @@ def wots.smallest_counter
   ok (counter, a)
 
 /-- [zpq_blake2_160::sign::{impl zpq_blake2_160::sign::CounterRule for zpq_blake2_160::sign::Honest}::counter]:
-    Source: 'src/sign.rs', lines 628:4-636:5 -/
+    Source: 'src/sign.rs', lines 645:4-653:5 -/
 def sign.Honest.Insts.Zpq_blake2_160SignCounterRule.counter
   (self : sign.Honest) (pk_seed : Array Std.U8 20#usize) (_layer : Std.Usize)
   (key : hash.Position) (node : Array Std.U8 20#usize) :
@@ -1976,7 +1976,7 @@ def sign.Honest.Insts.Zpq_blake2_160SignCounterRule.counter
   wots.smallest_counter pk_seed key node
 
 /-- Trait implementation: [zpq_blake2_160::sign::{impl zpq_blake2_160::sign::CounterRule for zpq_blake2_160::sign::Honest}]
-    Source: 'src/sign.rs', lines 627:0-637:1 -/
+    Source: 'src/sign.rs', lines 644:0-654:1 -/
 @[reducible]
 def sign.Honest.Insts.Zpq_blake2_160SignCounterRule : sign.CounterRule
   sign.Honest := {
@@ -1984,7 +1984,7 @@ def sign.Honest.Insts.Zpq_blake2_160SignCounterRule : sign.CounterRule
 }
 
 /-- [zpq_blake2_160::sign::root]:
-    Source: 'src/sign.rs', lines 722:0-724:1 -/
+    Source: 'src/sign.rs', lines 739:0-741:1 -/
 def sign.root
   (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize))) :
   Result (Array Std.U8 20#usize)
@@ -1998,7 +1998,7 @@ def sign.root
     20#usize)) v 0#usize
 
 /-- [zpq_blake2_160::sign::write_path]: loop body 0:
-    Source: 'src/sign.rs', lines 603:4-607:5 -/
+    Source: 'src/sign.rs', lines 620:4-624:5 -/
 @[rust_loop_body]
 def sign.write_path_loop.body
   (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize)))
@@ -2031,7 +2031,7 @@ def sign.write_path_loop.body
   else ok (done out)
 
 /-- [zpq_blake2_160::sign::write_path]: loop 0:
-    Source: 'src/sign.rs', lines 603:4-607:5 -/
+    Source: 'src/sign.rs', lines 620:4-624:5 -/
 @[rust_loop]
 def sign.write_path_loop
   (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize)))
@@ -2043,7 +2043,7 @@ def sign.write_path_loop
     (out, height)
 
 /-- [zpq_blake2_160::sign::write_path]:
-    Source: 'src/sign.rs', lines 601:0-609:1 -/
+    Source: 'src/sign.rs', lines 618:0-626:1 -/
 def sign.write_path
   (levels : alloc.vec.Vec (alloc.vec.Vec (Array Std.U8 20#usize)))
   (leaf : Std.U32) (out : Slice Std.U8) :
@@ -2054,7 +2054,7 @@ def sign.write_path
   ok (a, out1)
 
 /-- [zpq_blake2_160::sign::sign_found]: loop body 0:
-    Source: 'src/sign.rs', lines 575:4-595:5 -/
+    Source: 'src/sign.rs', lines 592:4-612:5 -/
 @[rust_loop_body]
 def sign.sign_found_loop.body
   {T0 : Type _} {T1 : Type _} (CounterRuleInst : sign.CounterRule T0)
@@ -2131,7 +2131,7 @@ def sign.sign_found_loop.body
       key.tree, offset2))
 
 /-- [zpq_blake2_160::sign::sign_found]: loop 0:
-    Source: 'src/sign.rs', lines 575:4-595:5 -/
+    Source: 'src/sign.rs', lines 592:4-612:5 -/
 @[rust_loop]
 def sign.sign_found_loop
   {T0 : Type _} {T1 : Type _} (CounterRuleInst : sign.CounterRule T0)
@@ -2152,7 +2152,7 @@ def sign.sign_found_loop
     (iter, stopwatch, a, a1, a2, a3, i, out, signed, index, offset)
 
 /-- [zpq_blake2_160::sign::sign_found]:
-    Source: 'src/sign.rs', lines 559:0-597:1 -/
+    Source: 'src/sign.rs', lines 576:0-614:1 -/
 def sign.sign_found
   {T0 : Type _} {T1 : Type _} (CounterRuleInst : sign.CounterRule T0)
   (traceLapsInst : trace.Laps T1) (signer : sign.SigningKey)
@@ -2207,7 +2207,7 @@ def sign.sign_found
     }, out2, secret1)
 
 /-- [zpq_blake2_160::sign::sign_message]:
-    Source: 'src/sign.rs', lines 530:0-552:1 -/
+    Source: 'src/sign.rs', lines 547:0-569:1 -/
 def sign.sign_message
   {T0 : Type _} {T1 : Type _} (CounterRuleInst : sign.CounterRule T0)
   (traceLapsInst : trace.Laps T1) (signer : sign.SigningKey)
@@ -2224,7 +2224,7 @@ def sign.sign_message
     out secret
 
 /-- [zpq_blake2_160::sign::sign_honest]:
-    Source: 'src/sign.rs', lines 519:0-527:1 -/
+    Source: 'src/sign.rs', lines 536:0-544:1 -/
 def sign.sign_honest
   (signer : sign.SigningKey) (message : Slice Std.U8)
   (timings : trace.SignTrace) (out : Array Std.U8 7812#usize)

@@ -107,7 +107,7 @@ structure trace.TreeTrace where
   pruned_ns : Std.U64
 
 /-- [zpq_blake2_160::sign::tree::{closure}]
-    Source: 'src/sign.rs', lines 496:59-496:85 -/
+    Source: 'src/sign.rs', lines 484:59-484:85 -/
 @[reducible]
 def sign.tree.closure (T0 : Type _) := hash.Position
 
@@ -150,12 +150,12 @@ def wots.DigitSearch.try_counter.closure := Array Std.U8 32#usize
 def wots.DigitSearch := primitive.Prefixed
 
 /-- [zpq_blake2_160::sign::Honest]
-    Source: 'src/sign.rs', lines 625:0-625:14 -/
+    Source: 'src/sign.rs', lines 642:0-642:14 -/
 @[reducible]
 def sign.Honest := Unit
 
 /-- Trait declaration: [zpq_blake2_160::sign::CounterRule]
-    Source: 'src/sign.rs', lines 613:0-621:1 -/
+    Source: 'src/sign.rs', lines 630:0-638:1 -/
 structure sign.CounterRule (Self : Type _) where
   counter : Self → Array Std.U8 20#usize → Std.Usize → hash.Position →
     Array Std.U8 20#usize → Result (Std.U32 × (Array Std.U32 53#usize))

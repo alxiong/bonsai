@@ -134,21 +134,9 @@ impl SigningKey {
             let (seed, prf) = derive_secrets(input.0, mode);
             drop(input);
             secrets_ns = stopwatch.lap();
-            Self {
-                mode,
-                hashes: Hashes::new(&pk_seed),
-                sk_seed: boxed(&seed),
-                sk_prf: boxed(&prf),
-                public_key: [0; PUBLIC_KEY_BYTES],
-                top: Vec::new(),
-            }
+            with_seeds(mode, &seed, &prf, &pk_seed)
         };
-        let top = Position::new(TOP_LAYER, 0);
-        key.public_key[..N].copy_from_slice(&pk_seed);
-        let workers = if mode == KeyMode::Custody { workers } else { 1 };
-        let (levels, top) = tree(&key, top, workers, stopwatch);
-        key.top = levels;
-        key.public_key[N..].copy_from_slice(root(&key.top));
+        let top = prepare_top(&mut key, workers, stopwatch);
         (key, KeygenTrace { secrets_ns, top })
     }
 
@@ -512,6 +500,35 @@ fn tree(
         pruned_ns: stopwatch.lap(),
     };
     (levels, trace)
+}
+
+/// A key that holds the seeds `seed` and `prf` and the public seed, before its top tree is
+/// built: the public key is the public seed followed by zero bytes.
+fn with_seeds(mode: KeyMode, seed: &Node, prf: &Node, pk_seed: &Node) -> SigningKey {
+    let mut public_key = [0; PUBLIC_KEY_BYTES];
+    public_key[..N].copy_from_slice(pk_seed);
+    SigningKey {
+        mode,
+        hashes: Hashes::new(pk_seed),
+        sk_seed: boxed(seed),
+        sk_prf: boxed(prf),
+        public_key,
+        top: Vec::new(),
+    }
+}
+
+/// Builds the top tree of `key`, keeps its levels and writes its root to the public key. A
+/// custody key fills the leaves with `workers` threads, and a regular key with one.
+fn prepare_top(key: &mut SigningKey, workers: usize, stopwatch: &mut impl Laps) -> TreeTrace {
+    let workers = if matches!(key.mode, KeyMode::Custody) {
+        workers
+    } else {
+        1
+    };
+    let (levels, timings) = tree(key, Position::new(TOP_LAYER, 0), workers, stopwatch);
+    key.top = levels;
+    key.public_key[N..].copy_from_slice(root(&key.top));
+    timings
 }
 
 /// Writes the signature of `message` by an honest signer with no clock to `out`.
