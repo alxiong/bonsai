@@ -1,0 +1,154 @@
+import Bonsai.HonestTrace
+
+/-!
+# The secret derivations are evaluated by the honest structure
+
+For an arbitrary hash family `H : Hashes Id`, the honest structure at a position `J` evaluates the
+derivation `F(S, A, SK.seed)` of every one-time secret of each live one-time key on the path of
+`J`, and of every FORS secret of the FORS instance at `J`. There is no oracle and no probability.
+
+Plan: `fv/plans/proof-direct.md` (the hidden-input events); `fv/plans/roadblocks.md` (RB-R2)
+-/
+
+namespace Bonsai
+
+open Surface.Spec
+
+namespace HonestTrace
+
+section Secrets
+
+variable (H : Hashes Id) (k : Seeds)
+
+/-! ## One-time keys -/
+
+/-- `otsChainValue` under logging evaluates the derivation of the secret of its chain. -/
+theorem otsChainValue_runs_secret (p : Position) (i n : ℕ) :
+    Runs (otsChainValue H.logging k p i n) (otsChainValue H k p i n).run
+      (fun c => c = .F k.S (p.otsSecret i) k.skSeed) :=
+  ((F_runs H k.S (p.otsSecret i) k.skSeed).bind (chain_runs H k.S p i _ 0 n)).mono
+    (fun _ hc => Or.inl hc)
+
+/-- `otsLeaf` under logging evaluates the derivation of every secret of the one-time key. -/
+theorem otsLeaf_runs_secret (p : Position) :
+    Runs (Surface.Spec.otsLeaf H.logging k p) (Surface.Spec.otsLeaf H k p).run
+      (fun c => ∃ i : Fin 53, c = .F k.S (p.otsSecret i) k.skSeed) := by
+  refine ((Runs.ofFnM fun i : Fin 53 => otsChainValue_runs_secret H k p i chainSteps).bind
+    (T_runs H k.S p.otsPublicKey _)).mono ?_
+  rintro c ⟨i, rfl⟩
+  exact Or.inl ⟨i, rfl⟩
+
+/-- `xmssTree` under logging evaluates the derivation of every secret of the one-time keys of the
+built slice, in either mode. -/
+theorem xmssTree_runs_secret (p : Position) :
+    Runs (xmssTree H.logging k p) (xmssTree H k p).run
+      (fun c => ∃ j, j < 2 ^ builtHeight k.mode p.layer ∧ ∃ i : Fin 53,
+        c = .F k.S (({ p with leaf := j.toUInt32 } : Position).otsSecret i) k.skSeed) := by
+  have h := prunedSubtree_runs
+    (PL := fun j c => ∃ i : Fin 53,
+      c = .F k.S (({ p with leaf := j.toUInt32 } : Position).otsSecret i) k.skSeed)
+    (PP := fun h i L R c => c = .H k.S (p.treeNode h i) L R)
+    (fun j => otsLeaf_runs_secret H k { p with leaf := j.toUInt32 })
+    (fun h i L R => H_runs H k.S (p.treeNode h i) L R)
+    (fun h => sibling_runs H k.skPrf k.S (p.treeNode h 1))
+    (builtHeight k.mode p.layer) p.leaf.toNat (height p.layer)
+  rw [Nat.min_eq_right (builtHeight_le k.mode p.layer)] at h
+  exact h.mono (fun _ hc => Or.inl hc)
+
+/-! ## FORS -/
+
+/-- A FORS leaf under logging evaluates the derivation of its secret. -/
+theorem forsLeaf_runs_secret (p : Position) (x : ℕ) :
+    Runs (forsSecret H.logging k p x >>= fun secret => forsLeaf H.logging k.S p x secret)
+      (forsSecret H k p x >>= fun secret => forsLeaf H k.S p x secret).run
+      (fun c => c = .F k.S (p.forsSecret x) k.skSeed) :=
+  ((F_runs H k.S (p.forsSecret x) k.skSeed).bind (F_runs H k.S (p.forsNode 0 x) _)).mono
+    (fun _ hc => Or.inl hc)
+
+/-- `forsTree` under logging evaluates the derivation of the secret of every leaf of tree `t`. -/
+theorem forsTree_runs_secret (p : Position) (t index : ℕ) :
+    Runs (forsTree H.logging k p t index) (forsTree H k p t index).run
+      (fun c => ∃ x, x / 2 ^ forsHeight = t ∧ c = .F k.S (p.forsSecret x) k.skSeed) :=
+  (subtree_runs
+    (PL := fun x c => c = .F k.S (p.forsSecret x) k.skSeed)
+    (PP := fun h i L R c => c = .H k.S (p.forsNode h i) L R)
+    (fun x => forsLeaf_runs_secret H k p x) (fun h i L R => H_runs H k.S (p.forsNode h i) L R)
+    index forsHeight t).mono (fun _ hc => Or.inl hc)
+
+/-- `forsSign` under logging evaluates the derivation of every secret of the FORS instance,
+whatever the indices. -/
+theorem forsSign_runs_secret (p : Position) (indices : Vector ℕ 18) :
+    Runs (forsSign H.logging k p indices) (forsSign H k p indices).run
+      (fun c => ∃ x, x < 18 * 2 ^ forsHeight ∧ c = .F k.S (p.forsSecret x) k.skSeed) := by
+  have htree : ∀ t : Fin 18, Runs
+      (forsTree H.logging k p t indices[t] >>= fun tree =>
+        forsSecret H.logging k p (2 ^ forsHeight * t + indices[t]) >>= fun secret =>
+        pure (tree.1, ({ secret, path := tree.2 } : ForsProof)))
+      (forsTree H k p t indices[t] >>= fun tree =>
+        forsSecret H k p (2 ^ forsHeight * t + indices[t]) >>= fun secret =>
+        pure (tree.1, ({ secret, path := tree.2 } : ForsProof)) :
+          Id (Node × ForsProof)).run
+      (fun c => ∃ x, x / 2 ^ forsHeight = t.val ∧ c = .F k.S (p.forsSecret x) k.skSeed) :=
+    fun t =>
+    ((forsTree_runs_secret H k p t indices[t]).bind
+      (F_runs H k.S (p.forsSecret (2 ^ forsHeight * t + indices[t])) k.skSeed).bind_pure).mono
+      (fun _ hc => Or.inl hc)
+  rw [forsSign_eq, forsSign_eq]
+  refine ((Runs.ofFnM htree).bind (T_runs H k.S p.forsRoots _).bind_pure).mono ?_
+  rintro c ⟨x, hx, rfl⟩
+  exact Or.inl ⟨⟨x / 2 ^ forsHeight, Nat.div_lt_of_lt_mul (Nat.mul_comm _ _ ▸ hx)⟩, x, rfl, rfl⟩
+
+/-! ## The honest structure -/
+
+/-- The secret derivations of the honest structure on the path of `J`: those of the FORS instance
+at `J` and, at each layer, those of the one-time keys of the built slice of the tree. -/
+def SecretCalls (J : UInt32) (c : Call) : Prop :=
+  (∃ x, x < 18 * 2 ^ forsHeight ∧ c = .F k.S ((pathPos J 0).forsSecret x) k.skSeed) ∨
+  ∃ ℓ : Fin 3, ∃ j, j < 2 ^ builtHeight k.mode (pathPos J ℓ).layer ∧ ∃ i : Fin 53,
+    c = .F k.S (({ pathPos J ℓ with leaf := j.toUInt32 } : Position).otsSecret i) k.skSeed
+
+/-- `structureAt` under logging evaluates the secret derivations on the path of `J`, in either
+mode. -/
+theorem structureAt_runs_secret (J : UInt32) :
+    Runs (structureAt H.logging k J) () (SecretCalls k J) := by
+  refine ((forsSign_runs_secret H k (pathPos J 0) _).bind
+    ((xmssTree_runs_secret H k (pathPos J 0)).bind ((signedNode_runs H k (pathPos J 0)).bind
+    ((otsCounter_runs H k.S (pathPos J 0) _).bind
+    ((xmssTree_runs_secret H k (pathPos J 1)).bind ((signedNode_runs H k (pathPos J 1)).bind
+    ((otsCounter_runs H k.S (pathPos J 1) _).bind
+    ((xmssTree_runs_secret H k (pathPos J 2)).bind ((signedNode_runs H k (pathPos J 2)).bind
+    (otsCounter_runs H k.S (pathPos J 2) _).bind_pure))))))))).mono ?_
+  rintro c (hc | ⟨ℓ, hc⟩)
+  · exact Or.inl hc
+  · match ℓ with
+    | 0 => exact Or.inr (Or.inl hc)
+    | 1 => exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hc))))
+    | 2 => exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hc)))))))
+
+end Secrets
+
+end HonestTrace
+
+/-! ## The secret derivations are evaluated -/
+
+open HonestTrace
+
+/-- The honest structure at `J` evaluates the derivation of every one-time secret of each live
+one-time key on the path of `J`. -/
+theorem otsSecret_evaluated (H : Hashes Id) (k : Seeds) (J : UInt32) (ℓ : Fin 3)
+    (live : Live k (pathPos J ℓ)) (i : Fin 53) :
+    Evaluated (trace (structureAt H.logging k J))
+      (.F k.S ((pathPos J ℓ).otsSecret i) k.skSeed) := by
+  apply (structureAt_runs_secret H k J).evaluated
+  refine Or.inr ⟨ℓ, (pathPos J ℓ).leaf.toNat, live, i, ?_⟩
+  rw [position_with_leaf]
+
+/-- The honest structure at `J` evaluates the derivation of every FORS secret of the FORS
+instance at `J`. -/
+theorem forsSecret_evaluated (H : Hashes Id) (k : Seeds) (J : UInt32) {x : ℕ}
+    (hx : x < 18 * 2 ^ forsHeight) :
+    Evaluated (trace (structureAt H.logging k J))
+      (.F k.S ((pathPos J 0).forsSecret x) k.skSeed) :=
+  (structureAt_runs_secret H k J).evaluated (Or.inl ⟨x, hx, rfl⟩)
+
+end Bonsai
