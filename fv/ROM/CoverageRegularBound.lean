@@ -589,53 +589,17 @@ theorem coverageBound_regular_sharp :
 
 namespace Coverage
 
-/-- A ratio of natural numbers is at most `25/16` times another with the same numerator. -/
-theorem div_le_mul_div {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 25 * m) :
-    (q : ℝ≥0∞) / m ≤ 25 / 16 * q / N := by
-  have hmE : (m : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hm
-  have hNE : (N : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hN
-  have hinv : (m : ℝ≥0∞)⁻¹ ≤ 25 / 16 * (N : ℝ≥0∞)⁻¹ := by
-    rw [ENNReal.inv_le_iff_le_mul (fun _ => hmE) (fun h => absurd h (ENNReal.natCast_ne_top m))]
-    have h' : (16 : ℝ≥0∞) * N ≤ 25 * m := by exact_mod_cast h
-    calc (1 : ℝ≥0∞) = (16 * N) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := by
-          rw [mul_mul_mul_comm, ENNReal.mul_inv_cancel (by norm_num) (by norm_num),
-            ENNReal.mul_inv_cancel hNE (ENNReal.natCast_ne_top N), one_mul]
-      _ ≤ (25 * m) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := mul_le_mul_left h' _
-      _ = _ := by rw [div_eq_mul_inv]; ring
-  calc (q : ℝ≥0∞) / m = q * (m : ℝ≥0∞)⁻¹ := div_eq_mul_inv _ _
-    _ ≤ q * (25 / 16 * (N : ℝ≥0∞)⁻¹) := mul_le_mul_right hinv _
-    _ = _ := by rw [div_eq_mul_inv _ (N : ℝ≥0∞)]; ring
-
 /-- The constant of the guessed randomizers is at most `25/16` as long as the linear bound is
 below 1. -/
 theorem guessBound_le {q : ℕ} (hq : 45 * q < 16 * 2 ^ 160) :
-    guessBound q ≤ 25 / 16 * q / 2 ^ 160 := by
-  have h := div_le_mul_div (q := q) (m := 2 ^ 160 - (q + 2 ^ 32)) (N := 2 ^ 160) (by omega)
-    (by norm_num) (by omega)
-  have e : ((2 ^ 160 : ℕ) : ℝ≥0∞) = 2 ^ 160 := by rw [Nat.cast_pow, Nat.cast_ofNat]
-  rw [e] at h
-  exact h
+    guessBound q ≤ 25 / 16 * q / 2 ^ 160 :=
+  Numerics.Num3.guess_le hq
 
 /-- **The lower-order term is small**: up to `2^160` hash queries and `2^21` signing queries, the
 two 512-bit events contribute at most `2^-189`. -/
 theorem regularCoverEta_le {q qs : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^ 21) :
-    regularCoverEta q qs ≤ 1 / 2 ^ 189 := by
-  have hsum : q + qs * 2 ^ 32 ≤ 2 ^ 161 := by omega
-  have hX : (((q + qs * 2 ^ 32) ^ 2 : ℕ) : ℝ≥0∞) ≤ 2 ^ 322 := by
-    have h : (q + qs * 2 ^ 32) ^ 2 ≤ (2 ^ 161) ^ 2 := Nat.pow_le_pow_left hsum 2
-    refine (Nat.cast_le.mpr h).trans (le_of_eq ?_)
-    rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
-  have hdiv : ∀ a b : ℕ, (2 : ℝ≥0∞) ^ a / 2 ^ (a + b) = (2 ^ b)⁻¹ := fun a b => by
-    rw [pow_add, div_eq_mul_inv, ENNReal.mul_inv (by simp) (by simp), ← mul_assoc,
-      ENNReal.mul_inv_cancel (by simp) (by finiteness), one_mul]
-  unfold regularCoverEta
-  calc _ ≤ (2 : ℝ≥0∞) ^ 322 / 2 ^ (322 + 190) + 2 ^ 322 / 2 ^ (322 + 190) :=
-        add_le_add (ENNReal.div_le_div_right hX _)
-          (ENNReal.div_le_div hX (pow_le_pow_right₀ one_le_two (by norm_num)))
-    _ = 1 / 2 ^ 189 := by
-        rw [hdiv, ← two_mul, show (190 : ℕ) = 1 + 189 from rfl, pow_add, pow_one,
-          ENNReal.mul_inv (by simp) (by simp), ← mul_assoc,
-          ENNReal.mul_inv_cancel (by simp) (by simp), one_mul, one_div]
+    regularCoverEta q qs ≤ 1 / 2 ^ 189 :=
+  Numerics.Num3.regular_cover_eta_le hq hqs
 
 end Coverage
 

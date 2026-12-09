@@ -65,6 +65,10 @@ def Cells.logging (C : Cells Id) : Cells (StateT (Array CellRead) Id) where
 /-- The cell reads of a computation over logging cells, from the empty log. -/
 def cellReads {α : Type} (x : StateT (Array CellRead) Id α) : Array CellRead := (x.run #[]).run.2
 
+/-- Membership in the reads of a logged computation, unfolded. -/
+theorem mem_cellReads {α : Type} {x : StateT (Array CellRead) Id α} {r : CellRead}
+    (h : r ∈ (x.run #[]).run.2) : r ∈ cellReads x := h
+
 /-! ## Logged runs -/
 
 /-- The computation `x` over logging cells, started from a log whose reads all satisfy `P`,

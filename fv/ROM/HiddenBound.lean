@@ -162,18 +162,6 @@ theorem prEvent_hidEvent_oblBody_le (hA : A.QueryBound q qs) (mode : Mode)
 
 /-! ## The event does not read the points keyed by 40-byte keys -/
 
-/-- Two hash families that agree off the primitive of 40-byte keys simulate each other. -/
-theorem sim_of_off40 {H H' : Hashes Id} (hs : H'.blake2s = H.blake2s) (hb : H'.blake2b = H.blake2b)
-    (hk : H'.blake2bKey20 = H.blake2bKey20) (k : Seeds) : Sim H H' k k := by
-  obtain ⟨s, b, k40, k20⟩ := H
-  obtain ⟨s', b', k40', k20'⟩ := H'
-  obtain rfl : s' = s := hs
-  obtain rfl : b' = b := hb
-  obtain rfl : k20' = k20 := hk
-  exact ⟨⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩,
-    rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
-    fun _ _ => rfl⟩
-
 /-- `HidEvent` depends on the cache only off the points keyed by 40-byte keys. -/
 theorem hidEvent_congr {t : Transcript} {c c' : hashSpec.QueryCache} {l : List Point}
     (h : ∀ x, (∀ K i, x ≠ .blake2bKey40 K i) → c' x = c x) :

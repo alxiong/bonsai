@@ -1,4 +1,5 @@
 import ROM.CoverageRegularInv
+import Numerics.Num3
 
 /-!
 # A prepared randomizer is accepted by a regular signer
@@ -383,27 +384,6 @@ theorem expected_guessPot_le (hmode : sk.mode = .regular) {q : ℕ} (hw : w ≠ 
 bound is infinite for `q ≥ 2^160 - 2^32`. -/
 noncomputable def guessBound (q : ℕ) : ℝ≥0∞ := q / ((2 ^ 160 - (q + 2 ^ 32) : ℕ) : ℝ≥0∞)
 
-/-- The weight `a / m` cancels the probability `1 / a` and the factor `1 - τ / N`, for
-`m + τ = N`. -/
-theorem weight_cancel {a : ℝ≥0∞} (ha : a ≠ 0) (haT : a ≠ ⊤) (m : ℕ) :
-    1 / a * (a / m) = 1 / (m : ℝ≥0∞) := by
-  rw [one_div, ENNReal.div_eq_inv_mul, mul_left_comm, ENNReal.inv_mul_cancel ha haT, mul_one,
-    one_div]
-
-@[inherit_doc weight_cancel]
-theorem weight_le {a : ℝ≥0∞} (ha : a ≠ 0) (haT : a ≠ ⊤) {m τ N : ℕ} (hm : m ≠ 0)
-    (hN : m + τ = N) : 1 / (N : ℝ≥0∞) ≤ 1 / a * (a / m) * (1 - (τ : ℝ≥0∞) / N) := by
-  have hN0 : (N : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-  have hNT : (N : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top N
-  have hsub : (m : ℝ≥0∞) / N ≤ 1 - (τ : ℝ≥0∞) / N := by
-    refine ENNReal.le_sub_of_add_le_right
-      (ENNReal.div_ne_top (ENNReal.natCast_ne_top τ) hN0) (le_of_eq ?_)
-    rw [ENNReal.div_add_div_same, ← Nat.cast_add, hN]
-    exact ENNReal.div_self hN0 hNT
-  refine le_trans (le_of_eq ?_) (mul_le_mul_right hsub _)
-  rw [weight_cancel ha haT m, one_div, one_div, div_eq_mul_inv, ← mul_assoc,
-    ENNReal.inv_mul_cancel (Nat.cast_ne_zero.mpr hm) (ENNReal.natCast_ne_top m), one_mul]
-
 /-- `prEvent_badAt_le` with the denominator `m = 2^160 - (q + 2^32)` as a variable. -/
 theorem prEvent_badAt_le_aux (hmode : sk.mode = .regular) {α : Type}
     (oa : OracleComp (gameSpec + signSpec) α) {q m : ℕ}
@@ -415,7 +395,7 @@ theorem prEvent_badAt_le_aux (hmode : sk.mode = .regular) {α : Type}
   classical
   have h29 : (2 : ℝ≥0∞) ^ 9 ≠ 0 := pow_ne_zero _ two_ne_zero
   have h29T : (2 : ℝ≥0∞) ^ 9 ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
-  have hwq := weight_le h29 h29T hm0 hN
+  have hwq := Numerics.Num3.weight_le h29 h29T hm0 hN
   rw [Nat.cast_pow, Nat.cast_ofNat] at hwq
   have hexp := expected_guessPot_le (w := 2 ^ 9 / m) hmode
     (ENNReal.div_ne_top h29T (Nat.cast_ne_zero.mpr hm0)) hwq oa hn h (by rw [hq, zero_add])
@@ -424,7 +404,7 @@ theorem prEvent_badAt_le_aux (hmode : sk.mode = .regular) {α : Type}
     unfold guessPot
     rw [hp, ite_eq_right hb]
     simp
-  rw [h0, zero_add, mul_comm ((2 : ℝ≥0∞) ^ 9 / m), weight_cancel h29 h29T m, mul_one_div] at hexp
+  rw [h0, zero_add, mul_comm ((2 : ℝ≥0∞) ^ 9 / m), Numerics.Num3.weight_cancel h29 h29T m, mul_one_div] at hexp
   have hcost : ∀ z : (α × QueryLog signSpec) × OwnedCache Owner hashSpec,
       (¬ Dirty sk z.2 ∧ ∃ M ∈ z.1.2.map (·.1), BadAt sk z.2 M) →
         1 ≤ guessPot sk (2 ^ 9 / m) ([] ++ z.1.2.map (·.1)) z.2 := by

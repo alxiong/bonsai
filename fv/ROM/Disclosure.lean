@@ -372,10 +372,6 @@ end Mask
 
 /-! ## The reads of the three honest programs -/
 
-/-- The reads of a logged computation from the empty log. -/
-theorem mem_cellReads {α : Type} {x : StateT (Array CellRead) Id α} {r : CellRead}
-    (h : r ∈ (x.run #[]).run.2) : r ∈ cellReads x := h
-
 section Reads
 
 variable (f : QueryImpl hashSpec Id)

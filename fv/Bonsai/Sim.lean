@@ -23,6 +23,8 @@ guesses); `fv/plans/roadblocks.md` (RB-R2).
   and the randomizers agree as computations, each with its own secret.
 - `Sim.xmssRoot_eq`, `Sim.structureOn_eq`, `Sim.sign_eq`: the roots of the trees, the honest
   structure and the signatures agree.
+- `sim_of_off40`: two hash families that agree off the primitive of 40-byte keys simulate each
+  other, with one set of seeds.
 
 Everything here holds in every monad. There is no oracle and no probability. The three key hops
 of the direct finish instantiate `Sim`: the secret is set by the hash family on one side and by
@@ -240,5 +242,19 @@ theorem sign_eq (h : Sim H H' k k') (root : Node) (M : Bytes) :
   simp only [sign, h.signDetail_eq]
 
 end Sim
+
+/-! ### Hash families that agree off the 40-byte keys -/
+
+/-- Two hash families that agree off the primitive of 40-byte keys simulate each other. -/
+theorem sim_of_off40 {H H' : Hashes Id} (hs : H'.blake2s = H.blake2s) (hb : H'.blake2b = H.blake2b)
+    (hk : H'.blake2bKey20 = H.blake2bKey20) (k : Seeds) : Sim H H' k k := by
+  obtain ⟨s, b, k40, k20⟩ := H
+  obtain ⟨s', b', k40', k20'⟩ := H'
+  obtain rfl : s' = s := hs
+  obtain rfl : b' = b := hb
+  obtain rfl : k20' = k20 := hk
+  exact ⟨⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩,
+    rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
+    fun _ _ => rfl⟩
 
 end Bonsai
