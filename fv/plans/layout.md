@@ -43,7 +43,7 @@ fv/
   Roadmap/                   -- standard-model proofs, parametric; must not import Oracle or ROM/
     Attr.lean                -- the attribute @[roadmap "ID"] and #roadmap_report; imports only Lean
     Counts.lean              -- Table 2 (review-guide.md)
-    L1.lean L2.lean Chain.lean L3.lean L4.lean L5.lean Hops.lean
+    L1.lean L2.lean Chain.lean L3.lean L4.lean L5.lean
     T1.lean T2.lean T8.lean L6.lean L7.lean T6.lean   -- compositional finish
   Bonsai/                    -- Bonsai-specific standard-model proofs
     Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
@@ -76,8 +76,6 @@ fv/
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
     Collisions.lean          -- joint tweak of F, H and T; the node of an answer (`nodeTag`); provenance of the honestly sampled points
     CollisionBound.lean      -- R5 on the run; the collision classes of F, H and T (custody)
-    R.lean                   -- R1 to R5
-    Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md (header only; the proof is in the Coverage* modules)
     CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history (generic, proof-coverage.md)
     CoveragePairs.lean       -- a fresh answer that hits an older entry of the log (generic, proof-coverage.md)
     CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
@@ -108,7 +106,7 @@ fv/
     HiddenBound.lean         -- RB-R2: `hiddenChainBound`, `unrevealedQueryBound` and the joint bounds
     Assembly.lean            -- the assembly of the direct finish: `custodyBound`, `regularBound`
     SharedBudget.lean        -- research target
-    B1.lean … B5.lean  T7B.lean   -- compositional finish
+    B1.lean B2.lean B4.lean B5.lean T7B.lean   -- compositional finish (planned; header only)
     B6C.lean                 -- stretch goal (stretch-b6.md)
   Numerics/                  -- certified evaluation
     Num1.lean  Num2.lean

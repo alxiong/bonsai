@@ -28,14 +28,14 @@ The anchors guide review. CI gates on the theorem statements and their premises 
 | L3P | — | path through a pruned region (regular mode) | `Bonsai.L3P` | all, regular mode |
 | L4 | hypertree extraction | heights 8, 8, 16 as a list | `Roadmap.L4` | all |
 | L5 | FORS extraction | $k = 18$, all trees opened | `Roadmap.L5` | all |
-| G−1 to G4 | the hops of T6 | G−1 added for key derivation | `Roadmap.Hops.*` | all |
+| G−1 to G4 | the hops of T6 | G−1 added for key derivation | direct finish: `ROM.KeyHops` (G−1 to G2), and the events of the later hops on `ROM.directRun` ([the assembly](proof-direct.md#the-assembly)) | all |
 | T1, T2 | WOTS-TW, one and $d$ instances | WOTS+C through T8 | `Roadmap.T1`, `Roadmap.T2` | compositional |
 | T8 | WOTS+C adds one S-TCR(+C) term | digit hash G | `Roadmap.T8` | compositional |
 | L6, L7 | PRE from SPR and DSPR; FORS secrets | same | `Roadmap.L6`, `Roadmap.L7` | compositional |
 | T6 | SPHINCS+ EU-CMA | T6-B | `Roadmap.T6`, `Bonsai.T6B` | compositional |
-| B1 to B5 | generic bounds | at $n = 160$; B1 also for S-TCR(+C) | `ROM.B1` to `ROM.B5` | compositional |
+| B1 to B5 | generic bounds | at $n = 160$; B1 also for S-TCR(+C) | `ROM.B1`, `ROM.B2`, `ROM.B4`, `ROM.B5`; B3 is `ROM.CoverageBound` and `ROM.CoverageRegularBound` | compositional; B3 also direct |
 | B6 | THF from the hash | idealized: the declaration `Surface/Oracle.lean`; stretch: B6-C ([stretch-b6.md](stretch-b6.md)) | `Surface.Oracle`, later `ROM.B6C` | all |
-| T7 | security level | the bound of each finish | `ROM.Direct`, `ROM.SharedBudget`, `ROM.T7B` | — |
+| T7 | security level | the bound of each finish | `ROM.Assembly`, `ROM.SharedBudget`, `ROM.T7B` | — |
 
 ## Bonsai departures
 
