@@ -23,7 +23,7 @@ All finishes use the hops of T6 with the Bonsai hops inserted. For each hop, the
 
 The direct finish bounds each event of [the game sequence](#the-game-sequence) in the ROM against the full query budget, and adds the bounds. Every event is one of four kinds:
 
-- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $q/2^{160}$ per event class, where $q$ includes the verification of the output. Domain separation (R1, R5) makes each query relevant to at most one honest target. The classes of F, H and T share one bound $q/2^{160}$, proven for custody keys ([the collision classes of F, H and T](#the-collision-classes-of-f-h-and-t)); the digit hash is a class of its own.
+- **Collisions and second preimages at an honest point** (H, $T_k$, $T_{\mathit{len}}$, F at revealed values, the digit hash): at most $q/2^{160}$ per event class, where $q$ includes the verification of the output. For F, H and T, domain separation (R1, R5) makes each query relevant to at most one honest target. For the digit hash R5 does not hold: the honest signer evaluates many counters, so many honest points, under one address. The single target per address, the digit hash at the accepted counter, comes from the injectivity of the digit-hash address in the position together with OTS1 and OTS2. The classes of F, H and T share one bound $q/2^{160}$, proven for custody keys ([the collision classes of F, H and T](#the-collision-classes-of-f-h-and-t)); the digit hash is a class of its own, with the bound $q/2^{160}$ proven for both key modes (`ROM.prEvent_residualWin_digitCollision_le`).
 - **Preimages of a value whose honest input is hidden:** chain values below the revealed digit, unopened FORS secrets, and the secrets behind SK.seed. These cost at most $2(q+1)/2^{160}$ per event class, because the adversary can find either the hidden input or another preimage. This step needs hidden freshness (R2): conditioned on the adversary's view, the hidden input is still a fresh random value.
 - **Key guesses** (K, SK.seed, SK.prf): $q/2^{|key|}$.
 - **FORS coverage:** [FORS coverage](proof-coverage.md).
@@ -34,7 +34,7 @@ The direct finish needs neither T1, T2, L6 nor L7, nor the bounds B4 and B5. VCV
 
 ## Organization in Lean
 
-The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Pilot.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean` and `ROM/Direct.lean`, with the deterministic statements in `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean` and `Bonsai/EventSplit.lean`.
+The direct finish is organized around one experiment, one extraction step and one generic lemma per kind of event. The files are `ROM/Bridge.lean`, `ROM/Collision.lean`, `ROM/Presample.lean`, `ROM/Instrumented.lean`, `ROM/Pilot.lean`, `ROM/Collisions.lean`, `ROM/CollisionBound.lean`, `ROM/Direct.lean`, `ROM/Target.lean`, `ROM/Exhaustion.lean` and `ROM/Digit.lean`, with the deterministic statements in `Bonsai/Calls.lean`, `Bonsai/Classify.lean`, `Bonsai/HonestTrace.lean`, `Bonsai/ForgedTrace.lean`, `Bonsai/EventSplit.lean` and `Bonsai/Prob.lean`.
 
 ### The instrumented experiment
 
@@ -71,7 +71,7 @@ So the honest structure is computed in the phase `pre`, before the adversary run
 | Kind | Generic lemma | Status | VCVio |
 | --- | --- | --- | --- |
 | Collision at an honest point, one honest point per tweak (H, $T_k$, $T_{\mathit{len}}$, F) | `ROM.prEvent_honestCollision_le`: $q \cdot \varepsilon$ for a tweak function on points and a tag function on answers with point probabilities at most $\varepsilon$; both orders of sampling; constant 1 | proven; applied to F, H and T together for custody keys | `OracleComp.expected_credit_of_increments` (potential argument) |
-| Collision at a designated honest target, several honest points per tweak (digit hash: one accepted counter among the rejected ones) | from a state reached by honest queries only, a run with at most $q$ hash queries samples an answer whose tag equals the target of its tweak with probability at most $q \cdot \varepsilon$ | to prove; a union bound over fresh samples | `prEvent_exists_finset_le` |
+| Collision at a designated honest target, several honest points per tweak (digit hash: one accepted counter among the rejected ones) | `ROM.prEvent_bind_targetHit_le`: targets designated, at most one per tweak, by the result and the state at the end of a first phase (in `directRun`, the experiment up to the end of `pre`); the non-honest samples of the second phase, at most $q$, hit them with probability at most $q \cdot \varepsilon$; one-directional, with no uniqueness hypothesis on the honest points; constant 1. The two-directional form (an honest target sampled after a non-honest point of its tweak) is not a union bound over single samples, and `directRun` does not need it | proven, by the expected-potential argument; applied to the digit hash in both key modes (`ROM.prEvent_residualWin_digitCollision_le`) | `OracleComp.expected_credit_of_increments` (potential argument) |
 | Key guess (K, SK.seed, SK.prf) | real game (derivations read at `enc s x`) against ideal game (independent table), loss $q \cdot \varepsilon$ over the queries at encodable points | VCVio: `SecretEncoding.prEvent_realImpl_le_add_mul`; Bonsai instances to write | `RandomOracle/HiddenSeed.lean` |
 | Preimage of a value with a hidden honest input (chain values below the digit, unopened FORS secrets) | honest values as lazily drawn labels of a graph; a query at the point of a node whose child is undrawn is a guess of a fresh label | VCVio: `CanonicalGraph`, `Defer`, `Undisclosed`, `JointPotential` (constant 2); Bonsai graph and disclosure argument to write | `RandomOracle/{Relabel,Defer,Undisclosed,JointPotential}.lean` |
 | FORS coverage | B3 ([FORS coverage](proof-coverage.md)) | to prove | `KeyedHash/Covering.lean`, `RandomOracle/ClassIndexedTape.lean` |
@@ -103,10 +103,11 @@ The proof has four parts:
 
 ### Statements still to prove
 
+Of the residual kinds, `digitCollision` and `searchExhausted` are proven for both key modes: `ROM.prEvent_residualWin_digitCollision_le` gives $q/2^{160}$ (`ROM/Digit.lean`) and `ROM.prEvent_residualWin_searchExhausted_le` gives $2^{-1496310}$ (`ROM/Exhaustion.lean`). Still to prove are the hidden-preimage kinds `hiddenChainValue` and `secretsHonest`, the FORS coverage, and for regular keys the collision classes and the preimage of a derived sibling (`siblingPreimage`).
+
 Collision classes:
 
 - **Regular keys.** `Bonsai.path_evaluated_of_built` covers the positions whose path leaves are in the built slices. At a leaf outside the slice, `structureAt` does not evaluate the one-time key, its chains, or the tree nodes below the live height, which `Bonsai.Honest.treeNode` defines there as the nodes of the full tree. The bound for regular keys needs a phase before the adversary that also evaluates these subtrees, and the classification of its calls (`Bonsai.HonestCall` already contains them). Difficulty: moderate, deterministic.
-- **Designated targets** (the generic lemma of the table), for the digit hash. `ROM.honest_owner_of_evaluated` with `Bonsai.digit_evaluated`, and `ROM.cached_of_verify_evaluated` with `Bonsai.forged_digit_evaluated`, give the two points of the event on the run. Probabilistic, easy.
 
 Key guesses (difficulty: moderate):
 
