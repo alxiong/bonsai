@@ -74,7 +74,10 @@ theorem: a statement over all branches needs an instrumented semantics of the sp
 The trace depends on the mode: a custody key builds full trees. It depends on the signature
 through the hash calls of the verifier, not through its bytes alone: the number of steps of each
 chain is a digit of the digit hash, which the signature does not contain and the verifier
-recomputes.
+recomputes. It depends on the message: `observation_sign_depends_on_message` gives a hash family
+that ignores its inputs, under which two messages of different lengths have the same signature
+and the same count, and different traces. So the trace is not a function of the signature and
+the count alone for every hash family.
 
 ## What this does not cover
 
@@ -551,7 +554,8 @@ def chainValueObs (p : Position) (i n : ℕ) : List Obs :=
 /-- The observations of `otsLeaf`: the 53 chains through all seven steps, then T on the chain
 ends. -/
 def otsLeafObs (p : Position) : List Obs :=
-  ((List.finRange 53).flatMap fun i : Fin 53 => chainValueObs p i chainSteps) ++ [Obs.T p.otsPublicKey 53]
+  ((List.finRange 53).flatMap fun i : Fin 53 => chainValueObs p i chainSteps)
+    ++ [Obs.T p.otsPublicKey 53]
 
 /-- The observations of `xmssTree` at the layer and the tree of `p`: the one-time public keys of
 the built leaves and H at type 2 on the built slice, then the derived siblings and H above it.
@@ -952,5 +956,97 @@ theorem selectors_sign (sk : SecretKey) (M : Bytes) (d : SignDetail)
   ⟨(digest_signDetail H sk M d h).2, (digest_signDetail H sk M d h).1⟩
 
 end Statement
+
+/-! ## The message is part of the dependency -/
+
+/-- A hash family that ignores its inputs: BLAKE2s returns `g` and BLAKE2b returns `b`. -/
+def constHashes (g : Node) (b : Vector UInt8 64) : Hashes Id where
+  blake2s _ := pure g
+  blake2b _ := pure b
+  blake2bKey40 _ _ := pure b
+  blake2bKey20 _ _ := pure b
+
+/-- Under a hash family that ignores its inputs, the signature does not depend on the message. -/
+theorem sign_constHashes (g : Node) (b : Vector UInt8 64) (sk : SecretKey) (M₁ M₂ : Bytes) :
+    sign (constHashes g b) sk M₁ = sign (constHashes g b) sk M₂ := by
+  have h : randomizerCandidate (constHashes g b) sk M₁ =
+      randomizerCandidate (constHashes g b) sk M₂ := rfl
+  unfold sign signDetail findRandomizer
+  rw [h]
+
+/-- A node that qualifies as a digit hash: the leading bit is zero, 33 digits are 7, one is 1
+and the others are 0. -/
+def qualifyingNode : Node :=
+  #v[0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF2, 0, 0, 0, 0, 0,
+    0, 0]
+
+set_option maxRecDepth 4096 in
+theorem qualifies_qualifyingNode : qualifies qualifyingNode = true := by decide
+
+/-- Under a hash family that ignores its inputs and returns a qualifying digit hash, a custody
+key signs every message. -/
+theorem sign_constHashes_eq_some (g : Node) (hg : qualifies g = true) (b : Vector UInt8 64)
+    (sk : SecretKey) (hmode : sk.mode = .custody) (M : Bytes) :
+    ∃ σ, (sign (constHashes g b) sk M).run = some σ := by
+  have hfr : (findRandomizer (constHashes g b) sk M).run ≠ none := by
+    intro h
+    have h0 := (smallestCounter_eq_none _).mp h 0
+    unfold randomizerCandidate at h0
+    simp only [Id.run_bind, Id.run_pure, hmode, acceptsPosition] at h0
+    cases h0
+  have hx : ∀ (p : Position) (V : Node),
+      (xmssSign (constHashes g b) sk.toSeeds p V).run ≠ none := by
+    intro p V h
+    have hots : (otsSign (constHashes g b) sk.toSeeds p V).run = none := by
+      unfold xmssSign at h
+      rw [Id.run_bind] at h
+      cases hc : (otsSign (constHashes g b) sk.toSeeds p V).run with
+      | none => rfl
+      | some r =>
+        rw [hc] at h
+        obtain ⟨c, values⟩ := r
+        simp at h
+    have := (Ots.otsCounter_eq_none _ _ _ _).mp ((otsSign_eq_none _ _ _ _).mp hots) 0
+    exact Bool.noConfusion (hg.symm.trans this)
+  obtain ⟨⟨rc, R, D⟩, hfr⟩ := Option.ne_none_iff_exists'.mp hfr
+  cases hfs : (forsSign (constHashes g b) sk.toSeeds (pathPos (positionJ D) 0)
+    (forsIndices D)).run with
+  | mk V0 fors =>
+    obtain ⟨⟨l0, V1⟩, h0⟩ := Option.ne_none_iff_exists'.mp (hx (pathPos (positionJ D) 0) V0)
+    obtain ⟨⟨l1, V2⟩, h1⟩ := Option.ne_none_iff_exists'.mp (hx (pathPos (positionJ D) 1) V1)
+    obtain ⟨⟨l2, V3⟩, h2⟩ := Option.ne_none_iff_exists'.mp (hx (pathPos (positionJ D) 2) V2)
+    exact ⟨_, (sign_eq_some _ sk M _).mpr
+      ⟨{ randomizerCounter := rc, forsIndices := forsIndices D, J := positionJ D,
+          forsPublicKey := V0, layerRoots := #v[V1, V2, V3],
+          signature := { R, fors, layer0 := l0, layer1 := l1, layer2 := l2 } },
+        signDetail_of_components _ sk M _ D hfr rfl rfl hfs h0 h1 h2, rfl⟩⟩
+
+/-- **The trace is not a function of the signature and the count alone.** There are a hash
+family, a key and two messages with the same signature and the same number of rejected
+randomizer candidates whose signing runs have different observations: the hash family ignores
+its inputs, and the messages have different lengths. So the message is an argument of `leak`. -/
+@[roadmap "LEAK"]
+theorem observation_sign_depends_on_message :
+    ∃ (H : Hashes Id) (sk : SecretKey) (M₁ M₂ : Bytes) (σ : Signature),
+      (sign H sk M₁).run = some σ ∧ (sign H sk M₂).run = some σ ∧
+        rejected H sk M₁ = rejected H sk M₂ ∧
+        observation sk.S (trace (sign H.logging sk M₁)) ≠
+          observation sk.S (trace (sign H.logging sk M₂)) := by
+  let H := constHashes qualifyingNode (Vector.replicate 64 0)
+  let sk : SecretKey :=
+    { mode := .custody, S := Vector.replicate 20 0, skSeed := Vector.replicate 20 0,
+      skPrf := Vector.replicate 20 0, root := Vector.replicate 20 0 }
+  obtain ⟨σ, h₁⟩ := sign_constHashes_eq_some qualifyingNode qualifies_qualifyingNode
+    (Vector.replicate 64 0) sk rfl #[]
+  have h₂ : (sign H sk #[0]).run = some σ := by
+    rw [← h₁]
+    exact congrArg Id.run (sign_constHashes _ _ sk #[0] #[])
+  refine ⟨H, sk, #[], #[0], σ, h₁, h₂, ?_, ?_⟩
+  · rw [rejected_custody H sk rfl, rejected_custody H sk rfl]
+  · rw [observation_sign H sk _ σ h₁, observation_sign H sk _ σ h₂]
+    intro h
+    have h' := congrArg List.head? h
+    rw [List.head?_map, List.head?_map, leak_head, leak_head] at h'
+    simp [Obs.randomizer] at h'
 
 end Bonsai.Leakage

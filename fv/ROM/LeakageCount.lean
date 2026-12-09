@@ -74,9 +74,9 @@ noncomputable def liveWeight (d : Vector UInt8 64) : ℝ≥0∞ :=
 /-- A uniform digest takes a given value with probability `2^-9 · 2^-503`. -/
 theorem prEvent_unif64_eq (d : Vector UInt8 64) :
     Pr{let y ← unif64}[y = d] = 1 / 2 ^ 9 * (2 ^ 503 : ℝ≥0∞)⁻¹ := by
-  rw [SampleableType.prEvent_uniformSample_eq_singleton, card_digest,
-    show 2 ^ 300 * 2 ^ 212 = 2 ^ 9 * 2 ^ 503 by rw [← pow_add, ← pow_add], Nat.cast_mul, Nat.cast_pow,
-    Nat.cast_pow, Nat.cast_ofNat, one_div,
+  have hcard : 2 ^ 300 * 2 ^ 212 = 2 ^ 9 * 2 ^ 503 := by rw [← pow_add, ← pow_add]
+  rw [SampleableType.prEvent_uniformSample_eq_singleton, card_digest, hcard, Nat.cast_mul,
+    Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, one_div,
     ENNReal.mul_inv (Or.inl (by positivity)) (Or.inl (by finiteness))]
 
 /-- `liveWeight` is the law of a uniform digest conditioned on a live position. -/
