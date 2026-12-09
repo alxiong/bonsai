@@ -13,12 +13,16 @@ import Bonsai.Ots
 import Bonsai.L1_wotsC
 import Bonsai.L3P
 import Bonsai.Extraction
+import Bonsai.Prob
 import Numerics.Num1
 import Numerics.Num2
+import Numerics.Num3
 import ROM.Collision
 import Bonsai.Classify
 import ROM.CollisionBound
 import ROM.Direct
+import ROM.Exhaustion
+import ROM.Digit
 
 /-!
 # Audit
@@ -29,10 +33,13 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
 
 - `#release thm : Statement` is gating check 2 of the CI plan. It elaborates `Statement` and fails
   unless all of the following hold:
-  - (a) `Statement` is a proposition whose head is a constant declared in the module
-    `Surface.Statements`, applied to closed arguments (no free variables, metavariables or
+  - (a) `Statement` is a proposition whose head is one of the release statements
+    (`releaseStatements`: `Completeness`, `CustodyBound` and `RegularBound` of the module
+    `Surface.Statements`), applied to closed arguments (no free variables, metavariables or
     `sorryAx`); `thm` is a theorem whose declared type has the same head constant and is
-    definitionally equal to `Statement` at reducible transparency;
+    definitionally equal to `Statement` at reducible transparency. The other definitions of
+    `Surface.Statements` are parts of these and are not accepted: `Bound` without `LowerOrder`
+    holds for every scheme with `η = 1`, and with an infinite constant;
   - (b) `thm` has no hypotheses of its own: it has no universe parameters and its declared type
     is not a `∀` or an implication. The premises of a release statement, such as `SignerHyp`, are
     inside the `Surface.Statements` definition;
@@ -58,6 +65,12 @@ def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 /-- The module whose definitions are the release statements. -/
 def statementsModule : Name := `Surface.Statements
 
+/-- The release statements: the definitions of `Surface.Statements` that a release theorem may
+state. `Bound`, `LowerOrder`, `SecurityLevel` and `Complete` are their parts. -/
+def releaseStatements : List Name :=
+  [``Surface.Statements.Completeness, ``Surface.Statements.CustodyBound,
+    ``Surface.Statements.RegularBound]
+
 /-- The module in which `c` is declared, if it is imported. -/
 def moduleOf? (env : Environment) (c : Name) : Option Name := do
   let idx ← env.getModuleIdxFor? c
@@ -66,9 +79,9 @@ def moduleOf? (env : Environment) (c : Name) : Option Name := do
 /-- A comma-separated list of names. -/
 def names (ns : Array Name) : String := ", ".intercalate (ns.toList.map toString)
 
-/-- `#release thm : Statement` checks that `thm` is a closed proof of `Statement`, a definition of
-`Surface.Statements` applied to closed arguments, and that `thm` depends only on the axioms
-`propext`, `Classical.choice` and `Quot.sound`. It fails unless all checks pass. -/
+/-- `#release thm : Statement` checks that `thm` is a closed proof of `Statement`, a release
+statement of `Surface.Statements` applied to closed arguments, and that `thm` depends only on the
+axioms `propext`, `Classical.choice` and `Quot.sound`. It fails unless all checks pass. -/
 syntax (name := release) "#release " ident " : " term : command
 
 @[command_elab release]
@@ -92,6 +105,9 @@ def elabRelease : CommandElab := fun stx => do
       unless moduleOf? env head == some statementsModule do
         errors := errors.push
           m!"(a) the head {.ofConstName head} of the statement is not declared in {statementsModule}"
+      unless releaseStatements.contains head do
+        errors := errors.push
+          m!"(a) the head {.ofConstName head} of the statement is not one of the release statements {names releaseStatements.toArray}"
     if stmt.hasFVar || stmt.hasMVar || stmt.hasSorry then
       errors := errors.push
         m!"(a) the arguments of the statement {stmt} are not closed (free variables, metavariables or sorryAx)"
