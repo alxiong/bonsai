@@ -646,11 +646,7 @@ theorem extraction_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode
 theorem verify_run_true (H : Hashes Id) (pk M sig : Bytes)
     (hverify : (verify H pk M sig).run = true) :
     ∃ pk' σ, PublicKey.decode pk = some pk' ∧ Signature.decode sig = some σ ∧
-      (verifySignature H pk' M σ).run = true := by
-  unfold verify at hverify
-  split at hverify
-  · rename_i pk' σ hpk hσ
-    exact ⟨pk', σ, hpk, hσ, hverify⟩
-  · exact absurd hverify (by simp)
+      (verifySignature H pk' M σ).run = true :=
+  (SpecLemmas.verify_eq_true_iff H pk M sig).mp hverify
 
 end Bonsai

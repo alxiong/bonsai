@@ -455,10 +455,6 @@ theorem logs_prunedSubtree {P : Query → Prop} {leaf : ℕ → StateT (Array Qu
       refine Logs.pure ?_
       rw [L3P.spine_succ_of_le leafV parentV siblingV built (by omega)]
 
-/-- The built height of a layer is at most its height. -/
-theorem builtHeight_le (mode : Mode) (layer : Fin 3) : builtHeight mode layer ≤ height layer := by
-  cases mode <;> revert layer <;> decide
-
 /-- The logged run of `xmssTree` returns the honest root of the tree, in both modes. -/
 theorem logs_xmssTree (p : Position) :
     Logs (Classified H k) (xmssTree H.logging k p) (fun r => r.1 = Honest.treeRoot H k p) := by

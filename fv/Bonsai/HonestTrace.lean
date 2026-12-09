@@ -390,10 +390,6 @@ theorem otsLeaf_runs (p : Position) :
 
 /-! ## Trees -/
 
-/-- The built height of a layer is at most its height. -/
-theorem builtHeight_le (mode : Mode) (ℓ : Fin 3) : builtHeight mode ℓ ≤ height ℓ := by
-  cases mode <;> revert ℓ <;> decide
-
 /-- Below the built height, an honest tree value is the node of the full tree over the one-time
 public keys. -/
 theorem treeNode_of_lt (p : Position) {h : ℕ} (hh : h < builtHeight k.mode p.layer) (i : ℕ) :

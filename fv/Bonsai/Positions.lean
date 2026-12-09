@@ -16,9 +16,10 @@ Sections:
 - the path of positions: `pathPos J ℓ` is the position at layer `ℓ` on the path of `J`, as
   `signDetail` and `verifySignature` visit it, with its leaves and tree numbers as bits of `J`;
 - the layers of a signature: `sigLayer σ ℓ`;
-- live positions: `Live k p` (the key builds the leaf of `p`), the mask `0xFE008080` as
-  arithmetic, `isLive_iff` (a position is live exactly when its leaf is in the live slice at
-  every layer), and an accepted position is live at every layer (`live_of_acceptsPosition`).
+- live positions: `Live k p` (the key builds the leaf of `p`), `builtHeight_le`, the mask
+  `0xFE008080` as arithmetic, `isLive_iff` (a position is live exactly when its leaf is in the
+  live slice at every layer), and an accepted position is live at every layer
+  (`live_of_acceptsPosition`).
 
 Everything here is arithmetic on 32-bit words. There is no hash and no monad.
 -/
@@ -178,6 +179,10 @@ def sigLayer (σ : Signature) : (ℓ : Fin 3) → XmssSig (height ℓ)
 /-- The leaf of `p` is in the slice of its tree that a key of the mode of `k` builds. Every leaf
 of a custody key is. -/
 def Live (k : Seeds) (p : Position) : Prop := p.leaf.toNat < 2 ^ builtHeight k.mode p.layer
+
+/-- The built height of a layer is at most its height. -/
+theorem builtHeight_le (mode : Mode) (layer : Fin 3) : builtHeight mode layer ≤ height layer := by
+  cases mode <;> revert layer <;> decide
 
 /-- A leaf of a custody key is always in the built slice. -/
 theorem live_of_custody (k : Seeds) (hmode : k.mode = .custody) (p : Position)
