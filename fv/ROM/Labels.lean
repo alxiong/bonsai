@@ -1,4 +1,5 @@
 import ROM.KeyHops
+import Bonsai.CellNames
 import VCVio.OracleComp.QueryTracking.RandomOracle.Commute
 
 /-!
@@ -6,16 +7,13 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.Commute
 
 The secret values of a key are the answers of F along short paths: a one-time secret, then the
 seven chain steps above it; a FORS secret, then its leaf. Each such answer is a *cell*, named by
-the address of the call of F that computes it. This file has the names, the parent of a cell, the
-state in which the cells are lazily drawn labels, and the cache that such a state stands for.
+the address of the call of F that computes it, and `Bonsai.par` gives the parent of a cell
+(`Bonsai/CellNames.lean`). This file has the state in which the cells are lazily drawn labels,
+and the cache that such a state stands for.
 
 Plan: `fv/plans/proof-direct.md` (direct finish, preimages of a value whose honest input is
 hidden; the hidden-input events); `fv/plans/roadblocks.md` (RB-R2).
 
-- `par A` is the parent of the cell at the address `A`: the cell whose value is the payload of
-  the honest call of F at `A`. A chain step has the step below it as parent, step 0 has the
-  one-time secret, and a FORS leaf has its FORS secret. Every other address has no parent: the
-  honest payload there is SK.seed.
 - `LabCache` holds the drawn labels, as a cache of the lazy random oracle on addresses.
 - `Expected s lab A X` says that `X` is the honest payload at `A`: the label of the parent, or
   the secret `s` where there is no parent.
@@ -32,60 +30,6 @@ open OracleSpec OracleComp ENNReal
 namespace ROM
 
 open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
-
-/-! ## Cells and their parents -/
-
-/-- **The parent of a cell.** The cell at the address `A` is the answer of F at `A`; its parent
-is the cell whose value is the honest payload of that call. A chain step above step 0 has the
-step below as parent, step 0 has the one-time secret of the chain, and a FORS leaf has the FORS
-secret of the leaf. At every other address there is no parent: at the two secret addresses,
-where the honest payload is SK.seed, and also at the addresses of the other types and of FORS
-nodes above the leaves, where no honest call of F exists. The step word of a chain address is not
-bounded here, so a chain address at a step beyond the last one has a parent too. -/
-def par (A : Address) : Option Address :=
-  match A.type with
-  | .chain => some (if A.c = 0 then { A with type := .otsSecret } else { A with c := A.c - 1 })
-  | .fors => if A.b = 0 then some { A with type := .forsSecret } else none
-  | _ => none
-
-theorem par_otsSecret (p : Position) (i : ℕ) : par (p.otsSecret i) = none := rfl
-
-theorem par_forsSecret (p : Position) (x : ℕ) : par (p.forsSecret x) = none := rfl
-
-theorem par_chainStep_zero (p : Position) (i : ℕ) :
-    par (p.chainStep i 0) = some (p.otsSecret i) := rfl
-
-theorem par_chainStep_succ (p : Position) (i t : ℕ) (ht : t + 1 < 2 ^ 32) :
-    par (p.chainStep i (t + 1)) = some (p.chainStep i t) := by
-  have hne : (t + 1).toUInt32 ≠ 0 := by
-    intro h
-    have := congrArg UInt32.toNat h
-    simp only [Nat.toUInt32, UInt32.toNat_ofNat', UInt32.toNat_zero] at this
-    rw [Nat.mod_eq_of_lt (by simpa using ht)] at this
-    omega
-  have hsub : (t + 1).toUInt32 - 1 = t.toUInt32 := by
-    apply UInt32.toNat_inj.mp
-    simp only [Nat.toUInt32, UInt32.toNat_sub, UInt32.toNat_ofNat', UInt32.toNat_one]
-    have h1 : (t + 1) % 2 ^ 32 = t + 1 := Nat.mod_eq_of_lt (by simpa using ht)
-    have h2 : t % 2 ^ 32 = t := Nat.mod_eq_of_lt (by omega)
-    simp only [Nat.reducePow] at h1 h2 ⊢
-    omega
-  simp only [par, Position.chainStep, Position.address, hne, ↓reduceIte, hsub]
-
-theorem par_forsNode_zero (p : Position) (x : ℕ) :
-    par (p.forsNode 0 x) = some (p.forsSecret x) := rfl
-
-/-- The address of the cell that holds the value at step `t` of chain `i` of the one-time key at
-`p`: the one-time secret for step 0, and chain step `t − 1` above it. -/
-def chainCell (p : Position) (i : ℕ) : ℕ → Address
-  | 0 => p.otsSecret i
-  | t + 1 => p.chainStep i t
-
-theorem par_chainCell_succ (p : Position) (i t : ℕ) (ht : t < 2 ^ 32) :
-    par (chainCell p i (t + 1)) = some (chainCell p i t) := by
-  cases t with
-  | zero => exact par_chainStep_zero p i
-  | succ t => exact par_chainStep_succ p i t ht
 
 /-! ## Answers at points of BLAKE2s -/
 

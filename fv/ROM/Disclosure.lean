@@ -1,5 +1,6 @@
 import ROM.LabelCells
 import ROM.SecretsSplit
+import Bonsai.HiddenCells
 
 /-!
 # Hidden cells are not named
@@ -16,9 +17,9 @@ hidden; the hidden-input events); `fv/plans/roadblocks.md` (RB-R2).
   a state without conflict (`agr_tableOf`), and for every smaller state (`Agr.anti`).
 - `mask_follows`: a run of a program over cells in the masked game returns the value of the
   deterministic program under `f`, and names only the cells that the deterministic program reads.
-- `named_labBody`: at the end of the experiment every named cell is allowed (`Allowed`): it is no
-  chain cell below the honest digit, and, if the signing log is settled (`Settled`), no unrevealed
-  FORS secret.
+- `named_labBody`: at the end of the experiment every named cell is allowed (`Bonsai.Allowed`,
+  in `Bonsai/HiddenCells.lean`): it is no chain cell below the honest digit, and, if the signing
+  log is settled (`Bonsai.Settled`), no unrevealed FORS secret.
 - `HidEvent t c l` is the event on a transcript, a cache and a query log: the log holds the call
   of F whose payload is a hidden chain value or a hidden FORS secret, and the cache holds the
   honest calls that compute the payload.
@@ -76,15 +77,6 @@ theorem Agr.F_eq (h : Agr S s f main lab) {A : Address} {X v : Node} (hE : Expec
     (hA : lab A = some v) : ((Hashes.ofTable f).F S A X).run = v := by
   rw [F_ofTable, h.lab_eq A X v hE hA]
   rfl
-
-theorem chainValue_zero_run (H : Hashes Id) (k : Seeds) (p : Position) (i : ℕ) :
-    Honest.chainValue H k p i 0 = (H.F k.S (p.otsSecret i) k.skSeed).run :=
-  congrArg Id.run (Cells.ofHashes_chainValue_zero H k p i)
-
-theorem chainValue_succ_run (H : Hashes Id) (k : Seeds) (p : Position) (i t : ℕ) :
-    Honest.chainValue H k p i (t + 1) =
-      (H.F k.S (p.chainStep i t) (Honest.chainValue H k p i t)).run :=
-  congrArg Id.run (Cells.ofHashes_chainValue_succ H k p i t)
 
 /-- If the cells of a chain up to step `t` are drawn, the label at step `t` is the honest chain
 value under the table. -/
@@ -377,139 +369,11 @@ theorem mask_follows {s : Node} {f : QueryImpl hashSpec Id} {k : Seeds} (hS : k.
 
 end Mask
 
-/-! ## Hidden cells -/
-
-/-- `A` is the cell of a chain at a step below the honest digit. -/
-def HidChain (f : QueryImpl hashSpec Id) (k : Seeds) (A : Address) : Prop :=
-  ∃ (p : Position) (i : Fin 53) (t : ℕ) (c : UInt32) (d : Vector ℕ 53),
-    Honest.counter (Hashes.ofTable f) k p = some (c, d) ∧ t < d[i] ∧ A = chainCell p i t
-
-/-- `A` is the cell of a FORS secret that the signing log `L` does not reveal. -/
-def HidFors (f : QueryImpl hashSpec Id) (pk : PublicKey) (L : List (Bytes × Option Bytes))
-    (A : Address) : Prop :=
-  ∃ (J : UInt32) (t : Fin 18) (x : ℕ), x < 2 ^ forsHeight ∧
-    ¬ Revealed (signedDigests (Hashes.ofTable f) pk L) J t x ∧
-    A = (pathPos J 0).forsSecret (2 ^ forsHeight * t + x)
-
-/-- Every signing query of the log `L` was answered, or failed in the randomizer search, before
-any FORS secret was read. -/
-def Settled (f : QueryImpl hashSpec Id) (k : Seeds) (pk : PublicKey)
-    (L : List (Bytes × Option Bytes)) : Prop :=
-  ∀ e ∈ L, e.2 = none → (findRandomizer (Hashes.ofTable f) (keyOf k pk.root) e.1).run = none
-
-/-- **The cells that may be named**: no chain cell below the honest digit, and, if the signing log
-is settled, no FORS secret that the log does not reveal. -/
-def Allowed (f : QueryImpl hashSpec Id) (k : Seeds) (pk : PublicKey)
-    (L : List (Bytes × Option Bytes)) (A : Address) : Prop :=
-  ¬ HidChain f k A ∧ (Settled f k pk L → ¬ HidFors f pk L A)
-
-theorem digit_le_of_counter {H : Hashes Id} {k : Seeds} {p : Position} {c : UInt32}
-    {d : Vector ℕ 53} (h : Honest.counter H k p = some (c, d)) (i : Fin 53) :
-    d[i] ≤ chainSteps := by
-  have hd := ((Ots.otsCounter_eq_some _ _ _ _ c d).mp h).2.1
-  rw [hd, digits_getElem]
-  exact digit_le _ _
-
-/-- The address of a chain cell determines the chain, for the chains and steps that exist. -/
-theorem chainCell_inj {p p' : Position} {i i' t t' : ℕ} (hi : i < 53) (hi' : i' < 53)
-    (ht : t ≤ chainSteps) (ht' : t' ≤ chainSteps) (h : chainCell p i t = chainCell p' i' t') :
-    p = p' ∧ i = i' ∧ t = t' := by
-  have h7 : chainSteps = 7 := rfl
-  cases t <;> cases t' <;> obtain ⟨hl, htr, hty, ha, hb, hc⟩ := Classify.address_eq h <;>
-    cases hty
-  · exact ⟨Classify.position_eq hl htr ha, Classify.toUInt32_inj (by omega) (by omega) hb, rfl⟩
-  · exact ⟨Classify.position_eq hl htr ha, Classify.toUInt32_inj (by omega) (by omega) hb,
-      congrArg (· + 1) (Classify.toUInt32_inj (by omega) (by omega) hc)⟩
-
-/-- A chain end is no chain cell below the honest digit. -/
-theorem not_hidChain_end (f : QueryImpl hashSpec Id) (k : Seeds) (p : Position) (i : ℕ) :
-    ¬ HidChain f k (chainCell p i chainSteps) := by
-  rintro ⟨p', i', t', c, d, hcnt, ht', h⟩
-  have hle := digit_le_of_counter hcnt i'
-  have h7 : chainSteps = 7 := rfl
-  rw [h7] at h hle
-  cases t' with
-  | zero => obtain ⟨-, -, hty, -⟩ := Classify.address_eq h; cases hty
-  | succ t' =>
-    obtain ⟨-, -, -, -, -, hc⟩ := Classify.address_eq h
-    have : 6 = t' := Classify.toUInt32_inj (by decide) (by omega) hc
-    omega
-
-/-- The address of a FORS secret determines the position, the tree and the leaf index. -/
-theorem forsSecret_inj {J J' : UInt32} {t t' x x' : ℕ} (ht : t < 18) (ht' : t' < 18)
-    (hx : x < 2 ^ forsHeight) (hx' : x' < 2 ^ forsHeight)
-    (h : (position 0 J).forsSecret (2 ^ forsHeight * t + x) =
-      (position 0 J').forsSecret (2 ^ forsHeight * t' + x')) : J = J' ∧ t = t' ∧ x = x' := by
-  have h10 : 2 ^ forsHeight = 1024 := rfl
-  obtain ⟨hl, htr, -, hlf, -, hc⟩ := Classify.address_eq h
-  have hpos : position 0 J = position 0 J' := Classify.position_eq hl htr hlf
-  have hJ : J = J' := by
-    rw [← position_tree_shiftLeft_or_leaf 0 J, hpos, position_tree_shiftLeft_or_leaf]
-  rw [h10] at hx hx' hc
-  have hidx : 1024 * t + x = 1024 * t' + x' :=
-    Classify.toUInt32_inj (by clear hc h; omega) (by clear hc h; omega) hc
-  exact ⟨hJ, by omega, by omega⟩
-
-/-- A FORS leaf is not the address of a FORS secret. -/
-theorem type_forsNode_ne (p : Position) (x : ℕ) : (p.forsNode 0 x).type ≠ .forsSecret :=
-  fun h => AddrType.noConfusion h
-
-theorem type_chainCell_ne (p : Position) (i t : ℕ) : (chainCell p i t).type ≠ .forsSecret := by
-  cases t <;> exact fun h => AddrType.noConfusion h
+/-! ## The reads of the three honest programs -/
 
 /-- The reads of a logged computation from the empty log. -/
 theorem mem_cellReads {α : Type} {x : StateT (Array CellRead) Id α} {r : CellRead}
     (h : r ∈ (x.run #[]).run.2) : r ∈ cellReads x := h
-
-theorem type_chainCell (p : Position) (i t : ℕ) :
-    (chainCell p i t).type = .otsSecret ∨ (chainCell p i t).type = .chain := by
-  cases t
-  · exact .inl rfl
-  · exact .inr rfl
-
-theorem not_hidChain_of_type {f : QueryImpl hashSpec Id} {k : Seeds} {A : Address}
-    (h : A.type = .forsSecret ∨ A.type = .fors) : ¬ HidChain f k A := by
-  rintro ⟨p, i, t, c, d, -, -, rfl⟩
-  rcases type_chainCell p i t with h' | h' <;> rw [h'] at h <;> simp at h
-
-theorem not_hidFors_of_type {f : QueryImpl hashSpec Id} {pk : PublicKey}
-    {L : List (Bytes × Option Bytes)} {A : Address} (h : A.type ≠ .forsSecret) :
-    ¬ HidFors f pk L A := by
-  rintro ⟨J, t, x, -, -, rfl⟩
-  exact h rfl
-
-/-- The child of an allowed cell is allowed. -/
-theorem Allowed.child {f : QueryImpl hashSpec Id} {k : Seeds} {pk : PublicKey}
-    {L : List (Bytes × Option Bytes)} {A c : Address} (hp : par A = some c)
-    (h : Allowed f k pk L c) : Allowed f k pk L A := by
-  constructor
-  · rintro ⟨p, i, t, cnt, d, hcnt, ht, rfl⟩
-    cases t with
-    | zero => cases hp
-    | succ t =>
-      have hle := digit_le_of_counter hcnt i
-      have h7 : chainSteps = 7 := rfl
-      rw [par_chainCell_succ p i t (by omega)] at hp
-      exact h.1 ⟨p, i, t, cnt, d, hcnt, Nat.lt_of_succ_lt ht, (Option.some.inj hp).symm⟩
-  · rintro - ⟨J, t, x, -, -, rfl⟩
-    cases hp
-
-theorem signedDigests_append (H : Hashes Id) (pk : PublicKey) (L : List (Bytes × Option Bytes))
-    (e : Bytes × Option Bytes) :
-    signedDigests H pk (L ++ [e]) = signedDigests H pk L ++ signedDigests H pk [e] :=
-  List.filterMap_append
-
-/-- An allowed cell stays allowed when the signing log grows. -/
-theorem Allowed.append {f : QueryImpl hashSpec Id} {k : Seeds} {pk : PublicKey}
-    {L : List (Bytes × Option Bytes)} {A : Address} (h : Allowed f k pk L A)
-    (e : Bytes × Option Bytes) : Allowed f k pk (L ++ [e]) A := by
-  refine ⟨h.1, fun hans => ?_⟩
-  rintro ⟨J, t, x, hx, hnr, rfl⟩
-  refine h.2 (fun e' he' => hans e' (List.mem_append_left _ he')) ⟨J, t, x, hx, fun hr => ?_, rfl⟩
-  obtain ⟨D, hD, hJ⟩ := hr
-  exact hnr ⟨D, by rw [signedDigests_append]; exact List.mem_append_left _ hD, hJ⟩
-
-/-! ## The reads of the three honest programs -/
 
 section Reads
 
@@ -565,7 +429,7 @@ def logList (log : QueryLog signSpec) : List (Bytes × Option Bytes) := log.map 
 allowed. -/
 def NInv (S s : Node) (k : Seeds) (pk : PublicKey) (L : List (Bytes × Option Bytes))
     (st : MState) : Prop :=
-  ∀ f, Agr S s f st.1.1 st.1.2.1 → ∀ A, st.1.2.2 A = true → Allowed f k pk L A
+  ∀ f, Agr S s f st.1.1 st.1.2.1 → ∀ A, st.1.2.2 A = true → Allowed (Hashes.ofTable f) k pk L A
 
 section Named
 
@@ -624,14 +488,14 @@ theorem NInv.other {L : List (Bytes × Option Bytes)} {t : ownedGameSpec.Domain}
   · exact (h f hf' c hc).child hp
 
 /-- The cells that key generation and the honest structure name are allowed. -/
-theorem allowed_of_endRead (f : QueryImpl hashSpec Id) (L : List (Bytes × Option Bytes))
+theorem allowed_of_endRead (H : Hashes Id) (L : List (Bytes × Option Bytes))
     {tch : Bool} {r : CellRead} (hend : ∀ p i t, r = .chain p i t → t = chainSteps)
     (hsec : ∀ p x, r = .secret p x → tch = true) (hn : Names tch r) :
-    Allowed f k pk L (readAddr r) := by
+    Allowed H k pk L (readAddr r) := by
   cases r with
   | chain p i t =>
     obtain rfl := hend p i t rfl
-    exact ⟨not_hidChain_end f k p i,
+    exact ⟨not_hidChain_end H k p i,
       fun _ => not_hidFors_of_type (type_chainCell_ne p i chainSteps)⟩
   | secret p x =>
     rw [hsec p x rfl] at hn
@@ -664,7 +528,7 @@ theorem NInv.root (hS : k.S = S) (hs : k.skSeed = s) {L : List (Bytes × Option 
         | .secret _ _ => False
         | .leaf _ _ => True) ⟨fun _ _ => rfl, fun _ _ => trivial⟩ k 2 0).cellReads r
         (mem_cellReads hr)
-    refine allowed_of_endRead f L (tch := false) ?_ ?_ hn
+    refine allowed_of_endRead _ L (tch := false) ?_ ?_ hn
     · rintro p i t rfl
       exact hP
     · rintro p x rfl
@@ -682,7 +546,7 @@ theorem NInv.pre (hS : k.S = S) (hs : k.skSeed = s) {L : List (Bytes × Option B
   rcases h3 A hA with hA | ⟨r, hr, rfl, hn⟩
   · exact h f (hf.anti hle.1 hle.2) A hA
   · rw [simulateQ_cPre, hashesOf_detImpl, cellsOf_detImpl] at hr
-    refine allowed_of_endRead f L (tch := true) ?_ (fun _ _ _ => rfl) hn
+    refine allowed_of_endRead _ L (tch := true) ?_ (fun _ _ _ => rfl) hn
     rintro p i t rfl
     exact chainRead_structureOn _ _ k allPositions p i t (mem_cellReads hr)
 
@@ -707,7 +571,7 @@ theorem NInv.sign {sk : SecretKey} (hS : sk.S = S) (hs : sk.skSeed = s)
     | chain p i t =>
       refine ⟨?_, fun _ => not_hidFors_of_type (type_chainCell_ne p i t)⟩
       · rcases chainRead_sign _ sk M p i t (mem_cellReads hr) with rfl | ⟨c, d, hi, hcnt, rfl⟩
-        · exact not_hidChain_end f _ p i
+        · exact not_hidChain_end _ _ p i
         · rintro ⟨p', i', t', c', d', hcnt', ht', e⟩
           have hle := digit_le_of_counter hcnt ⟨i, hi⟩
           have hle' := digit_le_of_counter hcnt' i'
@@ -957,7 +821,7 @@ def HidEvent (t : Transcript) (c : hashSpec.QueryCache) (l : List Point) : Prop 
     c (.blake2s (fBytes t.sk.S (p.otsSecret i) t.sk.skSeed)) ≠ none ∧
     ∀ j < a, c (.blake2s (fBytes t.sk.S (p.chainStep i j)
       (Honest.chainValue (Hashes.ofTable (tableOf c)) t.sk.toSeeds p i j))) ≠ none) ∨
-  (Settled (tableOf c) t.sk.toSeeds t.sk.publicKey t.signedList ∧
+  (Settled (Hashes.ofTable (tableOf c)) t.sk.toSeeds t.sk.publicKey t.signedList ∧
     ∃ (J : UInt32) (tr : Fin 18) (x : ℕ), x < 2 ^ forsHeight ∧
       ¬ Revealed (signedDigests (Hashes.ofTable (tableOf c)) t.sk.publicKey t.signedList) J tr x ∧
       .blake2s (fBytes t.sk.S ((pathPos J 0).forsNode 0 (2 ^ forsHeight * tr + x))

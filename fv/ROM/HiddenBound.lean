@@ -206,8 +206,9 @@ theorem hidEvent_congr {t : Transcript} {c c' : hashSpec.QueryCache} {l : List P
   have hsd : signedDigests (Hashes.ofTable (tableOf c')) t.sk.publicKey t.signedList =
       signedDigests (Hashes.ofTable (tableOf c)) t.sk.publicKey t.signedList := by
     simp only [signedDigests, hmd]
-  have hset : Settled (tableOf c') t.sk.toSeeds t.sk.publicKey t.signedList →
-      Settled (tableOf c) t.sk.toSeeds t.sk.publicKey t.signedList := fun hs e he hn =>
+  have hset : Settled (Hashes.ofTable (tableOf c')) t.sk.toSeeds t.sk.publicKey t.signedList →
+      Settled (Hashes.ofTable (tableOf c)) t.sk.toSeeds t.sk.publicKey t.signedList :=
+    fun hs e he hn =>
     (congrArg Id.run (hsim.findRandomizer_eq t.sk.publicKey.root e.1)).symm.trans (hs e he hn)
   rintro (⟨p, i, a, cnt, d, h1, h2, h3, h4, h5⟩ | ⟨hs, J, tr, x, h1, h2, h3, h4⟩)
   · refine .inl ⟨p, i, a, cnt, d, (hcnt p).symm.trans h1, h2, ?_, ?_, fun j hj => ?_⟩
@@ -295,7 +296,8 @@ theorem hidEvent_of_unrevealedSecretQueried
     HidEvent z.1 z.2.1.cache z.2.2 ∨ SomeSearchExhausted z.1.S z.2.1.cache := by
   obtain ⟨J, t, x, hx, hnr, hmem⟩ := h
   have hz' := mem_support_directRun_of_directRunQ hz
-  by_cases hset : Settled (tableOf z.2.1.cache) z.1.sk.toSeeds z.1.sk.publicKey z.1.signedList
+  by_cases hset : Settled (Hashes.ofTable (tableOf z.2.1.cache)) z.1.sk.toSeeds z.1.sk.publicKey
+      z.1.signedList
   · have hidx : 2 ^ forsHeight * t + x < 18 * 2 ^ forsHeight := by
       have ht := t.isLt
       have h10 : 2 ^ forsHeight = 1024 := rfl
