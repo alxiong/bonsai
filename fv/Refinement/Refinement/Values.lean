@@ -1,6 +1,6 @@
 import Extracted.Types
 import Refinement.Bytes
-import Surface.Spec.Address
+import Surface.Spec.KeyGen
 
 /-!
 # Values
@@ -10,7 +10,10 @@ refinement (`Refinement/SignerStatement.lean`):
 
 - `node`: a Rust `[u8; 20]` as a `Node`;
 - `u32`: a Rust `u32` as a `UInt32`;
-- `positionOf`: a Rust `Position` with a layer below 3 as a `Position`.
+- `positionOf`: a Rust `Position` with a layer below 3 as a `Position`;
+- `modeOf`: a Rust `KeyMode` as a `Mode`;
+- `seedsOf`: the mode, the public seed and the two secret seeds of a Rust `SigningKey` as
+  `Seeds`.
 
 The proofs use the same definitions.
 -/
@@ -32,5 +35,18 @@ def u32 (x : U32) : UInt32 := UInt32.ofBitVec x.bv
 and leaf. -/
 def positionOf (key : hash.Position) (h : key.layer.val < 3) : Position :=
   { layer := ⟨key.layer.val, h⟩, tree := u32 key.tree, leaf := u32 key.leaf }
+
+/-- A Rust key mode as a mode. -/
+def modeOf : sign.KeyMode → Mode
+  | .Regular => .regular
+  | .Custody => .custody
+
+/-- The seeds of a Rust signing key: its mode, the public seed of its hashes, SK.seed and
+SK.prf. -/
+def seedsOf (signer : sign.SigningKey) : Seeds :=
+  { mode := modeOf signer.mode
+    S := node signer.hashes.pk_seed
+    skSeed := node signer.sk_seed
+    skPrf := node signer.sk_prf }
 
 end Refinement

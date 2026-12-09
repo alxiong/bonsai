@@ -17,15 +17,18 @@ with the primitives `Hashes.blake2`.
 - `DigitSumRefines`: `wots::sum_of_digits` and `wots::digits_from_words` compute the digit sum
   and the digits of the specification. `Refinement/Search.lean` proves it as
   `digit_sum_refines`.
+- `SignedNodeRefines` (OTS1): `sign::fors_sign` and `sign::tree` compute `signedNode`, the node
+  that a one-time key signs. `Refinement/SignedNode.lean` proves it as `signed_node_refines`.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
-`node`, `u32` and `positionOf` (`Refinement/Values.lean`) read a Rust node, word and position as
-values of the specification.
+`node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
+position and signing key as values of the specification.
 -/
 
 namespace Refinement
 
 open Aeneas.Std (U8 U32 Usize Result Error)
+open Aeneas.Std (alloc.vec.Vec)
 open Refinement.Bytes
 open Surface.Spec
 open zpq_blake2_160
@@ -75,5 +78,50 @@ def DigitSumRefines : Prop :=
       sum.val = (digits (wordsNode words)).sum) ∧
     (∃ ds, wots.digits_from_words words = Result.ok ds ∧
       ds.val.map (·.val) = (digits (wordsNode words)).toList)
+
+/-! ## The node that a one-time key signs -/
+
+/-- The root of the levels of a tree, as `root` in `src/sign.rs` reads it: the first node of the
+last level. -/
+def rootOf (levels : alloc.vec.Vec (alloc.vec.Vec (Aeneas.Std.Array U8 20#usize))) :
+    Option (Aeneas.Std.Array U8 20#usize) :=
+  levels.val.getLast?.bind fun top => top.val.head?
+
+/-- The Rust signer computes the node that each one-time key signs as the specification does,
+for every signing key whose hashes are `Hashes::new` of its public seed, as `SigningKey::build`
+makes them. `seedsOf signer` are the mode, the public seed and the two secret seeds of the key.
+`signedNode` is the FORS public key at the position of a one-time key of layer 0, and the root of
+the tree below the position of a one-time key of layers 1 and 2 (OTS1).
+
+- Layer 0. `zpq_blake2_160.sign.fors_sign` is the Lean model of `sign::fors_sign` in
+  `src/sign.rs`, which writes the FORS proofs of a signature and returns the node that the
+  one-time key of layer 0 signs. For every digest whose FORS indices are below 1024, which
+  `hash::message_digest` guarantees, every output buffer and every secret slot, it returns
+  `signedNode` at the position `position 0 digest.index` of that key.
+- Layers 1 and 2. `zpq_blake2_160.sign.tree` is the model of `sign::tree`, which builds the tree
+  at the position `key` of layer 0 or 1; the signer passes its root to the one-time key of the
+  layer above, at the position `position (key.layer + 1) key.tree`. For every clock whose laps
+  return (`laps`: the untraced signer passes one that reads zero), every number of workers and
+  every `key`, the root of the levels it returns is `signedNode` at that position.
+
+In both cases the Rust function neither panics nor overflows nor diverges. The model of
+`sign::tree` is the build without the `std` feature, which fills the leaves on one thread; the
+signer calls it with one worker. -/
+def SignedNodeRefines : Prop :=
+  ∀ signer : sign.SigningKey,
+    hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes →
+    (∀ (digest : hash.MessageDigest) (out : Aeneas.Std.Array U8 3960#usize)
+        (secret : Aeneas.Std.Array U8 20#usize),
+      (∀ t < 18, digest.fors_leaves.val[t]!.val < 1024) →
+      ∃ pk out' secret', sign.fors_sign signer digest out secret = Result.ok (pk, out', secret') ∧
+        node pk = (signedNode Hashes.blake2 (seedsOf signer)
+          (position 0 (u32 digest.index))).run) ∧
+    (∀ (L : Type) (laps : trace.Laps L), (∀ s : L, ∃ r, laps.lap s = Result.ok r) →
+      ∀ (key : hash.Position) (workers : Usize) (stopwatch : L) (h : key.layer.val < 2),
+      ∃ levels trace stopwatch' root,
+        sign.tree laps signer key workers stopwatch = Result.ok ((levels, trace), stopwatch') ∧
+        rootOf levels = some root ∧
+        node root = (signedNode Hashes.blake2 (seedsOf signer)
+          (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
 
 end Refinement
