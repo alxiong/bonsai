@@ -45,9 +45,9 @@ owner (R5, `ROM.honestUnique_instrumented`), and so it was sampled after the pha
 
 **The guessed randomizer.** The pairs of `linkG` are a randomizer point of the signing oracle and
 an older point of the first digest stage I that the adversary sampled, and each such point of I
-is in at most one pair. A point of I has no target (`JointHit` excludes it), so the potential of
-the targets charges the non-honest samples outside I and the potential of the pairs those in I
-(`count_le`). `ROM.prEvent_freshHit_or_pairHit_le` adds the two potentials.
+is in at most one pair. A message-dependent point (randomizer, I, D) has no target (`JointHit`
+excludes it), so the potential of the targets charges the non-honest samples at the other points
+and the potential of the pairs those at points of I (`count_le`). `ROM.prEvent_freshHit_or_pairHit_le` adds the two potentials.
 
 **What does not share the budget.** The hidden-input events and the query keyed by SK.prf are
 bounded in other experiments (the label games, the oblivious oracle), and FORS coverage has a
@@ -59,7 +59,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Coverage
 
 attribute [local irreducible] allPositions
 
@@ -164,7 +164,7 @@ theorem blake2s_of_decode_G {S₀ : Node} {p : Point} {S : Node} {A : Address} {
 
 end Shape
 
-/-! ## Points with a target are not points of the first digest stage -/
+/-! ## Points with a target are not message-dependent points -/
 
 section Classes
 
@@ -198,25 +198,25 @@ theorem decode_of_hTweak {w : Node × Address} (h : Sibling.hTweak p = some w) :
   | blake2bKey40 K i => cases h
   | blake2bKey20 prf i => cases h
 
-theorem iArgs_of_digitTweak {w : Node × Address} (h : Digit.digitTweak p = some w) :
-    Coverage.iArgs S p = none := by
+theorem not_msg_of_digitTweak {w : Node × Address} (h : Digit.digitTweak p = some w) :
+    isMsgPoint S p = false := by
   obtain ⟨i, V, c, rfl, hdec⟩ := decode_of_digitTweak (S := S) h
-  simp [Coverage.iArgs, hdec]
+  simp [isMsgPoint, pointRole, hdec, Enc.role]
 
-theorem iArgs_of_hTweak {w : Node × Address} (h : Sibling.hTweak p = some w) :
-    Coverage.iArgs S p = none := by
+theorem not_msg_of_hTweak {w : Node × Address} (h : Sibling.hTweak p = some w) :
+    isMsgPoint S p = false := by
   obtain ⟨i, L, R, rfl, hdec⟩ := decode_of_hTweak (S := S) h
-  simp [Coverage.iArgs, hdec]
+  simp [isMsgPoint, pointRole, hdec, Enc.role]
 
 theorem digitTweak_of_hTweak {w : Node × Address} (h : Sibling.hTweak p = some w) :
     Digit.digitTweak p = none := by
   obtain ⟨i, L, R, rfl, hdec⟩ := decode_of_hTweak (S := Enc.zeroNode) h
   simp [Digit.digitTweak, hdec]
 
-theorem iArgs_of_callTweak (h : (callTweak S p).isSome = true) : Coverage.iArgs S p = none := by
+theorem not_msg_of_callTweak (h : (callTweak S p).isSome = true) : isMsgPoint S p = false := by
   cases hdec : Enc.decode S p with
-  | none => simp [Coverage.iArgs, hdec]
-  | some c => cases c <;> simp_all [Coverage.iArgs, callTweak]
+  | none => simp [callTweak, hdec] at h
+  | some c => cases c <;> simp_all [isMsgPoint, pointRole, callTweak, Enc.role]
 
 theorem digitTweak_of_callTweak (h : (callTweak S p).isSome = true) :
     Digit.digitTweak p = none := by
@@ -225,6 +225,15 @@ theorem digitTweak_of_callTweak (h : (callTweak S p).isSome = true) :
   | some w =>
     obtain ⟨i, V, c, rfl, hdec⟩ := decode_of_digitTweak (S := S) hd
     simp [callTweak, hdec] at h
+
+/-- A point of the first digest stage is a message-dependent point. -/
+theorem isMsgPoint_of_iArgs {a : Node × Bytes} (h : Coverage.iArgs S p = some a) :
+    isMsgPoint S p = true := by
+  unfold Coverage.iArgs at h
+  split at h
+  · rename_i hd
+    simp [isMsgPoint, pointRole, hd, Enc.role]
+  · cases h
 
 end Classes
 
@@ -262,10 +271,11 @@ noncomputable def jointTarget (sk : SecretKey) (s₁ : OwnedCache Owner hashSpec
     | none => collTarget sk.S s₁ p
 
 /-- **A hit of the joint target.** The node of the answer `u` at the point `t` is the joint
-target of `t`, and `t` is not a point of the first digest stage I. -/
+target of `t`, and `t` is not a message-dependent point: no point of a randomizer, of the first
+digest stage I or of the digest D. -/
 def JointHit (sk : SecretKey) (s₁ : OwnedCache Owner hashSpec) (t : Point)
     (u : hashSpec.Range t) : Prop :=
-  Coverage.iArgs sk.S t = none ∧ jointTarget sk s₁ t = some (nodeTag t u)
+  isMsgPoint sk.S t = false ∧ jointTarget sk s₁ t = some (nodeTag t u)
 
 variable {sk : SecretKey} {s₁ : OwnedCache Owner hashSpec} {p : Point} {v : Node}
 
@@ -376,7 +386,7 @@ theorem freshHit_of_collisionWin (hy : y ∈ support (directPrefix mode))
       (by rw [htwh.1, htwf.1, htw])
     exact hne (Enc.point_injOn_ofSeed _ hS' hSh hpt.symm)
   | false =>
-    refine ⟨(o, forged.point), ho, hoh, hfresh hoh, u', hu', iArgs_of_callTweak hsomef, ?_⟩
+    refine ⟨(o, forged.point), ho, hoh, hfresh hoh, u', hu', not_msg_of_callTweak hsomef, ?_⟩
     -- no derived sibling has the address of the forged call
     have hsib : (Sibling.hTweak forged.point).bind
         (sibTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk) = none := by
@@ -495,8 +505,8 @@ theorem siblingHit_of_residualWin (hy : y ∈ support (directPrefix mode))
 /-- **The three events are hits of the joint target.** In a run of the direct finish, split at
 the end of the phase before the adversary into the state `y.2` and the rest: if the adversary's
 output shows a collision of F, H or T, a digit-hash collision or the preimage of a derived
-sibling, then a point sampled after `y.2` by a query with a non-honest owner, which is no point
-of the first digest stage, has the joint target of `y.2` as the node of its answer. -/
+sibling, then a point sampled after `y.2` by a query with a non-honest owner, which is no
+message-dependent point, has the joint target of `y.2` as the node of its answer. -/
 theorem freshHit_of_targetWin (hy : y ∈ support (directPrefix mode))
     (hz : z ∈ support (directSuffix A y))
     (h : CollisionWin z ∨ ResidualWin .digitCollision z ∨ ResidualWin .siblingPreimage z) :
@@ -504,13 +514,13 @@ theorem freshHit_of_targetWin (hy : y ∈ support (directPrefix mode))
   rcases h with h | h | h
   · exact freshHit_of_collisionWin hy hz h
   · obtain ⟨e, he, hn, hnone, u, hu, w, hw, ht⟩ := Digit.targetHit_of_residualWin hy hz h
-    exact ⟨e, he, hn, hnone, u, hu, iArgs_of_digitTweak hw,
+    exact ⟨e, he, hn, hnone, u, hu, not_msg_of_digitTweak hw,
       jointTarget_of_digit (by rw [hw]; exact ht)⟩
   · obtain ⟨p, h', L, R, o, hb, hh, ho, hoh, hnone, u, hu, htgt⟩ :=
       siblingHit_of_residualWin hy hz h
     rw [← sk_of_mem_support_directSuffix hz]
     have htw := Sibling.hTweak_point z.1.sk.S (p.treeNode h' 1) L R
-    refine ⟨(o, _), ho, hoh, hnone, u, hu, iArgs_of_hTweak htw,
+    refine ⟨(o, _), ho, hoh, hnone, u, hu, not_msg_of_hTweak htw,
       jointTarget_of_sibling (digitTweak_of_hTweak htw) ?_⟩
     rw [htw]
     change sibTarget _ _ _ = _
@@ -540,13 +550,13 @@ theorem not_guess_prefix {mode : Mode} (hy : y ∈ support (directPrefix mode)) 
 
 /-- **One budget for the targets and the guessed randomizers.** In a run of the direct finish of
 a custody key for an adversary of cost at most `q`, split at the end of the phase before the
-adversary: the fresh samples of non-honest owners outside the first digest stage, and the pairs
-of a randomizer point and an older point of the first digest stage, are together at most `q`.
-Every query of the adversary to the first digest stage is paired with at most one randomizer
-point. -/
+adversary: the fresh samples of non-honest owners at points that are not message-dependent, and
+the pairs of a randomizer point and an older point of the first digest stage, are together at
+most `q`. Every query of the adversary to the first digest stage is paired with at most one
+randomizer point. -/
 theorem count_le (hA : A.QueryBound q qs) (hy : y ∈ support (directPrefix .custody))
     (hz : z ∈ support (directSuffix A y)) :
-    freshClassCount Owner.honest (fun t => (Coverage.iArgs y.1.2.2.S t).isNone) y.2 z.2 +
+    freshClassCount Owner.honest (fun t => !isMsgPoint y.1.2.2.S t) y.2 z.2 +
       pairCount (Coverage.linkG y.1.2.2.S) z.2.log ≤ q := by
   have hzd := mem_support_directRun hy hz
   obtain ⟨hs, hinv, hF⟩ := Coverage.run_facts hzd
@@ -556,11 +566,11 @@ theorem count_le (hA : A.QueryBound q qs) (hy : y ∈ support (directPrefix .cus
       (isQueryBoundP_instrumented hA .custody directPre fun _ => pure ()) OwnedCache.empty hzd
     simpa [otherCount, OwnedCache.empty] using h
   have hpair : pairCount (Coverage.linkG y.1.2.2.S) z.2.log ≤
-      z.2.log.countP fun e => !Owner.honest e.1 && (Coverage.iArgs y.1.2.2.S e.2).isSome := by
+      z.2.log.countP fun e => !Owner.honest e.1 && isMsgPoint y.1.2.2.S e.2 := by
     refine pairCount_le_of_unique _ (fun e e' h => ?_) z.2.log hs.nodup_log
       fun e₁ h₁ e₂ h₂ e' hl₁ hl₂ => ?_
     · obtain ⟨-, h2, -, M, R, -, hi⟩ := Coverage.linkG_spec h
-      simp [h2, hi]
+      simp [h2, isMsgPoint_of_iArgs hi]
     · obtain ⟨ho₁, -, -, M₁, R₁, hr₁, hi₁⟩ := Coverage.linkG_spec hl₁
       obtain ⟨ho₂, -, -, M₂, R₂, hr₂, hi₂⟩ := Coverage.linkG_spec hl₂
       obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj (hi₁.symm.trans hi₂))
@@ -573,8 +583,9 @@ theorem count_le (hA : A.QueryBound q qs) (hy : y ∈ support (directPrefix .cus
     exact h.1
   · simp only [Bool.and_eq_true] at h
     exact h.1
-  · simp only [Bool.and_eq_true] at h h'
-    cases hi : Coverage.iArgs y.1.2.2.S e.2 <;> simp [hi] at h h'
+  · simp only [Bool.and_eq_true, Bool.not_eq_true'] at h h'
+    rw [h.2] at h'
+    exact absurd h'.2 (by simp)
 
 end Guess
 
@@ -627,7 +638,7 @@ theorem prEvent_targetWin_or_guess_le (hA : A.QueryBound q qs) :
   refine prEvent_directRun_le_of_suffix fun y hy => ?_
   have hp := directPrefix_facts hy
   have h := prEvent_freshHit_or_pairHit_le (honest := Owner.honest)
-    (cls := fun t => (Coverage.iArgs y.1.2.2.S t).isNone) (hitF := Shared.JointHit y.1.2.2 y.2)
+    (cls := fun t => !isMsgPoint y.1.2.2.S t) (hitF := Shared.JointHit y.1.2.2 y.2)
     (link := Coverage.linkG y.1.2.2.S) (hitP := Coverage.hitG y.1.2.2.S) (ε := 1 / 2 ^ 160)
     (Shared.prEvent_jointHit_le _ _) (fun t u h => by simp [h.1]) (Coverage.hitG_le _)
     (instrumentedSuffix A (fun _ => pure ()) y.1) hp.logged (Shared.not_guess_prefix hy _)
