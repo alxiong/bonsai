@@ -223,8 +223,26 @@ pub fn time_t(
     (clock().saturating_sub(start), input[0])
 }
 
-/// Splits a traced call's time into phases by reading the caller's clock between them. An
-/// untraced call holds no clock, and every lap reads zero. Only the signer uses it.
+/// Reads the time each phase of a call took. Only the signer uses it.
+#[cfg(feature = "sign")]
+pub(crate) trait Laps {
+    /// Time since the last lap, or since the start.
+    fn lap(&mut self) -> u64;
+}
+
+/// The laps of an untraced call, which holds no clock: every lap reads zero.
+#[cfg(feature = "sign")]
+pub(crate) struct Untimed;
+
+#[cfg(feature = "sign")]
+impl Laps for Untimed {
+    fn lap(&mut self) -> u64 {
+        0
+    }
+}
+
+/// Splits a traced call's time into phases by reading the caller's clock between them. Without
+/// a clock every lap reads zero.
 #[cfg(feature = "sign")]
 pub(crate) struct Stopwatch<'a> {
     clock: Option<&'a mut dyn FnMut() -> u64>,
@@ -233,6 +251,8 @@ pub(crate) struct Stopwatch<'a> {
 
 #[cfg(feature = "sign")]
 impl<'a> Stopwatch<'a> {
+    /// A stopwatch without a clock, for tests that build a key directly.
+    #[cfg(test)]
     pub(crate) fn off() -> Self {
         Self {
             clock: None,
@@ -248,9 +268,11 @@ impl<'a> Stopwatch<'a> {
             last,
         }
     }
+}
 
-    /// Time since the last lap, or since the stopwatch started.
-    pub(crate) fn lap(&mut self) -> u64 {
+#[cfg(feature = "sign")]
+impl Laps for Stopwatch<'_> {
+    fn lap(&mut self) -> u64 {
         match self.clock.as_mut() {
             Some(clock) => {
                 let now = clock();

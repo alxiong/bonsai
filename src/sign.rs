@@ -4,13 +4,16 @@
 //! signer retains its prepared top tree and rebuilds the selected lower trees. It wipes its seeds on
 //! drop but is not hardened against side channels or fault injection.
 use crate::backend::KeyedBlake2b;
-use crate::hash::{message_digest, Address, Hashes, Kind, MessageDigest, Node, Position};
+use crate::hash::{message_digest, truncate, Address, Hashes, Kind, MessageDigest, Node, Position};
 use crate::params::{
-    FORS_HEIGHT, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N, PARAMETER_BLOCK,
-    PRUNED_NODE_LABEL, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES, WOTS_CHAINS,
-    WOTS_DIGIT_SUM, WOTS_MAX_DIGIT,
+    FORS_HEIGHT, FORS_PROOF_BYTES, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N,
+    PARAMETER_BLOCK, PRUNED_NODE_LABEL, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES,
+    WOTS_BYTES, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_MAX_DIGIT,
 };
-use crate::trace::{KeygenTrace, SignTrace, Stopwatch, TreeTrace};
+use crate::primitive::keyed_blake2b_512;
+#[cfg(feature = "trace")]
+use crate::trace::Stopwatch;
+use crate::trace::{KeygenTrace, Laps, SignTrace, TreeTrace, Untimed};
 use crate::{fors, wots};
 use alloc::{boxed::Box, vec, vec::Vec};
 use blake2::{Blake2b512, Digest};
@@ -20,6 +23,9 @@ use zeroize::{Zeroize, Zeroizing};
 type Levels = Vec<Vec<Node>>;
 
 const TOP_LAYER: usize = HEIGHTS.len() - 1;
+
+/// Bytes of the eighteen FORS proofs of a signature.
+const FORS_BYTES: usize = FORS_TREES * FORS_PROOF_BYTES;
 
 /// Selects the top tree built during key generation. Both modes share a verifier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +73,14 @@ fn append(out: &mut &mut [u8], field: &[u8]) {
         .copy_from_slice(field);
 }
 
+/// Splits the next `LEN` bytes off the front of the signature, for a field written in place.
+fn field<'a, const LEN: usize>(out: &mut &'a mut [u8]) -> &'a mut [u8; LEN] {
+    out.split_off_mut(..LEN)
+        .expect("signature field exceeds the remaining space")
+        .try_into()
+        .unwrap()
+}
+
 /// A signing key: two secret seeds, the public seed and the prepared top tree.
 pub struct SigningKey {
     mode: KeyMode,
@@ -102,7 +116,7 @@ impl SigningKey {
     /// remains responsible for wiping its own copy. The key wipes both seeds on drop.
     #[must_use]
     pub fn from_seed(mode: KeyMode, mut secret: [u8; 2 * N], pk_seed: Node) -> Self {
-        Self::build(mode, &mut secret, pk_seed, default_workers, Stopwatch::off).0
+        Self::build(mode, &mut secret, pk_seed, default_workers, || Untimed).0
     }
 
     /// [`Self::from_seed`], also timing each phase of the key setup with `clock`, which
@@ -120,12 +134,12 @@ impl SigningKey {
         })
     }
 
-    pub(crate) fn build<'a>(
+    pub(crate) fn build<L: Laps>(
         mode: KeyMode,
         secret: &mut [u8; 2 * N],
         pk_seed: Node,
         workers: impl FnOnce() -> usize,
-        start: impl FnOnce() -> Stopwatch<'a>,
+        start: impl FnOnce() -> L,
     ) -> (Self, KeygenTrace) {
         let input = SecretInput(secret);
         let workers = workers();
@@ -147,7 +161,7 @@ impl SigningKey {
         let top = Position::new(TOP_LAYER, 0);
         key.public_key[..N].copy_from_slice(&pk_seed);
         let workers = if mode == KeyMode::Custody { workers } else { 1 };
-        let (levels, top) = key.tree(top, workers, stopwatch);
+        let (levels, top) = tree(&key, top, workers, stopwatch);
         key.top = levels;
         key.public_key[N..].copy_from_slice(root(&key.top));
         (key, KeygenTrace { secrets_ns, top })
@@ -164,7 +178,7 @@ impl SigningKey {
     #[must_use]
     pub fn sign(&self, message: &[u8]) -> [u8; SIGNATURE_BYTES] {
         let mut trace = SignTrace::default();
-        self.sign_choosing(message, honest_counter, &mut Stopwatch::off(), &mut trace)
+        self.sign_choosing(message, honest_counter, &mut Untimed, &mut trace)
     }
 
     /// [`Self::sign`], also timing each phase of the signature with `clock`, which returns
@@ -193,8 +207,9 @@ impl SigningKey {
     }
 
     /// Signs with another rule for accepting a one-time counter, so tests can build signatures
-    /// that break or bend that rule in one layer. Only test builds have it: an honest signer
-    /// always takes the smallest qualifying counter.
+    /// that break or bend that rule in one layer: each layer takes the first counter from zero
+    /// upward that `sum_ok` accepts. Only test builds have it: an honest signer always takes the
+    /// smallest qualifying counter.
     #[cfg(test)]
     pub(crate) fn sign_with(
         &self,
@@ -202,7 +217,12 @@ impl SigningKey {
         sum_ok: impl Fn(usize, bool, u32) -> bool,
     ) -> [u8; SIGNATURE_BYTES] {
         let mut trace = SignTrace::default();
-        self.sign_choosing(message, sum_ok, &mut Stopwatch::off(), &mut trace)
+        let counter_of = |pk_seed: &Node, layer: usize, key: Position, node: &Node| {
+            let accept = |clear, sum| sum_ok(layer, clear, sum);
+            let (counter, words) = wots::first_counter(pk_seed, key, node, accept);
+            (counter, wots::digits_from_words(&words))
+        };
+        self.sign_choosing(message, counter_of, &mut Untimed, &mut trace)
     }
 
     /// Signs `digest` with `randomizer` in its first field, skipping the randomizer search, so
@@ -219,25 +239,26 @@ impl SigningKey {
             &randomizer,
             &digest,
             honest_counter,
-            &mut Stopwatch::off(),
+            &mut Untimed,
             &mut trace,
         )
     }
 
-    /// Signs, giving each layer the first counter from zero upward that `sum_ok` accepts,
-    /// and times each phase with `stopwatch` into `trace`. Returning only the signature keeps
-    /// one copy of it on the stack, which small devices need.
+    /// Signs, giving each layer the counter and digits that `counter_of` returns for the public
+    /// seed, the layer, the one-time key and the node it signs, and times each phase with
+    /// `stopwatch` into `trace`. Returning only the signature keeps one copy of it on the stack,
+    /// which small devices need.
     fn sign_choosing(
         &self,
         message: &[u8],
-        sum_ok: impl Fn(usize, bool, u32) -> bool,
-        stopwatch: &mut Stopwatch,
+        counter_of: impl Fn(&Node, usize, Position, &Node) -> (u32, wots::Digits),
+        stopwatch: &mut impl Laps,
         trace: &mut SignTrace,
     ) -> [u8; SIGNATURE_BYTES] {
         let (randomizer, digest, tries) = self.randomizer(message);
         trace.randomizer_ns = stopwatch.lap();
         trace.randomizer_tries = tries;
-        self.sign_found(&randomizer, &digest, sum_ok, stopwatch, trace)
+        self.sign_found(&randomizer, &digest, counter_of, stopwatch, trace)
     }
 
     /// [`Self::sign_choosing`] after the randomizer search found `randomizer` and its `digest`.
@@ -245,34 +266,31 @@ impl SigningKey {
         &self,
         randomizer: &Node,
         digest: &MessageDigest,
-        sum_ok: impl Fn(usize, bool, u32) -> bool,
-        stopwatch: &mut Stopwatch,
+        counter_of: impl Fn(&Node, usize, Position, &Node) -> (u32, wots::Digits),
+        stopwatch: &mut impl Laps,
         trace: &mut SignTrace,
     ) -> [u8; SIGNATURE_BYTES] {
         let mut candidate = Zeroizing::new(vec![0; SIGNATURE_BYTES]);
         let mut out = candidate.as_mut_slice();
         append(&mut out, randomizer);
 
-        let mut signed = self.fors_sign(digest, &mut out);
+        // Each FORS leaf secret in turn, wiped when signing ends or unwinds.
+        let mut secret = Zeroizing::new([0; N]);
+        let mut signed = fors_sign(self, digest, field(&mut out), &mut secret);
         trace.fors_ns = stopwatch.lap();
         let mut index = digest.index;
         for layer in 0..HEIGHTS.len() {
             let key = Position::new(layer, index);
-            let (search_ns, tries) = self.wots_sign(
-                key,
-                &signed,
-                |clear, sum| sum_ok(layer, clear, sum),
-                &mut out,
-                stopwatch,
-            );
-            trace.wots_search_ns[layer] = search_ns;
-            trace.wots_tries[layer] = tries;
+            let (counter, digits) = counter_of(&self.hashes.pk_seed, layer, key, &signed);
+            trace.wots_search_ns[layer] = stopwatch.lap();
+            trace.wots_tries[layer] = counter.saturating_add(1);
+            wots_sign(self, key, counter, &digits, field(&mut out));
             trace.wots_chains_ns[layer] = stopwatch.lap();
             let rebuilt;
             let levels = if layer == TOP_LAYER {
                 &self.top
             } else {
-                let (levels, tree) = self.tree(key, 1, stopwatch);
+                let (levels, tree) = tree(self, key, 1, stopwatch);
                 trace.lower_trees[layer] = tree;
                 rebuilt = levels;
                 &rebuilt
@@ -316,38 +334,31 @@ impl SigningKey {
         unreachable!("randomizer counter exhausted")
     }
 
-    /// Appends eighteen FORS proofs and returns the FORS public key.
-    fn fors_sign(&self, digest: &MessageDigest, out: &mut &mut [u8]) -> Node {
-        let key = Position::new(0, digest.index);
-        let mut roots = [[0; N]; FORS_TREES];
-        for (tree, root_slot) in roots.iter_mut().enumerate() {
-            let first = fors::first_leaf(tree);
-            let chosen = digest.fors_leaves[tree];
-            let (tree_root, path) = self.fors_tree(key, first, chosen);
-            append(out, &self.fors_secret(key, first, chosen)[..]);
-            append(out, path.as_flattened());
-            *root_slot = tree_root;
-        }
-        fors::compress_roots(&self.hashes, key, &roots)
-    }
-
-    /// Wipe the selected leaf secret after its last use.
-    fn fors_secret(&self, key: Position, first: u32, leaf: u32) -> Zeroizing<Node> {
-        let address = key.address(Kind::ForsSecret, [key.leaf, 0, first + leaf]);
-        Zeroizing::new(self.hashes.f(address, &self.sk_seed))
+    /// Writes the secret of FORS leaf `index`, counted across all trees, to `secret`. The
+    /// caller wipes it after its last use.
+    fn fors_secret(&self, key: Position, index: u32, secret: &mut Node) {
+        let address = key.address(Kind::ForsSecret, [key.leaf, 0, index]);
+        *secret = self.hashes.f(address, &self.sk_seed);
     }
 
     /// Builds the FORS tree whose first leaf is `first` one leaf at a time, holding one waiting
     /// left node per height instead of every level, and returns its root and the sibling path
     /// of leaf `chosen`, lowest sibling first. It hashes the same nodes at the same addresses as
-    /// building every level, only in a different order, so the output is the same.
-    fn fors_tree(&self, key: Position, first: u32, chosen: u32) -> (Node, [Node; FORS_HEIGHT]) {
+    /// building every level, only in a different order, so the output is the same. `secret`
+    /// holds each leaf secret in turn.
+    fn fors_tree(
+        &self,
+        key: Position,
+        first: u32,
+        chosen: u32,
+        secret: &mut Node,
+    ) -> (Node, [Node; FORS_HEIGHT]) {
         let mut path = [[0; N]; FORS_HEIGHT];
         let mut waiting = [[0; N]; FORS_HEIGHT];
         let mut tree_root = [0; N];
         for leaf in 0..1u32 << FORS_HEIGHT {
-            let secret = self.fors_secret(key, first, leaf);
-            let mut node = self.hashes.f(key.fors_node(0, first + leaf), &secret);
+            self.fors_secret(key, first + leaf, secret);
+            let mut node = self.hashes.f(key.fors_node(0, first + leaf), secret);
             let (mut height, mut index) = (0, leaf);
             loop {
                 if height == FORS_HEIGHT {
@@ -373,137 +384,175 @@ impl SigningKey {
         (tree_root, path)
     }
 
-    fn wots_secret(&self, key: Position, chain: usize) -> Zeroizing<Node> {
+    /// Writes chain `chain` of the one-time key at `key`, from its secret start to step `to`,
+    /// to `value`, by the steps of [`wots::chain`]. Every value below the step a signature
+    /// reveals is secret, so the chain runs in one place: each step overwrites the value before
+    /// it, and the caller owns what remains.
+    fn secret_chain(&self, key: Position, chain: usize, to: u32, value: &mut Node) {
         let address = key.address(Kind::WotsSecret, [key.leaf, chain as u32, 0]);
-        Zeroizing::new(self.hashes.f(address, &self.sk_seed))
-    }
-
-    /// Chain `chain` of the one-time key at `key` from its secret start to step `to`, by the
-    /// steps of [`wots::chain`]. Every value below the step a signature reveals is secret, so the
-    /// value stays in one place that is wiped when it goes out of scope.
-    fn secret_chain(&self, key: Position, chain: usize, to: u32) -> Zeroizing<Node> {
-        let mut value = self.wots_secret(key, chain);
+        *value = self.hashes.f(address, &self.sk_seed);
         for step in 0..to {
             let address = key.address(Kind::WotsChain, [key.leaf, chain as u32, step]);
-            *value = self.hashes.f(address, &value);
+            *value = self.hashes.f(address, value);
         }
-        value
     }
 
     fn wots_public_key(&self, key: Position) -> Node {
-        let endpoints: [Node; WOTS_CHAINS] =
-            core::array::from_fn(|chain| *self.secret_chain(key, chain, WOTS_MAX_DIGIT));
+        let mut endpoints = [[0; N]; WOTS_CHAINS];
+        let mut chain = 0;
+        while chain < WOTS_CHAINS {
+            self.secret_chain(key, chain, WOTS_MAX_DIGIT, &mut endpoints[chain]);
+            chain += 1;
+        }
         wots::compress_endpoints(&self.hashes, key, &endpoints)
     }
 
-    /// Appends the one-time signature of `message` under the key at `key`, trying counters
-    /// from zero until the digit sum satisfies `sum_ok`. The search runs in order on one
-    /// thread, so the honest signer always emits the smallest qualifying counter. A one-time
-    /// key that released a second set of digits would be close to forgeable.
-    ///
-    /// Returns the time the search took by `stopwatch`, and how many counters it tried.
-    fn wots_sign(
-        &self,
-        key: Position,
-        message: &Node,
-        sum_ok: impl Fn(bool, u32) -> bool,
-        out: &mut &mut [u8],
-        stopwatch: &mut Stopwatch,
-    ) -> (u64, u32) {
-        let search = wots::DigitSearch::new(&self.hashes.pk_seed, key, message);
-        let (counter, words) = (0..=u32::MAX)
-            .find_map(|counter| {
-                let counter = counter.to_be_bytes();
-                let (clear, sum, words) = search.try_counter(&counter);
-                #[cfg(test)]
-                crate::log::digit_hash(
-                    &self.hashes.pk_seed,
-                    key,
-                    message,
-                    &counter,
-                    Some((clear && sum == WOTS_DIGIT_SUM, &words)),
-                );
-                sum_ok(clear, sum).then_some((counter, words))
-            })
-            .expect("one-time counter exhausted");
-        let search_ns = stopwatch.lap();
-        append(out, &counter);
-        for (chain, digit) in wots::digits_from_words(&words).into_iter().enumerate() {
-            append(out, &self.secret_chain(key, chain, digit)[..]);
-        }
-        (search_ns, u32::from_be_bytes(counter).saturating_add(1))
+    /// The right sibling at height `height` of the tree at `key`, derived from SK.prf in place
+    /// of the subtree that a regular key omits.
+    fn derived_sibling(&self, key: Position, height: u32) -> Node {
+        let address = key.tree_node(height, 1);
+        let tag = keyed_blake2b_512(
+            &self.sk_prf,
+            &self.hashes.pk_seed,
+            &[PRUNED_NODE_LABEL, &address],
+        );
+        #[cfg(test)]
+        crate::log::keyed(
+            crate::log::Oracle::Sibling,
+            &self.sk_prf[..],
+            &[&self.hashes.pk_seed, PRUNED_NODE_LABEL, &address].concat(),
+            &tag,
+            0,
+        );
+        truncate(&tag)
     }
 
-    /// Build the live part of this tree, then fold in each omitted right sibling, timing each
-    /// of the three with `stopwatch`.
-    fn tree(
-        &self,
-        key: Position,
-        workers: usize,
-        stopwatch: &mut Stopwatch,
-    ) -> (Levels, TreeTrace) {
-        let full = HEIGHTS[key.layer];
-        let live = match self.mode {
-            KeyMode::Regular => LIVE_HEIGHTS[key.layer],
-            KeyMode::Custody => full,
-        };
-        let leaves = self.leaves(key, live, workers);
-        let leaves_ns = stopwatch.lap();
-        let mut levels = merkle_levels(&self.hashes, leaves, |h, i| key.tree_node(h, i));
-        let merkle_ns = stopwatch.lap();
-        for h in live..full {
-            let mut mac = KeyedBlake2b::new(&self.sk_prf[..], &self.public_key[..N]);
-            mac.update(PRUNED_NODE_LABEL);
-            mac.update(&key.tree_node(h as u32, 1));
-            let pair = levels.last_mut().unwrap();
-            let mut tag = [0; 64];
-            mac.finalize_into(&mut tag);
-            #[cfg(test)]
-            mac.log(crate::log::Oracle::Sibling, &tag, 0);
-            pair.push(tag[..N].try_into().unwrap());
-            let parent = self
-                .hashes
-                .h(key.tree_node(h as u32 + 1, 0), &pair[0], &pair[1]);
-            levels.push(vec![parent]);
-        }
-        let trace = TreeTrace {
-            leaves_ns,
-            merkle_ns,
-            pruned_ns: stopwatch.lap(),
-        };
-        (levels, trace)
-    }
+    /// The one-time public keys of the first `2^height` leaves of the tree at `key`.
     fn leaves(&self, key: Position, height: usize, workers: usize) -> Vec<Node> {
         let mut leaves = vec![[0; N]; 1 << height];
-        let fill = |start: usize, chunk: &mut [Node]| {
-            for (offset, node) in chunk.iter_mut().enumerate() {
-                *node = self.wots_public_key(Position {
-                    leaf: (start + offset) as u32,
-                    ..key
-                });
-            }
-        };
         #[cfg(feature = "std")]
         if workers > 1 {
             let chunk_size = leaves.len().div_ceil(workers);
             std::thread::scope(|scope| {
                 for (i, chunk) in leaves.chunks_mut(chunk_size).enumerate() {
-                    scope.spawn(move || fill(i * chunk_size, chunk));
+                    scope.spawn(move || self.fill_leaves(key, i * chunk_size, chunk));
                 }
             });
             return leaves;
         }
         #[cfg(not(feature = "std"))]
         let _ = workers;
-        fill(0, &mut leaves);
+        self.fill_leaves(key, 0, &mut leaves);
         leaves
+    }
+
+    /// Writes the one-time public keys of leaves `start`, `start + 1`, … of the tree at `key`
+    /// to `chunk`.
+    fn fill_leaves(&self, key: Position, start: usize, chunk: &mut [Node]) {
+        let mut offset = 0;
+        while offset < chunk.len() {
+            chunk[offset] = self.wots_public_key(Position {
+                leaf: (start + offset) as u32,
+                ..key
+            });
+            offset += 1;
+        }
     }
 }
 
-/// The rule an honest signer applies in every layer: the leading bit clear and the digits at
-/// the required sum.
-fn honest_counter(_layer: usize, clear: bool, sum: u32) -> bool {
-    clear && sum == WOTS_DIGIT_SUM
+/// Writes the eighteen FORS proofs to `out` and returns the FORS public key. `secret` holds
+/// each leaf secret in turn, and the caller wipes it.
+fn fors_sign(
+    signer: &SigningKey,
+    digest: &MessageDigest,
+    out: &mut [u8; FORS_BYTES],
+    secret: &mut Node,
+) -> Node {
+    let key = Position::new(0, digest.index);
+    let mut roots = [[0; N]; FORS_TREES];
+    for tree in 0..FORS_TREES {
+        let first = fors::first_leaf(tree);
+        let chosen = digest.fors_leaves[tree];
+        let (tree_root, path) = signer.fors_tree(key, first, chosen, secret);
+        let proof = tree * FORS_PROOF_BYTES;
+        signer.fors_secret(key, first + chosen, secret);
+        out[proof..proof + N].copy_from_slice(secret);
+        let mut height = 0;
+        while height < FORS_HEIGHT {
+            let sibling = proof + (1 + height) * N;
+            out[sibling..sibling + N].copy_from_slice(&path[height]);
+            height += 1;
+        }
+        roots[tree] = tree_root;
+    }
+    fors::compress_roots(&signer.hashes, key, &roots)
+}
+
+/// Writes the one-time signature with `counter` and its `digits` under the key at `key` to
+/// `out`: the counter, then each chain advanced from its secret start by its digit. The
+/// chains run in place in the signature buffer, which is wiped unless signing completes.
+fn wots_sign(
+    signer: &SigningKey,
+    key: Position,
+    counter: u32,
+    digits: &wots::Digits,
+    out: &mut [u8; WOTS_BYTES],
+) {
+    out[..WOTS_COUNTER_BYTES].copy_from_slice(&counter.to_be_bytes());
+    let mut chain = 0;
+    while chain < WOTS_CHAINS {
+        let start = WOTS_COUNTER_BYTES + chain * N;
+        let value = (&mut out[start..start + N]).try_into().unwrap();
+        signer.secret_chain(key, chain, digits[chain], value);
+        chain += 1;
+    }
+}
+
+/// Build the live part of this tree, then fold in each omitted right sibling, timing each
+/// of the three with `stopwatch`.
+fn tree(
+    signer: &SigningKey,
+    key: Position,
+    workers: usize,
+    stopwatch: &mut impl Laps,
+) -> (Levels, TreeTrace) {
+    let full = HEIGHTS[key.layer];
+    let live = match signer.mode {
+        KeyMode::Regular => LIVE_HEIGHTS[key.layer],
+        KeyMode::Custody => full,
+    };
+    let leaves = signer.leaves(key, live, workers);
+    let leaves_ns = stopwatch.lap();
+    let mut levels = merkle_levels(&signer.hashes, leaves, |h, i| key.tree_node(h, i));
+    let merkle_ns = stopwatch.lap();
+    for h in live..full {
+        let sibling = signer.derived_sibling(key, h as u32);
+        let top = levels.len() - 1;
+        levels[top].push(sibling);
+        let parent = signer.hashes.h(
+            key.tree_node(h as u32 + 1, 0),
+            &levels[top][0],
+            &levels[top][1],
+        );
+        levels.push(Vec::from([parent]));
+    }
+    let trace = TreeTrace {
+        leaves_ns,
+        merkle_ns,
+        pruned_ns: stopwatch.lap(),
+    };
+    (levels, trace)
+}
+
+/// The counter of an honest signer in every layer: the smallest one whose digit hash of `node`
+/// qualifies under the one-time key at `key`, with the digits of that digit hash.
+fn honest_counter(
+    pk_seed: &Node,
+    _layer: usize,
+    key: Position,
+    node: &Node,
+) -> (u32, wots::Digits) {
+    wots::smallest_counter(pk_seed, key, node)
 }
 
 /// The threads a custody build uses: every available CPU.
@@ -532,23 +581,30 @@ impl Drop for SigningKey {
     }
 }
 
+/// Every level of the Merkle tree over `leaves`, whose number is a power of two.
+/// `address_at(height, index)` addresses the parent at that height.
 fn merkle_levels(
     hashes: &Hashes,
     leaves: Vec<Node>,
     address_at: impl Fn(u32, u32) -> Address,
 ) -> Levels {
-    let mut levels = vec![leaves];
-    for height in 1.. {
+    let mut levels = Vec::from([leaves]);
+    let mut height = 1;
+    loop {
         let below = &levels[levels.len() - 1];
         if below.len() == 1 {
             break;
         }
-        let parents = below
-            .chunks_exact(2)
-            .zip(0..)
-            .map(|(pair, index)| hashes.h(address_at(height, index), &pair[0], &pair[1]))
-            .collect();
+        let mut parents = Vec::with_capacity(below.len() / 2);
+        for index in 0..below.len() / 2 {
+            parents.push(hashes.h(
+                address_at(height, index as u32),
+                &below[2 * index],
+                &below[2 * index + 1],
+            ));
+        }
         levels.push(parents);
+        height += 1;
     }
     levels
 }
@@ -593,7 +649,7 @@ mod tests {
                 &mut secret,
                 [0; N],
                 default_workers,
-                || panic!("clock failed"),
+                || -> Untimed { panic!("clock failed") },
             )
         }));
         assert!(result.is_err());
@@ -608,9 +664,10 @@ mod tests {
         for (tree, index) in [(0, 0x1234_5678), (FORS_TREES - 1, 0xffff_ff00)] {
             let position = Position::new(0, index);
             let first = fors::first_leaf(tree);
+            let mut secret = [0; N];
             let leaves = (0..1 << FORS_HEIGHT)
                 .map(|leaf| {
-                    let secret = key.fors_secret(position, first, leaf);
+                    key.fors_secret(position, first + leaf, &mut secret);
                     key.hashes.f(position.fors_node(0, first + leaf), &secret)
                 })
                 .collect();
@@ -618,7 +675,7 @@ mod tests {
                 position.fors_node(height, (first >> height) + index)
             });
             for chosen in 0..1 << FORS_HEIGHT {
-                let (tree_root, path) = key.fors_tree(position, first, chosen);
+                let (tree_root, path) = key.fors_tree(position, first, chosen, &mut secret);
                 assert_eq!(tree_root, *root(&levels), "leaf {chosen}");
                 assert!(
                     path.iter().eq(sibling_path(&levels, chosen)),

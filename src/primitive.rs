@@ -1,5 +1,6 @@
-//! The BLAKE2 calls that verification makes. This module is the opaque BLAKE2 boundary of the
-//! refinement proof: `fv/Refinement/README.md` states what each function computes.
+//! The BLAKE2 calls that verification makes, and those of the signer's counter search and derived
+//! siblings. This module is the opaque BLAKE2 boundary of the refinement proof:
+//! `fv/Refinement/README.md` states what each function computes.
 use crate::params::N;
 use blake2::{
     digest::{
@@ -66,4 +67,39 @@ pub(crate) fn blake2s_256(parts: &[&[u8]]) -> [u8; 32] {
         hasher.update(part);
     }
     hasher.finalize().into()
+}
+
+/// A BLAKE2s-256 state that has absorbed a prefix. The signer's counter search hashes one prefix
+/// with every counter it tries, so the compressions of the prefix run once.
+#[cfg(feature = "sign")]
+pub(crate) struct Prefixed(Blake2s256);
+
+#[cfg(feature = "sign")]
+impl Prefixed {
+    /// The state after the concatenation of `parts`.
+    pub(crate) fn new(parts: &[&[u8]]) -> Self {
+        let mut hasher = Blake2s256::new();
+        for part in parts {
+            hasher.update(part);
+        }
+        Self(hasher)
+    }
+
+    /// BLAKE2s-256 of the prefix followed by `suffix`.
+    #[inline(always)]
+    pub(crate) fn finish(&self, suffix: &[u8]) -> [u8; 32] {
+        self.0.clone().chain_update(suffix).finalize().into()
+    }
+}
+
+/// BLAKE2b-512 with the 20-byte `key`, of `seed` followed by the concatenation of `parts`.
+#[cfg(feature = "sign")]
+pub(crate) fn keyed_blake2b_512(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) -> [u8; 64] {
+    let mut mac = crate::backend::KeyedBlake2b::new(key, seed);
+    for part in parts {
+        mac.update(part);
+    }
+    let mut tag = [0; 64];
+    mac.finalize_into(&mut tag);
+    tag
 }
