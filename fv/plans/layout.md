@@ -58,6 +58,9 @@ fv/
     Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every evaluation) with their rules
     Calls.lean               -- honest and forged calls of F, H and T; `structureAt`
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
+    Quiet.lean               -- the logged run of a natural computation: `quietLogging`, `Natural.logs_of_congr`, `Natural.logs_value`
+    DigitCalls.lean          -- the digit-hash evaluations of key generation, the honest structure and `sign`: `AgreeOffG`, `DigitOk`
+    MsgCalls.lean            -- the randomizer, I and D evaluations of key generation, the honest structure and `sign`: `AgreeOffMsg`, `MsgOk`
     SiblingCalls.lean        -- no honest call of H at the address of a derived sibling
     HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events
     ForgedTrace.lean         -- verification evaluates the forged calls of the collision events
@@ -83,7 +86,7 @@ fv/
     CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history (generic, proof-coverage.md)
     CoveragePairs.lean       -- a fresh answer that hits an older entry of the log (generic, proof-coverage.md)
     CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
-    CoverageCalls.lean       -- the randomizer, I and D calls of key generation, the honest structure and `sign`
+    CoverageCalls.lean       -- a cache that settles `sign` holds the randomizer, I and D points of counter 0
     CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
     CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
     CoverageRegularLemma.lean  -- coverage by a history that keeps only the live honest digests (generic); NUM2 with live positions

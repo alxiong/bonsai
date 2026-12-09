@@ -26,7 +26,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Coverage
 
 namespace Coverage
 
@@ -266,7 +266,7 @@ theorem regInv_sign (hmode : sk.mode = .regular) (h : RegInv sk signed s) (M : B
       obtain ⟨q, hq, hqp⟩ := (natural_signingOracle sk M).sampled_mem_trace hrun hf
         (hown _ he).2 hsome
       rw [trace_map] at hq
-      obtain ⟨c, hlt, hcase⟩ := msg_sign (tableOf z.2.cache) sk M q hq (by rw [hqp]; exact hm)
+      obtain ⟨c, hlt, hcase⟩ := msg_sign (Hashes.ofTable (tableOf z.2.cache)) sk M q hq (by rw [hqp]; exact hm)
       -- the values of a cached candidate under the table
       have hval : ∀ c' y x d, Cand sk z.2 M c' y x d →
           candidateR (Hashes.ofTable (tableOf z.2.cache)) sk M c' = first20 y ∧

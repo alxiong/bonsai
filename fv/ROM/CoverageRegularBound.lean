@@ -35,7 +35,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Numerics.Num2
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Numerics.Num2 Bonsai.Coverage
 
 theorem length_allPositions : allPositions.length = 2 ^ 32 := by
   unfold allPositions
@@ -287,12 +287,12 @@ theorem regInv_prefix {y : (Vector UInt8 40 × Node × SecretKey) × OwnedCache 
     rcases he with h | h | h
     · obtain ⟨t, ht, htp⟩ := (natural_honestStructure sk).sampled_mem_trace hprun hf
         (hownp _ h).2 (hsound.logged _ he')
-      have := not_msg_structureOn (tableOf s₁'.cache) sk.toSeeds allPositions t ht
+      have := not_msg_structureOn (Hashes.ofTable (tableOf s₁'.cache)) sk.toSeeds allPositions t ht
       rwa [htp] at this
     · obtain ⟨t, ht, htp⟩ := (natural_keyGen K S .regular).sampled_mem_trace hkrun
         (agreesWithFn_of_le hle hf) (hownk _ h).2
         (hs₁.logged _ (by rw [hextk]; exact List.mem_append_left _ h))
-      have := not_msg_keyGen (tableOf s₁'.cache) K S .regular t ht
+      have := not_msg_keyGen (Hashes.ofTable (tableOf s₁'.cache)) K S .regular t ht
       rwa [htp, ← hS] at this
     · simp [OwnedCache.empty] at h
   refine ⟨hmode, hS, ⟨hsound, fun o p hmem _ hm => ?_, by simp, fun p hmem hm => ?_⟩, hcount, ?_⟩

@@ -28,7 +28,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Coverage
 
 namespace Coverage
 

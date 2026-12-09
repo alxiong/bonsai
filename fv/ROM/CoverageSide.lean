@@ -36,7 +36,7 @@ open OracleSpec OracleComp ENNReal
 
 namespace ROM
 
-open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai
+open Surface Surface.Spec Surface.Oracle Surface.Games Bonsai Bonsai.Coverage
 
 namespace Coverage
 
@@ -259,7 +259,7 @@ theorem signInv_sign (hmode : sk.mode = .custody) {signed : List Bytes}
     obtain ⟨q, hq, hqp⟩ := (natural_signingOracle sk M).sampled_mem_trace hrun hf
       (hown e he).2 hsome
     rw [trace_map] at hq
-    have h3 := msg_sign_custody (tableOf z.2.cache) sk hmode M q hq (by rw [hqp]; exact hm)
+    have h3 := msg_sign_custody (Hashes.ofTable (tableOf z.2.cache)) sk hmode M q hq (by rw [hqp]; exact hm)
     rw [randomizer_ofTable, hfy, I_ofTable, hfx, hqp] at h3
     exact h3
   have hsignext : ∀ e ∈ ext, e.1 = Owner.sign := fun e he => (hown e he).1
@@ -411,14 +411,14 @@ theorem run_facts {z : Transcript × OwnedCache Owner hashSpec}
     · obtain ⟨q, hq, hqp⟩ := (natural_honestStructure sk).sampled_mem_trace hprun
         (agreesWithFn_of_le (h23.trans h34) hf) (hownp _ h).2
         (hs₁'.logged _ (by rw [hextp]; exact List.mem_append_left _ h))
-      have := not_msg_structureOn (tableOf s₃.cache) sk.toSeeds allPositions q hq
+      have := not_msg_structureOn (Hashes.ofTable (tableOf s₃.cache)) sk.toSeeds allPositions q hq
       rw [hqp] at this
       rw [show sk.toSeeds.S = sk.S from rfl, hm] at this
       cases this
     · obtain ⟨q, hq, hqp⟩ := (natural_keyGen K S .custody).sampled_mem_trace hkrun
         (agreesWithFn_of_le (h12.trans (h23.trans h34)) hf) (hownk _ h).2
         (hs₁.logged _ (by rw [hextk]; exact List.mem_append_left _ h))
-      have := not_msg_keyGen (tableOf s₃.cache) K S .custody q hq
+      have := not_msg_keyGen (Hashes.ofTable (tableOf s₃.cache)) K S .custody q hq
       rw [hqp, ← hS, hm] at this
       cases this
     · simp [OwnedCache.empty] at h
