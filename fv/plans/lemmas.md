@@ -34,9 +34,9 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 | ID | Statement | Origin |
 | --- | --- | --- |
 | PROB1 | Rejection sampling. The first qualifying element of an i.i.d. uniform sequence is uniform on the qualifying set and independent of the number of rejections. This covers the regular randomizer, the WOTS+C counters, and the leakage statement in [side channels](side-channels.md). | [PR7] `SignerGrinding`, generalized |
-| PROB2 | Exhausted searches: $(1 - p)^{2^{32}}$ per search, with a union bound over searches. This is the probability that `sign` returns `none` ([hypotheses on signers and game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). | new |
+| PROB2 | Exhausted searches: a search whose $2^{32}$ points are fixed in advance and fresh fails with probability $(1 - p)^{2^{32}}$ (`ROM.prEvent_allFail_le_of_fresh`; `Bonsai.Prob.prEvent_forall_uniformSample` for independent draws). Proven form: the node that a one-time key signs is not fixed in advance, so the bound is a union over all path positions ($2^{32} \cdot 3$ one-time keys) and all $2^{160}$ possible signed nodes, $2^{194} \cdot (1 - p)^{2^{32}} \le 2^{-1496310}$. It bounds the residual event `searchExhausted` in both key modes (`ROM.prEvent_residualWin_searchExhausted_le`) and a custody signing query answered with `none` (`ROM.prEvent_signed_none_le_of_custody`) ([hypotheses on signers and game semantics](assumptions.md#hypotheses-on-signers-and-game-semantics)). The randomizer search of a regular key as a sequential search is not proven. | new |
 | PROB3 | ITSR-live: a regular signer reveals FORS secrets only at the $2^{23}$ live positions; a forgery at a non-live position has no revealed secrets. | [PR7] `IndependentViews`, `Coverage` |
-| PROB4 | WOTS+C acceptance: $p = \tfrac12 \lvert S_{53,8,232} \rvert / 8^{53}$, with $\lvert S \rvert$ computed exactly. | [BLINCS] `wotsSliceCard`, generalized to base 8 |
+| PROB4 | WOTS+C acceptance: $p = \tfrac12 \lvert S_{53,8,232} \rvert / 8^{53}$, with $\lvert S \rvert$ computed exactly. Proven: a uniform digit hash qualifies with probability exactly $\lvert S_{53,8,232} \rvert / 2^{160}$ (`Bonsai.Prob.prEvent_qualifies`). | [BLINCS] `wotsSliceCard`, generalized to base 8 |
 | PROB5 | Two-stage digest: coverage for $D \circ I$ is at most coverage for a random function with 212 output bits, plus $q^2/2^{513}$. | new |
 | PROB6 | Game-hop and union-bound algebra. | [BLINCS] `StandardModel`, VCVio |
 
@@ -59,7 +59,7 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 | --- | --- | --- |
 | NUM1 | Exact WOTS+C acceptance probability, $\lvert S_{53,8,232} \rvert / 2^{160}$, and the expected trials per layer: $4140.62 < 1/p < 4140.63$. | new |
 | NUM2 | In the ideal signing experiment, the expected fraction of digests covered by revealed secrets is at most $2^{-160}$ at $2^{21}$ signatures (regular, with live positions) and at $2^{28}$ (custody). Method: $X^{18}/2^{180}$ per position, factorial moments, Poisson comparison ([FORS coverage](proof-coverage.md)). Certified values: $2^{-163.48}$ (custody) and $2^{-162.70}$ (regular). | [PR7] `Statement.lean`, ported |
-| NUM3 | The constants $c$, $c_0$ and $\eta$ of each finish, for both modes. | new |
+| NUM3 | The constants $c$, $c_0$ and $\eta$ of each finish, for both modes. Proven (`Numerics.Num3`): the exhaustion constants $(1 - p)^{2^{32}} \le 2^{-N}$ with $N = 1496504$ for a one-time counter search and $(1 - 2^{-9})^{2^{32}} \le 2^{-N'}$ with $N' = 12098499$ for the randomizer search of a regular key, and the contribution $2^{-1496310}$ of the exhausted searches to $\eta$ (`ROM.prEvent_residualWin_searchExhausted_le`). The constants $c$ and $c_0$ of each finish are open. | new |
 
 ## Functional theorems
 
