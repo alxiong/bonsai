@@ -160,13 +160,13 @@ fv/
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
-    Extracted/               -- the generated Lean model of the verifier and of the honest signer (sign::sign_honest)
+    Extracted/               -- the generated Lean model of the verifier, of the honest signer (sign::sign_honest) and of the key assembly (sign::with_seeds, sign::prepare_top)
       FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
     Refinement/              -- the statements, the conversions and the proofs, one file per Rust module
       Bytes.lean             -- conversions between Aeneas and Surface byte types
       Values.lean            -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface/Spec
       Statement.lean         -- the statement VerifyRefines, with no proof
-      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines and the target SignRefines, with no proof
+      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines and KeyBuildRefines, with no proof
       Convert.lean           -- relations of positions and hashes; lemmas about Surface/Spec
       Hash.lean  Wots.lean  Fors.lean   -- one lemma per extracted function of src/hash.rs, src/wots.rs, src/fors.rs
       Verify.lean            -- src/verify.rs and the theorem verify_refines
@@ -179,7 +179,10 @@ fv/
       SignBytes.lean         -- src/sign.rs: the bytes of a one-time signature
       Paths.lean             -- the paths of the specification's trees node by node; write_path
       Randomizer.lean        -- src/sign.rs: the randomizer search and findRandomizer
-      Audit.lean             -- #refinement_release: the release check of the four theorems and the no-axiom check (review-guide.md, CI)
+      SignLayers.lean        -- src/sign.rs: the loop of sign_found over the three layers
+      Sign.lean              -- src/sign.rs: sign_found, sign_message, sign_honest; sign_refines (RB-SIGN step 3)
+      KeyBuild.lean          -- src/sign.rs: with_seeds, prepare_top; key_build_refines
+      Audit.lean             -- #refinement_release: the release check of the six theorems and the no-axiom check (review-guide.md, CI)
 ```
 
 Lake libraries:

@@ -641,3 +641,19 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Bonsai.Logs` takes the type of the log entries as an implicit argument, and `Follows P x y` is `Logs P x (· = y.run)` at the entry type `CellRead`. `Bonsai.RoleSim H H' S` states the agreement on the roles G, H, T, I and D and holds the eight lemmas; `Sim` and `PubSim` extend it.
 - **Reason:** in both cases the second copy was the first at another type or with more fields.
 - **Plan file updated:** yes, [layout.md](layout.md).
+
+## Signer refinement: step 3 is proven for the function that writes the signature
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) stated step 3 of RB-SIGN for `SigningKey::sign`, and had `Refinement.SignRefines` as a target with no proof.
+- **Implementation:** `Refinement.sign_refines : Refinement.SignRefines` (`Refinement/Refinement/Sign.lean`, with `SignLayers.lean`) is about `sign::sign_honest`, which writes the signature that `SigningKey::sign` returns, for every key that satisfies `KeyBuilt`. The bytes are compared through `Signature.decode`. A panic of the Rust signer is a failed assertion of the model, and the proof states both outcomes of `sign_found` with one predicate, `ReturnsOrAsserts`. The statements `SignRefines` and `KeyBuilt` are unchanged. `SigningKey::sign` passes the key and a zeroed buffer to `sign_honest` and returns the buffer; that call is read from the source.
+- **Reason:** `SigningKey::sign` holds the buffer and the slot for secrets in `Zeroizing`, which Aeneas does not translate, and is a method, which Charon does not take as a root. The lemmas of the Aeneas library are about models that return, and `sign_found` fails an assertion when a counter search is exhausted.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-full-signer).
+
+## Signer refinement: `SigningKey::build` assembles the key through two extracted functions
+
+- **Date:** 2026-12-09.
+- **Plan:** [rust-refinement.md](rust-refinement.md) left the relation of `KeyBuilt` to `SigningKey::build` open, with the seed derivation and the threaded leaves as its two obstacles.
+- **Implementation:** `SigningKey::build` calls two free functions of `src/sign.rs`: `with_seeds` makes the key from the mode, the two seeds and the public seed, and `prepare_top` builds the top tree, keeps its levels and writes its root to the public key. `extract.sh` takes both as roots. `Refinement.key_build_refines : Refinement.KeyBuildRefines` (`Refinement/Refinement/KeyBuild.lean`) states that the key they return satisfies `KeyBuilt`, and that it is the key of `Surface.Spec.Concrete.keyGen` if the seeds are those of `deriveSeeds`. `derive_secrets` is unchanged and outside the extraction, and so are the threads of the custody build with the `std` feature.
+- **Reason:** the body of `build` held closures, the wiped input `SecretInput` and `Zeroizing`, none of which translate, around a tail that does. The split moves no secret: the seeds are wiped at the same point, before the top tree is built. Keys, signatures and `vectors/` are byte-identical, and the time of key setup is unchanged. A boundary function for the seed derivation needs BLAKE2b-512 with a 40-byte key that writes into a wiped slot, a change to how the secrets of key generation are held; it is not made.
+- **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-full-signer).
