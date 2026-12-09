@@ -1,15 +1,13 @@
 import ROM.CollisionBound
 import Surface.Statements
-import Roadmap.Attr
 
 /-!
 # Direct finish
 
-The assembly of the direct finish (milestone S): the advantage is at most the bound of the
-collision classes of F, H and T plus the bounds of the residual events of the extraction theorem.
+The run of the direct finish (milestone S), and the extraction theorem on it: a winning run shows
+a collision of F, H or T or a residual event.
 
-Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean); `fv/plans/roadblocks.md`
-(mechanism: the pending register).
+Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean; the assembly).
 
 - `directRun mode A` is the instrumented experiment of the direct finish: the honest structure of
   all positions is computed before the adversary runs, and there is no completion phase.
@@ -19,18 +17,12 @@ Plan: `fv/plans/proof-direct.md` (direct finish; organization in Lean); `fv/plan
   the given kind (`Bonsai.ResidualEvent`) against the honest structure of the key.
 - `collisionWin_or_residualWin`: every winning run shows a collision of F, H or T
   (`ROM.CollisionWin`) or a residual event. It is `Bonsai.extraction_keyGen` on the run.
-- `Pending mode b` is the hypothesis of the assembly: for each kind of residual event the bound
-  `b kind q qs` on the probability of `ResidualWin kind`. In custody mode the kind
-  `siblingPreimage` needs no bound. The collision classes of F, H and T are proven in both key
-  modes (`ROM.prEvent_collisionWin_le`) and are no part of it.
-- `direct_bound`: from `Pending mode b`, `Statements.Bound mode 1 0 η` with
-  `η q qs = Σ kind, b kind q qs`. `direct_bound_linear` moves the parts of the pending bounds
-  that are multiples of `q / 2^160` into the constant `c`.
+- `not_residualWin_siblingPreimage`: a custody key shows no residual event of the kind
+  `siblingPreimage`.
 
-`Pending` is a hypothesis, not a theorem: no statement here is assumed. The modules above this
-one prove or reduce the bound of one kind each (`ROM/Digit.lean`, `ROM/Exhaustion.lean`,
-`ROM/HiddenQueries.lean`, `ROM/SecretsSplit.lean`), and `fv/Pending.lean` assembles them with the
-statements that are still open (`fv/plans/roadblocks.md`).
+The collision classes are bounded in `ROM/CollisionBound.lean`, and the modules above this one
+bound the residual events (`ROM/Digit.lean`, `ROM/Exhaustion.lean`, `ROM/Sibling.lean`,
+`ROM/HiddenBound.lean`, `ROM/CoverageBound.lean`). `fv/Pending.lean` adds the bounds.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -150,76 +142,5 @@ theorem not_residualWin_siblingPreimage {z : Transcript × OwnedCache Owner hash
   rfl
 
 end Assembly
-
-/-! ## The pending register and the bound -/
-
-/-- **The bounds of the residual events**, for a key of mode `mode` and bounds `b kind q qs`: the
-hypothesis of the assembly. The field is a bound on an event of `directRun mode A`, for every
-adversary of cost at most `q` with at most `qs` signing queries within the budget of the mode.
-
-The kinds, with the event class of `fv/plans/proof-direct.md` that bounds each:
-
-- `digitCollision`: a second preimage of the accepted honest digit hash (a designated target);
-- `searchExhausted`: an exhausted honest counter search on the path of the forgery (PROB2);
-- `hiddenChainValue`: a preimage with a hidden honest input, a chain value below the revealed
-  digit (R2);
-- `secretsHonest`: every FORS secret of the forgery is honest: a hidden FORS secret (R2), or all
-  of them revealed by signing answers (FORS coverage, B3);
-- `siblingPreimage`: regular keys only, the preimage of a derived sibling (L3P). -/
-structure Pending (mode : Mode) (b : ResidualKind → ℕ → ℕ → ℝ≥0∞) : Prop where
-  /-- The probability that the adversary wins by a residual event of each kind. In custody mode
-  the kind `siblingPreimage` is not needed. -/
-  residual : ∀ kind : ResidualKind, (mode = .custody → kind ≠ .siblingPreimage) →
-    ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
-      Pr{let z ← directRun mode A}[ResidualWin kind z] ≤ b kind q qs
-
-/-- **The advantage, from the pending bounds.** The advantage is at most the bound `q / 2^160` of
-the collision classes of F, H and T plus the bounds of the residual events. -/
-theorem advantage_le_of_pending {mode : Mode} {b : ResidualKind → ℕ → ℕ → ℝ≥0∞}
-    (hp : Pending mode b) (A : Adversary) (q qs : ℕ) (hs : SignerHyp mode qs)
-    (hA : A.QueryBound q qs) :
-    advantage mode A ≤ q / 2 ^ 160 + ∑ kind, b kind q qs := by
-  rw [advantage_eq_prEvent_instrumented mode A
-    (fun sk => honestStructure sk (OracleComp gameSpec) Hashes.oracle) fun _ => pure ()]
-  have hcoll : Pr{let z ← directRun mode A}[CollisionWin z] ≤ q / 2 ^ 160 :=
-    prEvent_collisionWin_le hA
-  have hres : ∀ kind, Pr{let z ← directRun mode A}[ResidualWin kind z] ≤ b kind q qs := by
-    intro kind
-    by_cases hk : mode = .custody → kind ≠ .siblingPreimage
-    · exact hp.residual kind hk A q qs hs hA
-    · simp only [Classical.not_imp, not_not] at hk
-      obtain ⟨rfl, rfl⟩ := hk
-      exact (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz =>
-        not_residualWin_siblingPreimage hz).le.trans zero_le
-  calc Pr{let z ← directRun mode A}[z.1.wins = true]
-      ≤ Pr{let z ← directRun mode A}[CollisionWin z ∨ ∃ kind, ResidualWin kind z] :=
-        prEvent_mono_of_support _ _ _ fun z hz hwin => collisionWin_or_residualWin hz hwin
-    _ ≤ Pr{let z ← directRun mode A}[CollisionWin z] +
-          Pr{let z ← directRun mode A}[∃ kind, ResidualWin kind z] := prEvent_or_le _ _ _
-    _ ≤ q / 2 ^ 160 + ∑ kind, b kind q qs :=
-        add_le_add hcoll ((prEvent_exists_le _ _).trans (Finset.sum_le_sum fun kind _ => hres kind))
-
-/-- **The direct bound, from the pending register.** With the residual events bounded by
-`b kind q qs`, a key of mode `mode` satisfies the EU-CMA bound with `c = 1`, `c₀ = 0` and
-`η q qs = Σ kind, b kind q qs`. -/
-@[roadmap "DIRECT"]
-theorem direct_bound (mode : Mode) (b : ResidualKind → ℕ → ℕ → ℝ≥0∞) (hp : Pending mode b) :
-    Statements.Bound mode 1 0 fun q qs => ∑ kind, b kind q qs := by
-  intro A q qs hs hA
-  simpa using advantage_le_of_pending hp A q qs hs hA
-
-/-- **The direct bound with per-kind constants.** If the bound of each kind of residual event is
-at most `c kind * q / 2^160 + η kind q qs`, then a key of mode `mode` satisfies the EU-CMA bound
-with the constant `1 + Σ kind, c kind`, `c₀ = 0` and the lower-order term `Σ kind, η kind q qs`.
-The summand 1 is the constant of the collision classes of F, H and T together. -/
-theorem direct_bound_linear (mode : Mode) (b : ResidualKind → ℕ → ℕ → ℝ≥0∞)
-    (hp : Pending mode b) (c : ResidualKind → ℝ≥0∞) (η : ResidualKind → ℕ → ℕ → ℝ≥0∞)
-    (hb : ∀ kind q qs, b kind q qs ≤ c kind * q / 2 ^ 160 + η kind q qs) :
-    Statements.Bound mode (1 + ∑ kind, c kind) 0 fun q qs => ∑ kind, η kind q qs := by
-  intro A q qs hs hA
-  refine (advantage_le_of_pending hp A q qs hs hA).trans
-    ((add_le_add le_rfl (Finset.sum_le_sum fun kind _ => hb kind q qs)).trans (le_of_eq ?_))
-  simp only [Finset.sum_add_distrib, div_eq_mul_inv, ← Finset.sum_mul, add_zero, add_mul,
-    one_mul, add_assoc]
 
 end ROM

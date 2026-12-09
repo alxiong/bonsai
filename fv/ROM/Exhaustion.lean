@@ -15,8 +15,7 @@ semantics); `fv/plans/proof-direct.md` (the residual event `searchExhausted`).
 
 - `prEvent_residualWin_searchExhausted_le`: in the run of the direct finish (`ROM.directRun`),
   for every adversary and both key modes, the probability that the adversary wins by the residual
-  event `Bonsai.ResidualKind.searchExhausted` is at most `1 / 2^1496310`. It has no hypothesis:
-  it is the field `residual` of `ROM.Pending` at the kind `searchExhausted`.
+  event `Bonsai.ResidualKind.searchExhausted` is at most `1 / 2^1496310`. It has no hypothesis.
 - `prEvent_signed_none_le_of_custody`: for a custody key, in the instrumented experiment with any
   honest phases, the probability that some signing query is answered with `none` is at most
   `1 / 2^1496310`.
@@ -794,8 +793,7 @@ theorem someSearchExhausted_of_residualWin {z : Transcript × OwnedCache Owner h
 /-- **The exhausted searches of the direct finish (PROB2; the residual event
 `searchExhausted`).** For every adversary and both key modes, in the run of the direct finish the
 probability that the adversary wins by an exhausted honest counter search on the path of its
-forgery is at most `1 / 2^1496310`. This is the field `residual` of `ROM.Pending` at the kind
-`searchExhausted`, with a bound that does not depend on `q` or `qs`. -/
+forgery is at most `1 / 2^1496310`. The bound does not depend on `q` or `qs`. -/
 @[roadmap "PROB2"]
 theorem prEvent_residualWin_searchExhausted_le (mode : Mode) (A : Adversary) :
     Pr{let z ← directRun mode A}[ResidualWin .searchExhausted z] ≤ 1 / 2 ^ exhaustionBits :=

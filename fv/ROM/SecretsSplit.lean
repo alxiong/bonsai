@@ -10,7 +10,7 @@ coverage, B3), or the forgery contains an honest FORS secret that no signing ans
 hidden input, R2).
 
 Plan: `fv/plans/proof-direct.md` (the game sequence, hops G2 → G3 and G4; the assembly;
-statements still to prove); `fv/plans/proof-coverage.md`; `fv/plans/roadblocks.md` (RB-B3,
+the hidden-input events); `fv/plans/proof-coverage.md`; `fv/plans/roadblocks.md` (RB-B3,
 RB-R2).
 
 - `runDigests z` are the digests of the answered signing queries of the run `z`, under the table
@@ -21,9 +21,12 @@ RB-R2).
 - `UnrevealedWin z`: the adversary wins, and some FORS secret of its signature is the honest
   secret at a leaf that the signing history does not reveal.
 - `coveredWin_or_unrevealedWin`: the residual event `secretsHonest` gives one of the two.
-- `CoverageBound mode b` and `UnrevealedBound mode b` are the two statements that are not proven,
-  as propositions; `residual_secretsHonest_le` derives from them the field `residual` of
-  `ROM.Pending` at the kind `secretsHonest`, with the sum of the two bounds.
+- `CoverageBound mode b` and `UnrevealedBound mode b` are the bounds on the two events, as
+  propositions. The first is proven for custody keys (`ROM.coverageBound_custody`) and open for
+  regular keys. The assembly bounds `UnrevealedWin` together with the hidden chain values, in both
+  key modes (`ROM.prEvent_hiddenWin_le`).
+- `residual_secretsHonest_le` bounds the residual event `secretsHonest` by the sum of the two
+  bounds.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -78,23 +81,23 @@ theorem coveredWin_or_unrevealedWin {z : Transcript × OwnedCache Owner hashSpec
   · exact .inl ⟨hwin, σ, hσ, hres, (covered_iff_revealed _ _).mpr hall⟩
   · exact .inr ⟨hwin, σ, hσ, hun⟩
 
-/-- **The statement of FORS coverage that is not proven** (RB-B3), for a key of mode `mode` and a
-bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing queries within
-the budget of the mode, the probability that it wins the run of the direct finish with a covered
-digest is at most `b q qs`. -/
+/-- **The statement of FORS coverage** (RB-B3; proven for custody keys, `ROM.coverageBound_custody`,
+and open for regular keys), for a key of mode `mode` and a bound `b q qs`: for every adversary of
+cost at most `q` with at most `qs` signing queries within the budget of the mode, the probability
+that it wins the run of the direct finish with a covered digest is at most `b q qs`. -/
 def CoverageBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
     Pr{let z ← directRun mode A}[CoveredWin z] ≤ b q qs
 
-/-- **The statement on unrevealed FORS secrets that is not proven** (RB-R2), for a key of mode
-`mode` and a bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing
-queries within the budget of the mode, the probability that it wins the run of the direct finish
-with an unrevealed honest FORS secret is at most `b q qs`. -/
+/-- **The statement on wins with an unrevealed FORS secret** (RB-R2), for a key of mode `mode` and a
+bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing queries within the
+budget of the mode, the probability that it wins the run of the direct finish with an unrevealed
+honest FORS secret is at most `b q qs`. -/
 def UnrevealedBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
     Pr{let z ← directRun mode A}[UnrevealedWin z] ≤ b q qs
 
-/-- **The field `residual` of `ROM.Pending` at the kind `secretsHonest`, from its two parts.**
+/-- **The bound of the residual event `secretsHonest`, from its two parts.**
 The probability that the adversary wins with every FORS secret honest is at most the bound of
 FORS coverage plus the bound on unrevealed FORS secrets. -/
 theorem residual_secretsHonest_le {mode : Mode} {bc bu : ℕ → ℕ → ℝ≥0∞}

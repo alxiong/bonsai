@@ -9,7 +9,7 @@ a query log: the adversary or the final verification queried F at the point of a
 whose payload is a hidden honest value.
 
 Plan: `fv/plans/proof-direct.md` (direct finish, preimages of a value whose honest input is
-hidden; organization in Lean; statements still to prove); `fv/plans/roadblocks.md` (RB-R2).
+hidden; the hidden-input events); `fv/plans/roadblocks.md` (RB-R2).
 
 - `verify_evaluated_mem_qlog`: in the run of the direct finish with a query log, the point of
   every call that the verification of the adversary's output evaluates is in the log.
@@ -21,11 +21,10 @@ hidden; organization in Lean; statements still to prove); `fv/plans/roadblocks.m
   that no answered signing query reveals. Its payload is the FORS secret of that leaf.
 - `unrevealedSecretQueried_of_unrevealedWin`: the event `ROM.UnrevealedWin` implies it.
 
-- `HiddenChainBound mode b` and `UnrevealedQueryBound mode b` are the two statements of RB-R2
-  that are not proven, as propositions: bounds on the probabilities of the two events.
-  `residual_hiddenChainValue_le` derives from the first the field `residual` of `ROM.Pending` at
-  the kind `hiddenChainValue`, and `unrevealedBound_of_queryBound` derives from the second
-  `ROM.UnrevealedBound`.
+- `HiddenChainBound mode b` and `UnrevealedQueryBound mode b` are the two statements of RB-R2, as
+  propositions: bounds on the probabilities of the two events. `ROM/HiddenBound.lean` proves both
+  for both key modes (`ROM.hiddenChainBound`, `ROM.unrevealedQueryBound`), and bounds the two
+  events together.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -284,22 +283,22 @@ theorem unrevealedSecretQueried_of_unrevealedWin
 
 end Reduction
 
-/-! ## What remains of RB-R2, as two statements -/
+/-! ## The two statements of RB-R2 -/
 
-/-- **The statement on hidden chain values that is not proven** (RB-R2), for a key of mode `mode`
-and a bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing queries
-within the budget of the mode, the probability that a hash query of the adversary or of the final
-verification is at the point of an honest chain step below the honest digit is at most
+/-- **The statement on hidden chain values** (RB-R2; proven, `ROM.hiddenChainBound`), for a key of
+mode `mode` and a bound `b q qs`: for every adversary of cost at most `q` with at most `qs` signing
+queries within the budget of the mode, the probability that a hash query of the adversary or of the
+final verification is at the point of an honest chain step below the honest digit is at most
 `b q qs`. -/
 def HiddenChainBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
     Pr{let z ← directRunQ mode A}[HiddenChainQueried z] ≤ b q qs
 
-/-- **The statement on unrevealed FORS secrets that is not proven** (RB-R2), on the query log,
-for a key of mode `mode` and a bound `b q qs`: for every adversary of cost at most `q` with at
-most `qs` signing queries within the budget of the mode, the probability that a hash query of the
-adversary or of the final verification is at the point of the honest leaf call of an unrevealed
-FORS secret is at most `b q qs`. -/
+/-- **The statement on unrevealed FORS secrets** (RB-R2; proven, `ROM.unrevealedQueryBound`), on the
+query log, for a key of mode `mode` and a bound `b q qs`: for every adversary of cost at most `q`
+with at most `qs` signing queries within the budget of the mode, the probability that a hash query
+of the adversary or of the final verification is at the point of the honest leaf call of an
+unrevealed FORS secret is at most `b q qs`. -/
 def UnrevealedQueryBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
     Pr{let z ← directRunQ mode A}[UnrevealedSecretQueried z] ≤ b q qs
@@ -310,24 +309,5 @@ theorem prEvent_directRun_eq (mode : Mode) (A : Adversary)
     Pr{let z ← directRun mode A}[P z] = Pr{let z ← directRunQ mode A}[P (z.1, z.2.1)] := by
   rw [directRun, ← map_directRunQ, prEvent_map]
   rfl
-
-/-- **The field `residual` of `ROM.Pending` at the kind `hiddenChainValue`, from the bound on
-queries for hidden chain values.** -/
-theorem residual_hiddenChainValue_le {mode : Mode} {b : ℕ → ℕ → ℝ≥0∞}
-    (h : HiddenChainBound mode b) (A : Adversary) (q qs : ℕ) (hs : SignerHyp mode qs)
-    (hA : A.QueryBound q qs) :
-    Pr{let z ← directRun mode A}[ResidualWin .hiddenChainValue z] ≤ b q qs := by
-  rw [prEvent_directRun_eq]
-  exact (prEvent_mono_of_support _ _ _ fun z hz hres =>
-    hiddenChainQueried_of_residualWin hz hres).trans (h A q qs hs hA)
-
-/-- **The bound on wins with an unrevealed FORS secret, from the bound on queries for unrevealed
-FORS secrets.** -/
-theorem unrevealedBound_of_queryBound {mode : Mode} {b : ℕ → ℕ → ℝ≥0∞}
-    (h : UnrevealedQueryBound mode b) : UnrevealedBound mode b := by
-  intro A q qs hs hA
-  rw [prEvent_directRun_eq]
-  exact (prEvent_mono_of_support _ _ _ fun z hz hres =>
-    unrevealedSecretQueried_of_unrevealedWin hz hres).trans (h A q qs hs hA)
 
 end ROM

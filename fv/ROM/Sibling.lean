@@ -9,7 +9,7 @@ model: the authentication path of the forgery passes the position of a derived s
 the forged children at the address of that position is the value of the sibling.
 
 Plan: `fv/plans/proof-direct.md` (the game sequence; statements still to prove: preimage of a
-derived sibling); `fv/plans/lemmas.md` (L3P); `fv/plans/roadblocks.md` (RB-L3P).
+derived sibling, proven); `fv/plans/lemmas.md` (L3P); `fv/plans/roadblocks.md` (RB-L3P).
 
 **Headline** (`prEvent_residualWin_siblingPreimage_le`). For an adversary of cost at most `q`, in
 the run of the direct finish (`ROM.directRun`), the probability that the adversary wins by the
@@ -184,8 +184,7 @@ end Sibling
 /-- **The bound of the preimage of a derived sibling (L3P; hop G3 → G3.1; RB-L3P).** For an
 adversary of cost at most `q`, in the run of the direct finish, the probability that the adversary
 wins by an H output equal to a derived sibling, at the address of that sibling, is at most
-`q / 2^160`. The constant of this class is 1. For a custody key the event is empty. This is the
-field `residual` of `ROM.Pending` at the kind `siblingPreimage`. -/
+`q / 2^160`. The constant of this class is 1. For a custody key the event is empty. -/
 theorem prEvent_residualWin_siblingPreimage_le {mode : Mode} {A : Adversary} {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     Pr{let z ← directRun mode A}[ResidualWin .siblingPreimage z] ≤ q / 2 ^ 160 := by

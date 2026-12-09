@@ -15,8 +15,7 @@ The declarations of this file other than the headline are in the namespace `ROM.
 **Headline** (`prEvent_residualWin_digitCollision_le`). For an adversary of cost at most `q`, in
 the run of the direct finish (`ROM.directRun`), the probability that the adversary wins by the
 residual event `Bonsai.ResidualKind.digitCollision` is at most `q / 2^160`. It holds in both key
-modes and has no further hypothesis. It is the field `residual` of `ROM.Pending` at the kind
-`digitCollision`.
+modes and has no further hypothesis.
 
 The honest signer evaluates many counters under one digit-hash address, so the honest points are
 not unique per address and the collision lemma `ROM.prEvent_honestCollision_le` does not apply.
@@ -746,8 +745,7 @@ end Digit
 /-- **The digit-hash target bound (event 5a; hop G3.4 → G4).** For an adversary of cost at most
 `q`, in the run of the direct finish, the probability that the adversary wins by a digit-hash
 collision with the accepted honest digit-hash call is at most `q / 2^160`. It holds in both key
-modes, and the constant of this class is 1. This is the field `residual` of `ROM.Pending` at the
-kind `digitCollision`. -/
+modes, and the constant of this class is 1. -/
 theorem prEvent_residualWin_digitCollision_le {mode : Mode} {A : Adversary} {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     Pr{let z ← directRun mode A}[ResidualWin .digitCollision z] ≤ q / 2 ^ 160 := by
