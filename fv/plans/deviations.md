@@ -425,3 +425,11 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** for custody keys the guessed randomizer is charged at the point of I, where the message links the query of the adversary to one signing query ($q/2^{160}$), and a query to D at a later signing input is charged to the 512-bit first-stage digest ($q \cdot q_s/2^{512}$). `ROM.CoverageBound .regular` is not proven.
 - **Reason:** a point of D holds the randomizer but not the message, so charging it to the randomizer pairs every query to D with every signing query: $q \cdot q_s/2^{160}$. For regular keys the signing oracle tries $2^{9}$ candidates on average, and charging every candidate gives $2^{9} \cdot q/2^{160}$; only the accepted candidate matters, and its bound needs the randomizer search as a sequential search (PROB1 in the random-oracle model).
 - **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#regular-keys) and [roadblocks.md](roadblocks.md).
+
+## The key-guess terms are counted in the constant c
+
+- **Date:** 2026-12-09.
+- **Plan:** [goals.md](goals.md#security-level) required $\eta \le 2^{-160}$ for all $q \le 2^{160}$ and listed guessing the 320-bit key K among the terms of $\eta$.
+- **Implementation:** the key guesses are bounded by terms linear in $q$: $q/2^{320}$ for K, and $q/2^{160} + q/2^{320}$ for SK.seed and for SK.prf (`ROM.prEvent_keyQueried_le`, `ROM.prEvent_seedQueried_le`, `ROM.prEvent_prfQueried_le`). Each term $q/2^{320}$ is $2^{-160} \cdot q/2^{160}$ and is counted in $c$, adding $2^{-160}$ to it. $\eta$ keeps the terms $q \cdot q_s/2^{512}$ and $(q + q_s)^2/2^{513}$ of the stage I and the exhaustion term $2^{-1496310}$. NUM3 fixes the constants.
+- **Reason:** a term $q/2^{320}$ equals $2^{-160}$ at $q = 2^{160}$, so with any other term $\eta$ exceeds $2^{-160}$ there. A term linear in $q$ has the form of the main term.
+- **Plan file updated:** yes, [goals.md](goals.md#security-level).
