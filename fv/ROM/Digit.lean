@@ -211,8 +211,8 @@ theorem logging_run_fst {α : Type} {g : (m : Type → Type) → [Monad m] → H
 /-- A logged run returns the value of the plain run. -/
 theorem logs_value {α : Type} {g : (m : Type → Type) → [Monad m] → Hashes m → m α}
     (hg : Natural g) {P : Query → Prop} {Q : α → Prop}
-    (h : Classify.Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging) Q) :
-    Classify.Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
+    (h : Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging) Q) :
+    Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
       (fun a => a = (g Id (Hashes.ofTable f)).run) :=
   fun log hlog => ⟨logging_run_fst f hg log, (h log hlog).2⟩
 
@@ -242,7 +242,7 @@ theorem logs_of_congr {α : Type} {g : (m : Type → Type) → [Monad m] → Has
     (hcongr : g (StateT (Array Query) Id) (Hashes.ofImpl (logImpl f)) =
       g (StateT (Array Query) Id) (Hashes.ofImpl (quietImpl f)))
     {P : Query → Prop} (hP : ∀ q, isDigitPoint q.point = false → P q) :
-    Classify.Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
+    Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
       (fun a => a = (g Id (Hashes.ofTable f)).run) := by
   have himpl : ∀ t log, ((quietImpl f t).run log).run.1 = (f t).run ∧
       ∀ q ∈ ((quietImpl f t).run log).run.2, q ∈ log ∨ isDigitPoint q.point = false := by

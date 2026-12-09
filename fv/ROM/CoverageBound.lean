@@ -568,7 +568,7 @@ theorem events_of_coveredWin (hA : A.QueryBound q qs)
     obtain ⟨e, he, heq⟩ := List.mem_map.mp h
     exact ((forgery_of_wins_instrumented hzD hw hf).2 e he).1 heq
   -- the two digest points of the output are cached
-  have hlogs := ForgedTrace.logs_verifySignature (Hashes.ofTable (tableOf z.2.1.cache))
+  have hlogs := ForgedTrace.runs_verifySignature (Hashes.ofTable (tableOf z.2.1.cache))
     z.1.sk.publicKey z.1.M σ
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp
     (cached_of_verify_evaluated hzD hf hσ (hlogs.evaluated (Or.inl rfl)))

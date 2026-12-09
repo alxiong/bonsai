@@ -262,7 +262,7 @@ theorem hiddenChainQueried_of_residualWin
             (forsIndices (messageDigest (Hashes.ofTable (tableOf z.2.1.cache)) σ.R
               z.1.sk.publicKey z.1.M).run) σ ℓ) (sigLayer σ ℓ) i) =
         (sigLayer σ ℓ).chains[i] := by
-      rw [Forged.chainValue, ForgedTrace.chain_eq_pure _ _ _ _ _ le_rfl]
+      rw [Forged.chainValue, SpecLemmas.chain_eq_pure _ _ _ _ _ le_rfl]
       rfl
     rw [hcv] at hmem
     exact hmem

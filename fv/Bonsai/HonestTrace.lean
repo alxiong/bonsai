@@ -12,12 +12,14 @@ structure)
 
 The auxiliary definitions and lemmas are in the namespace `Bonsai.HonestTrace`.
 
-- `Runs x a P`: from every log, the computation `x` over the logging hashes returns `a` and
-  appends evaluations, among them the point of every call of `P`. The lemmas `…_runs` state it
-  for the functions of the specification, with the value in the monad `Id` as `a`.
+- The statements use `Runs x a P` of `Bonsai/Logged.lean`: from every log, the computation `x`
+  over the logging hashes returns `a` and appends evaluations, among them the point of every
+  call of `P`. The lemmas `runs_subtree`, `runs_prunedSubtree`, `runs_searchFrom`,
+  `runs_otsLeaf`, `runs_xmssTree`, `runs_forsSign`, `runs_signedNode` and `runs_otsCounter`
+  state it for the functions of the specification, with the value in the monad `Id` as `a`.
 - `OtsCalls`, `TreeCalls`, `ForsCalls`: the calls of one one-time key, of one tree as `xmssTree`
   builds it, and of one FORS instance. `StructureCalls` is their union on the path of `J`, with
-  the digit hash at the counter that each search returns, and `structureAt_runs` says that
+  the digit hash at the counter that each search returns, and `runs_structureAt` says that
   `structureAt` evaluates them.
 - `path_evaluated`: the calls of `PathCall` are evaluated, in either mode.
 - `digit_evaluated`: the search of each one-time key on the path evaluates the digit hash at the
@@ -29,185 +31,6 @@ namespace Bonsai
 open Surface.Spec Roadmap
 
 namespace HonestTrace
-
-/-! ## Logged runs -/
-
-/-- From every log, the computation `x` returns `a` and appends evaluations, among them the point
-of every call of `P`. -/
-def Runs {α : Type} (x : StateT (Array Query) Id α) (a : α) (P : Call → Prop) : Prop :=
-  ∀ log : Array Query, ∃ ext : Array Query, x.run log = (a, log ++ ext) ∧
-    ∀ c, P c → ∃ q ∈ ext, q.point = c.point
-
-namespace Runs
-
-variable {α β : Type} {x : StateT (Array Query) Id α} {a : α} {P Q : Call → Prop}
-
-/-- A computation evaluates every call of a smaller set. -/
-theorem mono (h : Runs x a P) (hQ : ∀ c, Q c → P c) : Runs x a Q := fun log =>
-  let ⟨ext, he, hP⟩ := h log
-  ⟨ext, he, fun c hc => hP c (hQ c hc)⟩
-
-/-- The returned value, up to equality. -/
-theorem val {b : α} (h : Runs x a P) (e : a = b) : Runs x b P := e ▸ h
-
-/-- `pure` evaluates nothing. -/
-protected theorem pure (a : α) : Runs (pure a) a (fun _ => False) := fun log =>
-  ⟨#[], by rw [Array.append_empty]; rfl, fun _ h => h.elim⟩
-
-/-- A bind evaluates the calls of both parts. -/
-protected theorem bind {f : α → StateT (Array Query) Id β} {b : β} (hx : Runs x a P)
-    (hf : Runs (f a) b Q) : Runs (x >>= f) b (fun c => P c ∨ Q c) := by
-  intro log
-  obtain ⟨e₁, h₁, hP⟩ := hx log
-  obtain ⟨e₂, h₂, hQ⟩ := hf (log ++ e₁)
-  refine ⟨e₁ ++ e₂, ?_, ?_⟩
-  · show (f (x.run log).1).run (x.run log).2 = _
-    rw [h₁]
-    show (f a).run (log ++ e₁) = _
-    rw [h₂, Array.append_assoc]
-  · rintro c (hc | hc)
-    · obtain ⟨q, hq, hpt⟩ := hP c hc
-      exact ⟨q, Array.mem_append.mpr (Or.inl hq), hpt⟩
-    · obtain ⟨q, hq, hpt⟩ := hQ c hc
-      exact ⟨q, Array.mem_append.mpr (Or.inr hq), hpt⟩
-
-/-- A bind with a pure continuation evaluates the calls of its first part. -/
-protected theorem bind_pure {g : α → β} (hx : Runs x a P) :
-    Runs (x >>= fun v => pure (g v)) (g a) P := by
-  intro log
-  obtain ⟨ext, he, hP⟩ := hx log
-  refine ⟨ext, ?_, hP⟩
-  show (g (x.run log).1, (x.run log).2) = _
-  rw [he]
-
-/-- A map evaluates the calls of its argument. -/
-protected theorem map (f : α → β) (h : Runs x a P) : Runs (f <$> x) (f a) P := by
-  intro log
-  obtain ⟨ext, he, hP⟩ := h log
-  refine ⟨ext, ?_, hP⟩
-  show (f (x.run log).1, (x.run log).2) = _
-  rw [he]
-
-/-- The calls of a computation are evaluated in its trace. -/
-theorem evaluated (h : Runs x a P) {c : Call} (hc : P c) : Evaluated (trace x) c := by
-  obtain ⟨ext, he, hP⟩ := h #[]
-  obtain ⟨q, hq, hpt⟩ := hP c hc
-  refine ⟨q, ?_, hpt⟩
-  show q ∈ (x.run #[]).2
-  rw [he]
-  simpa using hq
-
-end Runs
-
-/-! ## The four roles under logging -/
-
-section Roles
-
-variable (H : Hashes Id)
-
-/-- A computation that returns `a` and pushes the evaluation `q` evaluates the point of `q`. -/
-theorem Runs.single {α : Type} {x : StateT (Array Query) Id α} {a : α} (q : Query)
-    (h : ∀ log, x.run log = (a, log.push q)) : Runs x a (fun c => c.point = q.point) := fun log =>
-  ⟨#[q], by rw [h, Array.push_eq_append], fun _ hc => ⟨q, by simp, hc.symm⟩⟩
-
-/-- An evaluation of a primitive under logging returns the value of the primitive and logs the
-point. -/
-theorem query_runs (pt : Point) :
-    Runs (H.logging.query pt) (H.query pt).run (fun c => c.point = pt) := by
-  cases pt with
-  | blake2s input => exact Runs.single ⟨.blake2s input, (H.blake2s input).run⟩ (fun _ => rfl)
-  | blake2b input => exact Runs.single ⟨.blake2b input, (H.blake2b input).run⟩ (fun _ => rfl)
-  | blake2bKey40 key input =>
-    exact Runs.single ⟨.blake2bKey40 key input, (H.blake2bKey40 key input).run⟩ (fun _ => rfl)
-  | blake2bKey20 key input =>
-    exact Runs.single ⟨.blake2bKey20 key input, (H.blake2bKey20 key input).run⟩ (fun _ => rfl)
-
-/-- F under logging. -/
-theorem F_runs (S : Node) (A : Address) (X : Node) :
-    Runs (H.logging.F S A X) (H.F S A X).run (fun c => c = .F S A X) :=
-  (query_runs H _).mono (fun _ hc => hc ▸ rfl)
-
-/-- G under logging. -/
-theorem G_runs (S : Node) (A : Address) (V : Node) (c : UInt32) :
-    Runs (H.logging.G S A V c) (H.G S A V c).run (fun c' => c' = .G S A V c) :=
-  (query_runs H _).mono (fun _ hc => hc ▸ rfl)
-
-/-- H under logging. -/
-theorem H_runs (S : Node) (A : Address) (L R : Node) :
-    Runs (H.logging.H S A L R) (H.H S A L R).run (fun c => c = .H S A L R) :=
-  (query_runs H _).mono (fun _ hc => hc ▸ rfl)
-
-/-- T under logging. -/
-theorem T_runs (S : Node) (A : Address) (X : Array Node) :
-    Runs (H.logging.T S A X) (H.T S A X).run (fun c => c = .T S A X) :=
-  ((query_runs H _).map first20).mono (fun _ hc => hc ▸ rfl)
-
-/-- The derived sibling under logging. -/
-theorem sibling_runs (prf S : Node) (A : Address) :
-    Runs (H.logging.sibling prf S A) (H.sibling prf S A).run (fun _ => False) :=
-  ((query_runs H _).map first20).mono (fun _ hc => hc.elim)
-
-end Roles
-
-/-! ## Combinators -/
-
-section Combinators
-
-variable {α : Type}
-
-/-- `Vector.ofFnM` evaluates the calls of every entry. -/
-theorem Runs.ofFnM {n : ℕ} {fL : Fin n → StateT (Array Query) Id α} {f : Fin n → Id α}
-    {P : Fin n → Call → Prop} (h : ∀ i, Runs (fL i) (f i).run (P i)) :
-    Runs (Vector.ofFnM fL) (Vector.ofFnM f).run (fun c => ∃ i, P i c) := by
-  induction n with
-  | zero =>
-    rw [Vector.ofFnM_zero, Vector.ofFnM_zero]
-    exact (Runs.pure _).mono (fun _ ⟨i, _⟩ => i.elim0)
-  | succ n ih =>
-    rw [Vector.ofFnM_succ, Vector.ofFnM_succ]
-    refine ((ih fun i => h i.castSucc).bind (h (Fin.last n)).bind_pure).mono ?_
-    rintro c ⟨i, hc⟩
-    induction i using Fin.lastCases with
-    | last => exact Or.inr hc
-    | cast i => exact Or.inl ⟨i, hc⟩
-
-end Combinators
-
-/-! ## Chains -/
-
-section Chains
-
-variable (H : Hashes Id)
-
-/-- A chain under logging evaluates F at each of its steps, on the value at that step. -/
-theorem chain_runs (S : Node) (p : Position) (i : ℕ) (X : Node) (a b : ℕ) :
-    Runs (chain H.logging S p i X a b) (chain H S p i X a b).run
-      (fun c => ∃ s, a ≤ s ∧ s < b ∧ c = .F S (p.chainStep i s) (chain H S p i X a s).run) := by
-  obtain ⟨n, hn⟩ : ∃ n, n = b - a := ⟨_, rfl⟩
-  induction n generalizing a X with
-  | zero =>
-    have e : ∀ {m : Type → Type} [Monad m] (H' : Hashes m), chain H' S p i X a b = pure X := by
-      intro m _ H'
-      simp only [chain, ← hn, List.range'_zero, List.foldlM_nil]
-    rw [e, e]
-    exact (Runs.pure X).mono (fun c ⟨s, h₁, h₂, _⟩ => by omega)
-  | succ n ih =>
-    have hab : a < b := by omega
-    rw [SpecLemmas.chain_succ_left H.logging S p i X hab, SpecLemmas.chain_succ_left H S p i X hab]
-    refine ((F_runs H S (p.chainStep i a) X).bind (ih _ (a + 1) (by omega))).mono ?_
-    rintro c ⟨s, h₁, h₂, rfl⟩
-    rcases Nat.eq_or_lt_of_le h₁ with rfl | hlt
-    · left
-      have e : chain H S p i X a a = pure X := by
-        simp only [chain, Nat.sub_self, List.range'_zero, List.foldlM_nil]
-      rw [e]
-      rfl
-    · right
-      refine ⟨s, hlt, h₂, ?_⟩
-      rw [SpecLemmas.chain_succ_left H S p i X hlt]
-      rfl
-
-end Chains
 
 /-! ## Merkle trees -/
 
@@ -222,7 +45,7 @@ variable {leafL : ℕ → StateT (Array Query) Id Node} {leaf : ℕ → Id Node}
 /-- `subtree` at height `h` and index `i` evaluates the calls of every leaf below that node, and
 the call of every parent at or below it on the two nodes of the full tree that are its
 children. A node at height `h'` and index `j` is below the node if `j / 2^(h − h') = i`. -/
-theorem subtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
+theorem runs_subtree (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
     (hparent : ∀ h i L R, Runs (parentL h i L R) (parent h i L R).run (PP h i L R))
     (x h i : ℕ) :
     Runs (subtree leafL parentL x h i) (subtree leaf parent x h i).run
@@ -264,7 +87,7 @@ theorem subtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
 /-- `prunedSubtree` evaluates the calls of the built leaves, the call of every parent of the
 built slice, and above the slice the call of each leftmost parent on the leftmost node below it
 and the sibling. -/
-theorem prunedSubtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
+theorem runs_prunedSubtree (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
     (hparent : ∀ h i L R, Runs (parentL h i L R) (parent h i L R).run (PP h i L R))
     (hsibling : ∀ h, Runs (siblingL h) (sibling h).run (fun _ => False)) (built x h : ℕ) :
     Runs (prunedSubtree leafL parentL siblingL built x h)
@@ -296,7 +119,7 @@ theorem prunedSubtree_runs (hleaf : ∀ i, Runs (leafL i) (leaf i).run (PL i))
     intro h hle
     rw [SpecLemmas.prunedSubtree_of_le _ _ _ _ _ hle, SpecLemmas.prunedSubtree_of_le _ _ _ _ _ hle,
       Nat.min_eq_left hle]
-    refine (subtree_runs hleaf hparent x h 0).mono ?_
+    refine (runs_subtree hleaf hparent x h 0).mono ?_
     rintro c (⟨j, hj, hc⟩ | ⟨h', j, hlt, hj, hc⟩ | ⟨h', h₁, h₂, -⟩)
     · exact Or.inl ⟨j, Nat.div_eq_of_lt hj, hc⟩
     · exact Or.inr ⟨h', j, hlt, Nat.div_eq_of_lt hj, hc⟩
@@ -324,7 +147,7 @@ end Trees
 /-! ## Counter searches -/
 
 /-- A search that returns a counter evaluates the calls of the attempt at that counter. -/
-theorem searchFrom_runs {α : Type} {attemptL : UInt32 → StateT (Array Query) Id (Option α)}
+theorem runs_searchFrom {α : Type} {attemptL : UInt32 → StateT (Array Query) Id (Option α)}
     {attempt : UInt32 → Id (Option α)} {P : UInt32 → Call → Prop}
     (h : ∀ c, Runs (attemptL c) (attempt c).run (P c)) (fuel : ℕ) (start : UInt32) :
     Runs (searchFrom attemptL fuel start) (searchFrom attempt fuel start).run
@@ -369,18 +192,18 @@ def OtsCalls (p : Position) (c : Call) : Prop :=
       c = .F k.S (p.chainStep i s) (Honest.chainValue H k p i s)
 
 /-- `otsChainValue` under logging evaluates the steps below the step it returns. -/
-theorem otsChainValue_runs (p : Position) (i n : ℕ) :
+theorem runs_otsChainValue (p : Position) (i n : ℕ) :
     Runs (otsChainValue H.logging k p i n) (otsChainValue H k p i n).run
       (fun c => ∃ s, s < n ∧ c = .F k.S (p.chainStep i s) (Honest.chainValue H k p i s)) :=
-  ((F_runs H k.S (p.otsSecret i) k.skSeed).bind (chain_runs H k.S p i _ 0 n)).mono
+  ((runs_F H k.S (p.otsSecret i) k.skSeed).bind (runs_chain H k.S p i _ 0 n)).mono
     (fun _ ⟨s, hs, hc⟩ => Or.inr ⟨s, Nat.zero_le s, hs, hc⟩)
 
 /-- `otsLeaf` under logging evaluates the calls of the one-time key. -/
-theorem otsLeaf_runs (p : Position) :
+theorem runs_otsLeaf (p : Position) :
     Runs (Surface.Spec.otsLeaf H.logging k p) (Surface.Spec.otsLeaf H k p).run
       (OtsCalls H k p) := by
-  refine ((Runs.ofFnM fun i : Fin 53 => otsChainValue_runs H k p i chainSteps).bind
-    (T_runs H k.S p.otsPublicKey _)).mono ?_
+  refine ((Runs.ofFnM_run fun i : Fin 53 => runs_otsChainValue H k p i chainSteps).bind
+    (runs_T H k.S p.otsPublicKey _)).mono ?_
   rintro c (rfl | ⟨i, s, hs, rfl⟩)
   · right
     show Call.T _ _ _ = Call.T _ _ _
@@ -411,14 +234,14 @@ def TreeCalls (p : Position) (c : Call) : Prop :=
     c = .H k.S (p.treeNode (h + 1) 0) (Honest.treeNode H k p h 0) (Honest.treeNode H k p h 1)
 
 /-- `xmssTree` under logging evaluates the calls of the tree, in either mode. -/
-theorem xmssTree_runs (p : Position) :
+theorem runs_xmssTree (p : Position) :
     Runs (xmssTree H.logging k p) (xmssTree H k p).run (TreeCalls H k p) := by
-  have h := prunedSubtree_runs
+  have h := runs_prunedSubtree
     (PL := fun j => OtsCalls H k { p with leaf := j.toUInt32 })
     (PP := fun h i L R c => c = .H k.S (p.treeNode h i) L R)
-    (fun j => otsLeaf_runs H k { p with leaf := j.toUInt32 })
-    (fun h i L R => H_runs H k.S (p.treeNode h i) L R)
-    (fun h => sibling_runs H k.skPrf k.S (p.treeNode h 1))
+    (fun j => runs_otsLeaf H k { p with leaf := j.toUInt32 })
+    (fun h i L R => runs_H H k.S (p.treeNode h i) L R)
+    (fun h => runs_sibling H k.skPrf k.S (p.treeNode h 1))
     (builtHeight k.mode p.layer) p.leaf.toNat (height p.layer)
   rw [Nat.min_eq_right (builtHeight_le k.mode p.layer)] at h
   refine h.mono ?_
@@ -430,9 +253,9 @@ theorem xmssTree_runs (p : Position) :
       (L3P.prunedNode_zero _ _ _ _ _) (Honest.treeNode_one_of_le H k p h₁)⟩)
 
 /-- `xmssRoot` under logging returns the root of the tree. -/
-theorem xmssRoot_runs (layer : Fin 3) (tree : UInt32) :
+theorem runs_xmssRoot (layer : Fin 3) (tree : UInt32) :
     Runs (xmssRoot H.logging k layer tree) (xmssRoot H k layer tree).run (fun _ => False) :=
-  ((xmssTree_runs H k { layer, tree, leaf := 0 }).map Prod.fst).mono (fun _ hc => False.elim hc)
+  ((runs_xmssTree H k { layer, tree, leaf := 0 }).map Prod.fst).mono (fun _ hc => False.elim hc)
 
 /-! ## FORS -/
 
@@ -447,15 +270,15 @@ def ForsCalls (p : Position) (c : Call) : Prop :=
   c = .T k.S p.forsRoots (Honest.forsRoots H k p).toArray
 
 /-- A FORS leaf under logging evaluates F on the honest secret. -/
-theorem forsLeaf_runs (p : Position) (x : ℕ) :
+theorem runs_forsLeaf (p : Position) (x : ℕ) :
     Runs (forsSecret H.logging k p x >>= fun secret => forsLeaf H.logging k.S p x secret)
       (forsSecret H k p x >>= fun secret => forsLeaf H k.S p x secret).run
       (fun c => c = .F k.S (p.forsNode 0 x) (Honest.forsSecret H k p x)) :=
-  ((F_runs H k.S (p.forsSecret x) k.skSeed).bind (F_runs H k.S (p.forsNode 0 x) _)).mono
+  ((runs_F H k.S (p.forsSecret x) k.skSeed).bind (runs_F H k.S (p.forsNode 0 x) _)).mono
     (fun _ hc => Or.inr hc)
 
 /-- `forsTree` under logging evaluates F at the leaves and H at the nodes of tree `t`. -/
-theorem forsTree_runs (p : Position) (t index : ℕ) :
+theorem runs_forsTree (p : Position) (t index : ℕ) :
     Runs (forsTree H.logging k p t index) (forsTree H k p t index).run
       (fun c =>
         (∃ x, x / 2 ^ forsHeight = t ∧
@@ -463,10 +286,10 @@ theorem forsTree_runs (p : Position) (t index : ℕ) :
         ∃ h i, h < forsHeight ∧ i / 2 ^ (forsHeight - (h + 1)) = t ∧
           c = .H k.S (p.forsNode (h + 1) i) (Honest.forsNode H k p h (2 * i))
             (Honest.forsNode H k p h (2 * i + 1))) :=
-  subtree_runs
+  runs_subtree
     (PL := fun x c => c = .F k.S (p.forsNode 0 x) (Honest.forsSecret H k p x))
     (PP := fun h i L R c => c = .H k.S (p.forsNode h i) L R)
-    (fun x => forsLeaf_runs H k p x) (fun h i L R => H_runs H k.S (p.forsNode h i) L R)
+    (fun x => runs_forsLeaf H k p x) (fun h i L R => runs_H H k.S (p.forsNode h i) L R)
     index forsHeight t
 
 /-- `forsSign` as a sequence of binds. -/
@@ -481,7 +304,7 @@ theorem forsSign_eq {m : Type → Type} [Monad m] (H : Hashes m) (k : Seeds) (p 
       pure (publicKey, trees.map (·.2)) := rfl
 
 /-- `forsSign` under logging evaluates the calls of the FORS instance, whatever the indices. -/
-theorem forsSign_runs (p : Position) (indices : Vector ℕ 18) :
+theorem runs_forsSign (p : Position) (indices : Vector ℕ 18) :
     Runs (forsSign H.logging k p indices) (forsSign H k p indices).run (ForsCalls H k p) := by
   have htree : ∀ t : Fin 18, Runs
       (forsTree H.logging k p t indices[t] >>= fun tree =>
@@ -497,11 +320,11 @@ theorem forsSign_runs (p : Position) (indices : Vector ℕ 18) :
         ∃ h i, h < forsHeight ∧ i / 2 ^ (forsHeight - (h + 1)) = t.val ∧
           c = .H k.S (p.forsNode (h + 1) i) (Honest.forsNode H k p h (2 * i))
             (Honest.forsNode H k p h (2 * i + 1))) := fun t =>
-    ((forsTree_runs H k p t indices[t]).bind
-      (F_runs H k.S (p.forsSecret (2 ^ forsHeight * t + indices[t])) k.skSeed).bind_pure).mono
+    ((runs_forsTree H k p t indices[t]).bind
+      (runs_F H k.S (p.forsSecret (2 ^ forsHeight * t + indices[t])) k.skSeed).bind_pure).mono
       (fun _ hc => Or.inl hc)
   rw [forsSign_eq, forsSign_eq]
-  refine ((Runs.ofFnM htree).bind (T_runs H k.S p.forsRoots _).bind_pure).mono ?_
+  refine ((Runs.ofFnM_run htree).bind (runs_T H k.S p.forsRoots _).bind_pure).mono ?_
   rintro c (⟨x, hx, rfl⟩ | ⟨h, i, hh, hi, rfl⟩ | rfl)
   · exact Or.inl ⟨⟨x / 2 ^ forsHeight, Nat.div_lt_of_lt_mul (Nat.mul_comm _ _ ▸ hx)⟩,
       Or.inl ⟨x, rfl, rfl⟩⟩
@@ -516,21 +339,21 @@ theorem forsSign_runs (p : Position) (indices : Vector ℕ 18) :
 /-! ## Signed nodes and counter searches -/
 
 /-- `signedNode` under logging returns the node that the honest one-time key signs. -/
-theorem signedNode_runs (p : Position) :
+theorem runs_signedNode (p : Position) :
     Runs (signedNode H.logging k p) (Honest.signedNode H k p) (fun _ => False) := by
   obtain ⟨layer, tree, leaf⟩ := p
   match layer with
-  | 0 => exact ((forsSign_runs H k _ _).map Prod.fst).mono (fun _ hc => False.elim hc)
-  | 1 => exact xmssRoot_runs H k 0 _
-  | 2 => exact xmssRoot_runs H k 1 _
+  | 0 => exact ((runs_forsSign H k _ _).map Prod.fst).mono (fun _ hc => False.elim hc)
+  | 1 => exact runs_xmssRoot H k 0 _
+  | 2 => exact runs_xmssRoot H k 1 _
 
 /-- The search of a one-time key under logging evaluates the digit hash at the counter it
 returns. -/
-theorem otsCounter_runs (S : Node) (p : Position) (V : Node) :
+theorem runs_otsCounter (S : Node) (p : Position) (V : Node) :
     Runs (otsCounter H.logging S p V) (otsCounter H S p V).run
       (fun q => ∃ c d, (otsCounter H S p V).run = some (c, d) ∧ q = .G S p.digitHash V c) :=
-  searchFrom_runs (P := fun c q => q = .G S p.digitHash V c)
-    (fun c => (G_runs H S p.digitHash V c).bind_pure) (2 ^ 32) 0
+  runs_searchFrom (P := fun c q => q = .G S p.digitHash V c)
+    (fun c => (runs_G H S p.digitHash V c).bind_pure) (2 ^ 32) 0
 
 /-! ## The honest structure -/
 
@@ -544,15 +367,15 @@ def StructureCalls (J : UInt32) (c : Call) : Prop :=
       c = .G k.S (pathPos J ℓ).digitHash (Honest.signedNode H k (pathPos J ℓ)) counter
 
 /-- `structureAt` under logging evaluates the calls of the honest structure, in either mode. -/
-theorem structureAt_runs (J : UInt32) :
+theorem runs_structureAt (J : UInt32) :
     Runs (structureAt H.logging k J) () (StructureCalls H k J) := by
-  refine ((forsSign_runs H k (pathPos J 0) _).bind
-    ((xmssTree_runs H k (pathPos J 0)).bind ((signedNode_runs H k (pathPos J 0)).bind
-    ((otsCounter_runs H k.S (pathPos J 0) _).bind
-    ((xmssTree_runs H k (pathPos J 1)).bind ((signedNode_runs H k (pathPos J 1)).bind
-    ((otsCounter_runs H k.S (pathPos J 1) _).bind
-    ((xmssTree_runs H k (pathPos J 2)).bind ((signedNode_runs H k (pathPos J 2)).bind
-    (otsCounter_runs H k.S (pathPos J 2) _).bind_pure))))))))).mono ?_
+  refine ((runs_forsSign H k (pathPos J 0) _).bind
+    ((runs_xmssTree H k (pathPos J 0)).bind ((runs_signedNode H k (pathPos J 0)).bind
+    ((runs_otsCounter H k.S (pathPos J 0) _).bind
+    ((runs_xmssTree H k (pathPos J 1)).bind ((runs_signedNode H k (pathPos J 1)).bind
+    ((runs_otsCounter H k.S (pathPos J 1) _).bind
+    ((runs_xmssTree H k (pathPos J 2)).bind ((runs_signedNode H k (pathPos J 2)).bind
+    (runs_otsCounter H k.S (pathPos J 2) _).bind_pure))))))))).mono ?_
   rintro c (hc | ⟨ℓ, hc | hc⟩)
   · exact Or.inl hc
   · match ℓ with
@@ -583,7 +406,7 @@ position `J` is among the evaluations of the honest structure at `J`: the calls 
 calls that the key builds. -/
 theorem path_evaluated (H : Hashes Id) (k : Seeds) (J : UInt32) {c : Call}
     (hc : PathCall H k J c) : Evaluated (trace (structureAt H.logging k J)) c := by
-  apply (structureAt_runs H k J).evaluated
+  apply (runs_structureAt H k J).evaluated
   have hl := pathPos_layer J
   cases hc with
   | tree ℓ j hj slice =>
@@ -614,6 +437,6 @@ theorem digit_evaluated (H : Hashes Id) (k : Seeds) (J : UInt32) (ℓ : Fin 3)
     {c : UInt32} {d : Vector ℕ 53} (h : Honest.counter H k (pathPos J ℓ) = some (c, d)) :
     Evaluated (trace (structureAt H.logging k J))
       (.G k.S (pathPos J ℓ).digitHash (Honest.signedNode H k (pathPos J ℓ)) c) :=
-  (structureAt_runs H k J).evaluated (Or.inr ⟨ℓ, Or.inr ⟨c, d, h, rfl⟩⟩)
+  (runs_structureAt H k J).evaluated (Or.inr ⟨ℓ, Or.inr ⟨c, d, h, rfl⟩⟩)
 
 end Bonsai

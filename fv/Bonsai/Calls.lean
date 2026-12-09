@@ -1,6 +1,6 @@
 import Bonsai.Extraction
 import Bonsai.Enc
-import Surface.Spec.Trace
+import Bonsai.Logged
 
 /-!
 # The honest and forged calls of the roles F, H and T
@@ -11,8 +11,9 @@ makes, for an arbitrary hash family `H : Hashes Id`. There is no oracle and no p
 Plan: `fv/plans/proof-direct.md` (organization in Lean: forged calls are evaluated, honest calls
 are evaluated by the honest structure, R5); `fv/plans/lemmas.md` (R5, ENC4).
 
-- `trace x` is the list of evaluations that a computation over the logging hashes makes, and
-  `Evaluated tr c` says that the point of the call `c` is among them.
+- `trace x`, the list of evaluations that a computation over the logging hashes makes, and
+  `Evaluated tr c`, which says that the point of the call `c` is among them, are in
+  `Bonsai/Logged.lean` with the predicates `Runs` and `Logs` on logged runs.
 - `structureAt H k J` is the honest structure on the path of the position `J` as a computation in
   any monad, built from `forsSign`, `xmssTree`, `signedNode` and `otsCounter`; `structureOn` is
   its iteration over a list of positions.
@@ -31,14 +32,6 @@ are evaluated by the honest structure, R5); `fv/plans/lemmas.md` (R5, ENC4).
 namespace Bonsai
 
 open Surface.Spec
-
-/-! ## Traces -/
-
-/-- The evaluations that a computation over the logging hashes makes, from the empty log. -/
-def trace {α : Type} (x : StateT (Array Query) Id α) : Array Query := (x.run #[]).run.2
-
-/-- The point of the call `c` is among the evaluations `tr`. -/
-def Evaluated (tr : Array Query) (c : Call) : Prop := ∃ q ∈ tr, q.point = c.point
 
 /-! ## The honest structure as a computation -/
 

@@ -54,7 +54,8 @@ fv/
     Ots.lean                 -- OTS1, OTS2
     Honest.lean              -- the honest structure: the values an honest signer computes, per position
     Extraction.lean          -- a verifying signature shows one of the extraction events
-    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`; traces
+    Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every evaluation) with their rules
+    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
     SiblingCalls.lean        -- no honest call of H at the address of a derived sibling
     HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events

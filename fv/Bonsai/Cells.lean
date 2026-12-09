@@ -1,5 +1,4 @@
 import Bonsai.Calls
-import Bonsai.ForgedTrace
 
 /-!
 # The honest computations over cells addressed by name
@@ -167,7 +166,7 @@ def sign (sk : SecretKey) (M : Bytes) : m (Option Signature) := do
 payload SK.seed. -/
 theorem ofHashes_chainValue_zero [LawfulMonad m] (k : Seeds) (p : Position) (i : ℕ) :
     (ofHashes H k).chainValue p i 0 = H.F k.S (p.otsSecret i) k.skSeed := by
-  simp [ofHashes, otsChainValue, Surface.Spec.otsSecret, ForgedTrace.chain_eq_pure]
+  simp [ofHashes, otsChainValue, Surface.Spec.otsSecret, SpecLemmas.chain_eq_pure]
 
 /-- **A chain cell is F of the cell below it.** The cell at step `t + 1` reads the cell at step
 `t` and evaluates F at the address of chain step `t` with that value as payload. The value of the
@@ -175,7 +174,7 @@ cell at step `t` is used in no other way. -/
 theorem ofHashes_chainValue_succ [LawfulMonad m] (k : Seeds) (p : Position) (i t : ℕ) :
     (ofHashes H k).chainValue p i (t + 1) =
       (ofHashes H k).chainValue p i t >>= fun v => H.F k.S (p.chainStep i t) v := by
-  simp only [ofHashes, otsChainValue, ForgedTrace.chain_succ_bind H k.S p i _ (Nat.zero_le t),
+  simp only [ofHashes, otsChainValue, SpecLemmas.chain_succ_right H k.S p i _ (Nat.zero_le t),
     bind_assoc]
 
 /-- A FORS secret cell is F at the address of the secret, with payload SK.seed. -/

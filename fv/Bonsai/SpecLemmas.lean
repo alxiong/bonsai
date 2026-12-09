@@ -22,7 +22,7 @@ equation have the plain result type.
 Sections:
 
 - counter search: `searchFrom` and `smallestCounter` return the least successful counter;
-- unfolding equations in any monad: the first step of `chain`, and one level of `subtree` and
+- unfolding equations in any monad: the first and the last step of `chain`, and one level of `subtree` and
   `prunedSubtree`, as equations between computations;
 - Merkle trees: `subtree` computes `Roadmap.L3.node`, `foldPath` is `Roadmap.L3.fold` and
   `prunedSubtree` computes `Bonsai.L3P.spine` (`subtree_fst`, `foldPath_run`,
@@ -193,6 +193,19 @@ theorem chain_succ_left (H : Hashes m) (S : Node) (p : Position) (i : Nat) (X : 
     chain H S p i X a b = H.F S (p.chainStep i a) X >>= fun v => chain H S p i v (a + 1) b := by
   simp only [chain]
   rw [show b - a = (b - (a + 1)) + 1 by omega, List.range'_succ, List.foldlM_cons]
+
+/-- A chain to a later step is the chain to the step before, followed by its last step. -/
+theorem chain_succ_right [LawfulMonad m] (H : Hashes m) (S : Node) (p : Position) (i : Nat)
+    (X : Node) {a b : Nat} (hab : a ≤ b) :
+    chain H S p i X a (b + 1) = chain H S p i X a b >>= fun v => H.F S (p.chainStep i b) v := by
+  have h1 : b + 1 - a = (b - a) + 1 := by omega
+  have h2 : a + (b - a) = b := by omega
+  simp [chain, h1, List.range'_concat, h2, List.foldlM_append]
+
+/-- A chain with no steps returns its start value. -/
+theorem chain_eq_pure (H : Hashes m) (S : Node) (p : Position) (i : Nat) (X : Node) {a b : Nat}
+    (hba : b ≤ a) : chain H S p i X a b = pure X := by
+  simp [chain, Nat.sub_eq_zero_of_le hba]
 
 /-- `subtree` above the leaves: the two subtrees, then the parent. The path is the path of the
 child selected by bit `h` of `x`, extended by the other child. -/

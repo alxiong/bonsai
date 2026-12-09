@@ -221,7 +221,7 @@ theorem logs_of_congr {α : Type} {g : (m : Type → Type) → [Monad m] → Has
     (hcongr : g (StateT (Array Query) Id) (Hashes.ofImpl (logImpl f)) =
       g (StateT (Array Query) Id) (Hashes.ofImpl (quietImpl S f)))
     {P : Query → Prop} (hP : ∀ q, isMsgPoint S q.point = false → P q) :
-    Classify.Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
+    Logs P (g (StateT (Array Query) Id) (Hashes.ofTable f).logging)
       (fun a => a = (g Id (Hashes.ofTable f)).run) := by
   have himpl : ∀ t log, ((quietImpl S f t).run log).run.1 = (f t).run ∧
       ∀ q ∈ ((quietImpl S f t).run log).run.2, q ∈ log ∨ isMsgPoint S q.point = false := by

@@ -8,10 +8,10 @@ Lemma R5 for an arbitrary hash family `H : Hashes Id`. There is no oracle and no
 
 Plan: fv/plans/lemmas.md (R5), fv/plans/proof-direct.md (organization in Lean)
 
-- `Classify.Logs P x Q` is the logged-run predicate: the computation `x` over the logging
-  hashes, from a log whose entries satisfy `P`, returns a value that satisfies `Q` and a log
-  whose entries satisfy `P`. `Logs.pure`, `Logs.bind`, `Logs.map`, `Logs.ofFnM` and
-  `logs_query` are its rules. The auxiliary lemmas are in the namespace `Bonsai.Classify`.
+- The statements use `Logs P x Q` of `Bonsai/Logged.lean` with `P := Classified H k`: the
+  computation `x` over the logging hashes, from a log whose entries satisfy `P`, returns a
+  value that satisfies `Q` and a log whose entries satisfy `P`. The auxiliary lemmas are in the
+  namespace `Bonsai.Classify`.
 - `HonestCall.eq_of_tweak_eq`: two honest calls of F, H or T with the same role and address are
   the same call. `HonestCall.ofSeed`: an honest call is a call of the key.
 - `logs_otsLeaf`, `logs_xmssTree`, `logs_forsTree`: the logged runs of the building blocks
@@ -28,73 +28,6 @@ namespace Bonsai
 open Surface.Spec Roadmap
 
 namespace Classify
-
-/-! ## Logged runs -/
-
-/-- A computation over the logging hashes, started from a log whose entries all satisfy `P`,
-returns a value that satisfies `Q` and a log whose entries all satisfy `P`. -/
-def Logs {α : Type} (P : Query → Prop) (x : StateT (Array Query) Id α) (Q : α → Prop) : Prop :=
-  ∀ log : Array Query, (∀ q ∈ log, P q) → Q (x.run log).run.1 ∧ ∀ q ∈ (x.run log).run.2, P q
-
-namespace Logs
-
-variable {α β : Type} {P : Query → Prop}
-
-/-- A returned value makes no evaluation. -/
-theorem pure {a : α} {Q : α → Prop} (h : Q a) : Logs P (pure a) Q :=
-  fun _ hlog => ⟨h, hlog⟩
-
-/-- Sequencing: the second computation runs from the log of the first. -/
-theorem bind {x : StateT (Array Query) Id α} {f : α → StateT (Array Query) Id β} {Q : α → Prop}
-    {R : β → Prop} (hx : Logs P x Q) (hf : ∀ a, Q a → Logs P (f a) R) : Logs P (x >>= f) R := by
-  intro log hlog
-  obtain ⟨h1, h2⟩ := hx log hlog
-  exact hf _ h1 _ h2
-
-/-- The condition on the value can be weakened. -/
-theorem mono {x : StateT (Array Query) Id α} {Q Q' : α → Prop} (hx : Logs P x Q)
-    (h : ∀ a, Q a → Q' a) : Logs P x Q' :=
-  fun log hlog => ⟨h _ (hx log hlog).1, (hx log hlog).2⟩
-
-/-- Mapping a function over the value makes no evaluation. -/
-theorem map {x : StateT (Array Query) Id α} {f : α → β} {Q : α → Prop} {R : β → Prop}
-    (hx : Logs P x Q) (h : ∀ a, Q a → R (f a)) : Logs P (f <$> x) R :=
-  fun log hlog => ⟨h _ (hx log hlog).1, (hx log hlog).2⟩
-
-/-- `Vector.ofFnM` runs the entries in order. -/
-theorem ofFnM {n : ℕ} {f : Fin n → StateT (Array Query) Id α} {Q : Fin n → α → Prop}
-    (h : ∀ i, Logs P (f i) (Q i)) :
-    Logs P (Vector.ofFnM f) (fun v => ∀ i : Fin n, Q i v[i]) := by
-  induction n with
-  | zero =>
-    rw [Vector.ofFnM_zero]
-    exact Logs.pure (fun i => i.elim0)
-  | succ n ih =>
-    rw [Vector.ofFnM_succ]
-    refine Logs.bind (ih fun i => h i.castSucc) fun as has => ?_
-    refine Logs.bind (h (Fin.last n)) fun a ha => ?_
-    refine Logs.pure fun i => ?_
-    rcases Fin.eq_castSucc_or_eq_last i with ⟨j, rfl⟩ | rfl
-    · simpa using has j
-    · simpa using ha
-
-/-- The trace of a logged run from the empty log. -/
-theorem trace {x : StateT (Array Query) Id α} {Q : α → Prop} (hx : Logs P x Q) :
-    ∀ q ∈ Bonsai.trace x, P q :=
-  (hx #[] (by simp)).2
-
-end Logs
-
-/-- One evaluation with the logging primitives returns the value of the primitive and pushes one
-entry. -/
-theorem logs_query (H : Hashes Id) {P : Query → Prop} (pt : Point)
-    (h : P ⟨pt, (H.query pt).run⟩) :
-    Logs P (H.logging.query pt) (fun out => out = (H.query pt).run) := by
-  intro log hlog
-  cases pt <;>
-  · refine ⟨rfl, fun q hq => ?_⟩
-    rcases Array.mem_push.mp hq with hq | rfl
-    exacts [hlog q hq, h]
 
 /-! ## One honest call per tweak -/
 
