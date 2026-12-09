@@ -189,56 +189,68 @@ theorem isLive_positionJ_iff (D : Vector UInt8 64) :
       D[22].toNat % 16 = 0 ∧ D[23].toNat / 32 = 0 ∧ D[24].toNat / 8 % 2 = 0 ∧
         D[25].toNat / 8 % 2 = 0 := by
   rw [isLive_iff_toNat, and_prunedMask_eq_zero_iff, positionJ_toNat]
+  -- the low four bits and the high three bits of a byte
+  have low4 : ∀ n : ℕ, n % 16 = 8 * (n / 8 % 2) + 4 * (n / 4 % 2) + 2 * (n / 2 % 2) + n / 1 % 2 :=
+    fun n => by omega
+  have high3 : ∀ n : ℕ, n < 256 → n / 32 = 4 * (n / 128 % 2) + 2 * (n / 64 % 2) + n / 32 % 2 :=
+    fun n h => by omega
   have hb : ∀ i, bit D.toArray i < 2 := fun i => bit_lt _ _
   have hl : ∀ s n, bits D.toArray s n < 2 ^ n := fun s n => bits_lt _ _ _
-  -- the position as three fields: the leaves of layers 2, 1 and 0
-  have e : bits D.toArray 180 32 =
-      65536 * bits D.toArray 180 16 + 256 * bits D.toArray 196 8 + bits D.toArray 204 8 := by
-    rw [show (32 : ℕ) = 24 + 8 from rfl, bits_add, show (24 : ℕ) = 16 + 8 from rfl, bits_add]
-    ring
-  -- the pruned bit of each field
-  have e2 : bits D.toArray 180 16 = 512 * bits D.toArray 180 7 + bits D.toArray 187 9 := by
-    rw [show (16 : ℕ) = 7 + 9 from rfl, bits_add, Nat.mul_comm]
-    rfl
-  have e1 : bits D.toArray 196 8 = 128 * bit D.toArray 196 + bits D.toArray 197 7 := by
-    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
-    simp [bits_succ, bits_zero, Nat.mul_comm]
-  have e0 : bits D.toArray 204 8 = 128 * bit D.toArray 204 + bits D.toArray 205 7 := by
-    rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
-    simp [bits_succ, bits_zero, Nat.mul_comm]
-  have e7 : bits D.toArray 180 7 =
-      64 * bit D.toArray 180 + 32 * bit D.toArray 181 + 16 * bit D.toArray 182 +
-        8 * bit D.toArray 183 + 4 * bit D.toArray 184 + 2 * bit D.toArray 185 +
-        bit D.toArray 186 := by
-    simp only [bits_succ, bits_zero, Nat.reduceAdd]
-    ring
-  have b0 := bitAt D 22 4 (by decide) (by decide)
-  have b1 := bitAt D 22 5 (by decide) (by decide)
-  have b2 := bitAt D 22 6 (by decide) (by decide)
-  have b3 := bitAt D 22 7 (by decide) (by decide)
-  have b4 := bitAt D 23 0 (by decide) (by decide)
-  have b5 := bitAt D 23 1 (by decide) (by decide)
-  have b6 := bitAt D 23 2 (by decide) (by decide)
-  have b16 := bitAt D 24 4 (by decide) (by decide)
-  have b24 := bitAt D 25 4 (by decide) (by decide)
-  simp only [Nat.reduceMul, Nat.reduceAdd, Nat.reduceSub, Nat.reducePow] at b0 b1 b2 b3 b4 b5 b6
-  simp only [Nat.reduceMul, Nat.reduceAdd, Nat.reduceSub, Nat.reducePow] at b16 b24
-  have h22 := D[22].toNat_lt
-  have h23 := D[23].toNat_lt
-  have l1 := hl 187 9
-  have l2 := hl 197 7
-  have l3 := hl 205 7
-  simp only [Nat.reducePow] at l1 l2 l3 h22 h23
-  rw [e, e2, e1, e0, e7, b0, b1, b2, b3, b4, b5, b6, b16, b24]
-  omega
-
+  refine Iff.trans
+    (b := bits D.toArray 180 7 = 0 ∧ bit D.toArray 196 = 0 ∧ bit D.toArray 204 = 0) ?_ ?_
+  · -- the position as three fields, the leaves of layers 2, 1 and 0, and the pruned bits of each
+    have e : bits D.toArray 180 32 =
+        65536 * bits D.toArray 180 16 + 256 * bits D.toArray 196 8 + bits D.toArray 204 8 := by
+      rw [show (32 : ℕ) = 24 + 8 from rfl, bits_add, show (24 : ℕ) = 16 + 8 from rfl, bits_add]
+      ring
+    have e2 : bits D.toArray 180 16 = 512 * bits D.toArray 180 7 + bits D.toArray 187 9 := by
+      rw [show (16 : ℕ) = 7 + 9 from rfl, bits_add, Nat.mul_comm]
+      rfl
+    have e1 : bits D.toArray 196 8 = 128 * bit D.toArray 196 + bits D.toArray 197 7 := by
+      rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
+      simp [bits_succ, bits_zero, Nat.mul_comm]
+    have e0 : bits D.toArray 204 8 = 128 * bit D.toArray 204 + bits D.toArray 205 7 := by
+      rw [show (8 : ℕ) = 1 + 7 from rfl, bits_add]
+      simp [bits_succ, bits_zero, Nat.mul_comm]
+    have l0 := hl 180 7
+    have l1 := hl 187 9
+    have l2 := hl 197 7
+    have l3 := hl 205 7
+    have h16 := hb 196
+    have h24 := hb 204
+    simp only [Nat.reducePow] at l0 l1 l2 l3
+    rw [e, e2, e1, e0]
+    omega
+  · -- the nine pruned bits in the bytes 22 to 25
+    have e7 : bits D.toArray 180 7 =
+        64 * bit D.toArray 180 + 32 * bit D.toArray 181 + 16 * bit D.toArray 182 +
+          8 * bit D.toArray 183 + 4 * bit D.toArray 184 + 2 * bit D.toArray 185 +
+          bit D.toArray 186 := by
+      simp only [bits_succ, bits_zero, Nat.reduceAdd]
+      ring
+    have b0 := bitAt D 22 4 (by decide) (by decide)
+    have b1 := bitAt D 22 5 (by decide) (by decide)
+    have b2 := bitAt D 22 6 (by decide) (by decide)
+    have b3 := bitAt D 22 7 (by decide) (by decide)
+    have b4 := bitAt D 23 0 (by decide) (by decide)
+    have b5 := bitAt D 23 1 (by decide) (by decide)
+    have b6 := bitAt D 23 2 (by decide) (by decide)
+    have b16 := bitAt D 24 4 (by decide) (by decide)
+    have b24 := bitAt D 25 4 (by decide) (by decide)
+    simp only [Nat.reduceMul, Nat.reduceAdd, Nat.reduceSub, Nat.reducePow] at b0 b1 b2 b3 b4 b5 b6
+    simp only [Nat.reduceMul, Nat.reduceAdd, Nat.reduceSub, Nat.reducePow] at b16 b24
+    rw [low4 D[22].toNat, high3 D[23].toNat D[23].toNat_lt, ← b0, ← b1, ← b2, ← b3, ← b4, ← b5,
+      ← b6, ← b16, ← b24, e7]
+    omega
 
 /-- 16 bytes have their low four bits zero. -/
 theorem card_byte_low4 : (Finset.univ.filter fun b : UInt8 => b.toNat % 16 = 0).card = 16 := by
   decide +kernel
+
 /-- 32 bytes have their high three bits zero. -/
 theorem card_byte_high3 : (Finset.univ.filter fun b : UInt8 => b.toNat / 32 = 0).card = 32 := by
   decide +kernel
+
 /-- 128 bytes have bit 3 zero. -/
 theorem card_byte_bit3 : (Finset.univ.filter fun b : UInt8 => b.toNat / 8 % 2 = 0).card = 128 := by
   decide +kernel
@@ -309,7 +321,6 @@ theorem prEvent_bytes :
     Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat]
   calc (2 ^ 503 : ℝ≥0∞) / (2 ^ 503 * 2 ^ 9) = 2 ^ 503 * 1 / (2 ^ 503 * 2 ^ 9) := by rw [mul_one]
     _ = 1 / 2 ^ 9 := ENNReal.mul_div_mul_left _ _ (by positivity) (by simp)
-
 
 /-- **A uniform digest lands on a live position with probability `2^(-9)`.** The position `J` is
 bits `[180, 212)` of the digest, and a regular key accepts it when nine of its bits are zero. -/
