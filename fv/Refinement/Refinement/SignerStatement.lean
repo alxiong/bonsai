@@ -22,6 +22,9 @@ with the primitives `Hashes.blake2`.
 - `SignRefines`: `sign::sign_honest`, which writes the signature of `SigningKey::sign`, computes
   `Surface.Spec.Concrete.sign`, for every key that satisfies `KeyBuilt`.
   `Refinement/Sign.lean` proves it as `sign_refines`.
+- `KeyBuildRefines`: the key that `SigningKey::build` assembles from the derived seeds, with
+  `sign::with_seeds` and `sign::prepare_top`, satisfies `KeyBuilt` and is the key of the
+  specification's `keyGen`. `Refinement/KeyBuild.lean` proves it as `key_build_refines`.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
 `node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
@@ -129,10 +132,10 @@ def SignedNodeRefines : Prop :=
 
 /-! ## The full signer -/
 
-/-- What `SigningKey::build` establishes for a signing key, in the model without the `std`
-feature: its hashes are `Hashes::new` of its public seed, its public key starts with that seed,
-and its field `top` holds the levels that `sign::tree` returns for the top tree, layer 2 and
-tree 0, with no clock. `sign::tree` does not read the field `top`. -/
+/-- What `SigningKey::build` establishes for a signing key (`KeyBuildRefines`), in the model
+without the `std` feature: its hashes are `Hashes::new` of its public seed, its public key starts
+with that seed, and its field `top` holds the levels that `sign::tree` returns for the top tree,
+layer 2 and tree 0, with no clock. `sign::tree` does not read the field `top`. -/
 def KeyBuilt (signer : sign.SigningKey) : Prop :=
   hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes ∧
   nodeAt (ofArray signer.public_key) 0 = node signer.hashes.pk_seed ∧
@@ -166,5 +169,40 @@ def SignRefines : Prop :=
         Signature.decode (ofArray out') = some σ
     | none => sign.sign_honest signer message timings out secret =
         Result.fail Error.assertionFailure
+
+/-! ## The key that `SigningKey::build` assembles -/
+
+/-- The key that `SigningKey::build` assembles from the derived seeds is built, and it is the key
+of the specification, for every mode, every pair of seeds, every public seed and every number of
+workers.
+
+`SigningKey::build` in `src/sign.rs` derives SK.seed and SK.prf from the 40-byte secret
+(`derive_secrets`), and then calls two functions:
+`zpq_blake2_160.sign.with_seeds` is the Lean model of `sign::with_seeds`, which makes a key with
+the mode, the two seeds, the hashes of the public seed and no top tree, and
+`zpq_blake2_160.sign.prepare_top` is the model of `sign::prepare_top`, which builds the top tree,
+keeps its levels and writes its root to the public key. The clock is `Untimed`, as in
+`SigningKey::from_seed`.
+
+- Both functions return, without a panic, an overflow or divergence.
+- The key that `prepare_top` returns satisfies `KeyBuilt`, the premise of `SignRefines`.
+- If the seeds are those that `deriveSeeds` of the specification gives for a secret `K` and the
+  mode, this key is the key of `Surface.Spec.Concrete.keyGen` for `K`, the public seed and the
+  mode: the same seeds, and `PK.root` in the last 20 bytes of its public key.
+
+The statement takes the seeds as given. That `derive_secrets` computes `deriveSeeds` is not part
+of it: `derive_secrets` calls BLAKE2 outside the boundary `src/primitive.rs` and is not
+extracted. The model of `prepare_top` is the build without the `std` feature, in which
+`sign::tree` fills the leaves on one thread for every number of workers. -/
+def KeyBuildRefines : Prop :=
+  ∀ (mode : sign.KeyMode) (seed prf pk_seed : Aeneas.Std.Array U8 20#usize) (workers : Usize)
+    (K : Vector UInt8 40),
+    (deriveSeeds Hashes.blake2 K (modeOf mode)).run = (node seed, node prf) →
+    ∃ key0 key timings,
+      sign.with_seeds mode seed prf pk_seed = Result.ok key0 ∧
+      sign.prepare_top trace.Untimed.Insts.Zpq_blake2_160TraceLaps key0 workers () =
+        Result.ok (timings, key, ()) ∧
+      KeyBuilt key ∧
+      secretKeyOf key = Surface.Spec.Concrete.keyGen K (node pk_seed) (modeOf mode)
 
 end Refinement
