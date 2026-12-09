@@ -270,3 +270,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** a third job, `refinement`, installs the pinned Aeneas release bundle (checked against its sha256) and Rust toolchain, runs `fv/Refinement/extract.sh --check`, and builds `fv/Refinement/` with `lake build --wfail`. The workflow also runs when `src/` or `Cargo.*` changes. The path filter is per workflow, so a change to the crate alone also runs the other two jobs.
 - **Reason:** a change to the Rust verifier must fail CI until `Extracted/` is regenerated and the proof still builds. One workflow-level filter is simpler than a per-job filter.
 - **Plan file updated:** yes, [review-guide.md](review-guide.md#ci).
+
+## The collision classes of F, H and T share one bound
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#direct-finish) counted $q/2^{160}$ for each collision class (H, $T_k$, $T_{\mathit{len}}$, F at chain steps and at FORS leaves).
+- **Implementation:** `ROM.prEvent_collisionWin_le` bounds the six collision events of these roles by $q/2^{160}$ in total, with the tweak (role, address) under the public seed of the key. The digit hash is not included: the honest signer evaluates several counters at one address.
+- **Reason:** a non-honest query has one role and one address, so it is charged once for all classes.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-collision-classes-of-f-h-and-t).
+
+## The honest structure is `Bonsai.structureAt` at every position
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#ownership-is-by-sampling) named `ROM.structureOn`, built from `forsSign`, `signedNode` and `xmssSign`, as a candidate.
+- **Implementation:** `Bonsai.structureAt` runs `forsSign`, and per layer `xmssTree`, `signedNode` and `otsCounter`; `ROM.honestStructure` runs it at all $2^{32}$ positions in both key modes. The definitions moved to `Bonsai/Calls.lean`, and `ROM/Pilot.lean` no longer defines them.
+- **Reason:** `xmssSign` does not build the tree when the counter search is exhausted, and the deterministic lemmas about the structure mention no oracle.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#ownership-is-by-sampling) and [layout.md](layout.md).
+
+## The pending register has one field per kind of residual event
+
+- **Date:** 2026-12-09.
+- **Plan:** [roadblocks.md](roadblocks.md#mechanism) sketched `Pending mode` with one field per roadblock (R2, B3) and `direct_bound : Statements.Bound mode (c_direct mode)`.
+- **Implementation:** `ROM.Pending mode b` has a field `residual` that bounds, for each `Bonsai.ResidualKind`, the probability that the adversary wins by a residual event of that kind in `ROM.directRun`, by a parameter `b kind q qs`, and a field `regularCollision`. `ROM.direct_bound` gives `Statements.Bound mode 1 0 η` with $\eta$ the sum of the `b kind`; `ROM.direct_bound_linear` gives the constant $1 + \sum c_{\text{kind}}$ when each bound is $c_{\text{kind}} \cdot q/2^{160}$ plus a lower-order term. `Pending` is a structure of hypotheses in `ROM/Direct.lean`; `Pending.lean` is unchanged.
+- **Reason:** the union bound of the assembly is over the events of the extraction theorem. Hidden freshness, the key guesses and the coverage argument are used inside the bounds of the kinds `hiddenChainValue` and `secretsHonest`, and the bounds are not yet known.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-assembly); [roadblocks.md](roadblocks.md#mechanism).
