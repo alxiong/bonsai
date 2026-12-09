@@ -32,6 +32,9 @@ the constants is in `Numerics/Num3.lean` (`Numerics.Num3.shared_custody_linear_e
 `Numerics.Num3.shared_regular_linear_eq`, `Numerics.Num3.div_le_mul_div_23`). The release
 theorems `custody_release_shared` and `regular_release_shared` (`Audit.lean`) are the last two,
 with the exponent written out.
+
+`ROM/SharedPrfAssembly.lean` has the bounds with the query keyed by SK.prf on the budget of the
+first event: `c = 17/8 + 2 / 2^160` and `c = 45/16 + 2 / 2^160`.
 -/
 
 open OracleComp ENNReal NNReal

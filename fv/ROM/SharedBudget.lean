@@ -55,10 +55,13 @@ and the potential of the pairs those at points of I (`count_le`).
 the target hits to one budget in the same way: the potential of the accepted randomizers grows
 only at the points of the digest D.
 
-**What does not share the budget.** The hidden-input events and the query keyed by SK.prf are
-bounded in other experiments (the label games, the oblivious oracle), and the covered digests
-have a rate that depends on the signing history. `fv/plans/proof-shared-budget.md` states why
-each stays additive.
+**The query keyed by SK.prf.** Its probability is bounded in another experiment, the oblivious
+run for SK.prf. `ROM/SharedPrf.lean` charges it to the budget of the events above, through the
+query log.
+
+**What does not share the budget.** The hidden-input events are bounded in another experiment
+(the label games), and the covered digests have a rate that depends on the signing history.
+`fv/plans/proof-shared-budget.md` states why each stays additive.
 -/
 
 open OracleSpec OracleComp ENNReal
