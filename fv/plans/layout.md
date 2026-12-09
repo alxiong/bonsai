@@ -58,6 +58,8 @@ fv/
     EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
     Sizes.lean               -- sizes and the offset table of spec section 7
     Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
+    Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets
+    Revealed.lean            -- revealed FORS secrets of a signing history; agreement with the coverage of NUM2; split of `secretsHonest`
     L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
   ROM/                       -- below the ROM line
     Bridge.lean              -- `Hashes` from oracle handlers, naturality of the specification, cache consistency
@@ -73,6 +75,11 @@ fv/
     Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
     Digit.lean               -- the digit-hash target: the residual event `digitCollision`
+    Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point (generic, proof-direct.md)
+    KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed
+    KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`
+    SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2)
+    HiddenQueries.lean       -- the hidden-input events as logged queries; the two open statements of RB-R2
     SharedBudget.lean        -- research target
     B1.lean … B5.lean  T7B.lean   -- compositional finish
     B6C.lean                 -- stretch goal (stretch-b6.md)
