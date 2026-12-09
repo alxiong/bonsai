@@ -29,6 +29,7 @@ import ROM.CoverageRegularBound
 import ROM.LeakageCount
 import ROM.HiddenBound
 import ROM.Assembly
+import ROM.SharedAssembly
 
 /-!
 # Audit
@@ -56,7 +57,8 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
 
   On success it logs one info line `release: thm : Statement — axioms: …`. On failure it reports
   every failed check in one error, which fails the build.
-- The release theorems: `completeness` (both key modes), then the security theorems.
+- The release theorems: `completeness` (both key modes), then the security theorems of the
+  direct finish and of the shared-budget finish.
 - `#roadmap_report` (`Roadmap/Attr.lean`), at the end. It sees the tags of the modules that this
   file imports.
 -/
@@ -157,7 +159,9 @@ theorem completeness : Surface.Statements.Completeness :=
 /-! ## Security
 
 `custody_release` and `regular_release` are the security theorems of the two key modes
-(`ROM/Assembly.lean`), with the constants written out. -/
+(`ROM/Assembly.lean`), with the constants written out. `custody_release_shared` and
+`regular_release_shared` are the same statements at the smaller constants of the shared-budget
+finish (`ROM/SharedAssembly.lean`). -/
 
 open ENNReal NNReal ROM in
 /-- **Security of custody keys.** In the classical random-oracle model, for a single custody key
@@ -198,6 +202,55 @@ theorem regular_release : Surface.Statements.RegularBound (109 / 16 + 2 / 2 ^ 16
 
 #release regular_release : Surface.Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
   2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
+
+open ENNReal NNReal ROM in
+/-- **Security of custody keys, shared budget.** The statement of `custody_release` with
+`c = 25/8 + 2 / 2^160`: for a single custody key and every adversary that makes at most `q` hash
+queries, including those that verify its output, and at most `qs ≤ 2^28` signing queries, the
+EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`, `c = 25/8 + 2 / 2^160`.
+
+The collisions of F, H and T, the digit-hash collision and the guessed randomizers are charged to
+one query budget. The constant `c` is about 3.125, so the security level `160 − log₂ c` is about
+158.36 bits. -/
+theorem custody_release_shared :
+    Surface.Statements.CustodyBound (25 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := custodyBoundShared
+  rw [hE] at h
+  exact h
+
+#release custody_release_shared :
+  Surface.Statements.CustodyBound (25 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513
+
+open ENNReal NNReal ROM in
+/-- **Security of regular keys, shared budget.** The statement of `regular_release` with
+`c = 59/16 + 2 / 2^160`: for a single regular key and every adversary that makes at most `q` hash
+queries, including those that verify its output, and at most `qs ≤ 2^21` signing queries, the
+EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`,
+  `c = 59/16 + 2 / 2^160`.
+
+The collisions of F, H and T, the digit-hash collision, the preimage of a derived sibling and the
+accepted randomizers are charged to one query budget. The constant `c` is about 3.6875, so the
+security level `160 − log₂ c` is about 158.12 bits. -/
+theorem regular_release_shared :
+    Surface.Statements.RegularBound (59 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+        ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := regularBoundShared
+  rw [hE] at h
+  exact h
+
+#release regular_release_shared :
+  Surface.Statements.RegularBound (59 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+      ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
 
 /-! ## Roadmap report (advisory) -/
 

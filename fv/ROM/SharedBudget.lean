@@ -38,21 +38,27 @@ most one target node for every point (`jointTarget`):
    `s₁` holds (`collTarget`).
 
 A digit-hash point is no point of F, H or T (`blake2s_of_decode_G`, R1), and no honest
-computation evaluates H at the address of a derived sibling (`ROM.Sibling.ne_siblingCall_of_honest`),
-so each of the three events is a fresh answer of a non-honest query whose node is the target of
-its point (`freshHit_of_targetWin`): the forged call is cached, it was not sampled by an honest
-owner (R5, `ROM.honestUnique_instrumented`), and so it was sampled after the phase.
+computation evaluates H at the address of a derived sibling
+(`ROM.Sibling.ne_siblingCall_of_honest`), so each of the three events is a fresh answer of a
+non-honest query whose node is the target of its point (`freshHit_of_targetWin`): the forged call
+is cached, it was not sampled by an honest owner (R5, `ROM.honestUnique_instrumented`), and so it
+was sampled after the phase.
 
 **The guessed randomizer.** The pairs of `linkG` are a randomizer point of the signing oracle and
 an older point of the first digest stage I that the adversary sampled, and each such point of I
 is in at most one pair. A message-dependent point (randomizer, I, D) has no target (`JointHit`
 excludes it), so the potential of the targets charges the non-honest samples at the other points
-and the potential of the pairs those at points of I (`count_le`). `ROM.prEvent_freshHit_or_pairHit_le` adds the two potentials.
+and the potential of the pairs those at points of I (`count_le`).
+`ROM.prEvent_freshHit_or_pairHit_le` adds the two potentials.
+
+**Regular keys.** `ROM/SharedRegular.lean` charges the accepted randomizers of a regular key and
+the target hits to one budget in the same way: the potential of the accepted randomizers grows
+only at the points of the digest D.
 
 **What does not share the budget.** The hidden-input events and the query keyed by SK.prf are
-bounded in other experiments (the label games, the oblivious oracle), and FORS coverage has a
-rate that depends on the signing history; `fv/plans/proof-shared-budget.md` states why each stays
-additive.
+bounded in other experiments (the label games, the oblivious oracle), and the covered digests
+have a rate that depends on the signing history. `fv/plans/proof-shared-budget.md` states why
+each stays additive.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -104,7 +110,8 @@ theorem Returns.run {Q : α → Prop} {p : Reader α} (h : Returns Q p) {l : Lis
   · cases hr
 
 /-- A value of the first of two alternatives, or of the second. -/
-theorem orElse_cases {x y : Option α} {a : α} (h : (x <|> y) = some a) : x = some a ∨ y = some a := by
+theorem orElse_cases {x y : Option α} {a : α} (h : (x <|> y) = some a) :
+    x = some a ∨ y = some a := by
   cases x with
   | none => exact .inr (by simpa using h)
   | some b => exact .inl (by simpa using h)
