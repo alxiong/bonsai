@@ -24,7 +24,7 @@ sequence, hops G2 → G3 and G4; statements still to prove, FORS coverage and hi
   `Numerics.Num2.Covered` exactly when each of its eighteen secrets is revealed.
 - `UnrevealedSecret`: some FORS secret of a signature is the honest secret at a leaf that the
   history does not reveal.
-- `secretsHonest_covered_or_unrevealed`: the residual event `secretsHonest` gives a covered
+- `secretsHonest_revealed_or_unrevealed`: the residual event `secretsHonest` gives a covered
   digest or an unrevealed honest secret.
 
 Everything here is deterministic and holds for an arbitrary hash family `H : Hashes Id`. There is

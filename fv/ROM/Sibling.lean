@@ -14,8 +14,7 @@ derived sibling); `fv/plans/lemmas.md` (L3P); `fv/plans/roadblocks.md` (RB-L3P).
 **Headline** (`prEvent_residualWin_siblingPreimage_le`). For an adversary of cost at most `q`, in
 the run of the direct finish (`ROM.directRun`), the probability that the adversary wins by the
 residual event `Bonsai.ResidualKind.siblingPreimage` is at most `q / 2^160`. It is stated for both
-key modes; for a custody key the event is empty. `siblingPreimage_regular` is the instance for
-regular keys in the form of the field `siblingPreimage` of `ROM.OpenStatements`.
+key modes; for a custody key the event is empty.
 
 The proof uses the designated-target lemma of `ROM/Target.lean`, with the split of the run of
 `ROM/Digit.lean` at the end of the phase before the adversary.
@@ -200,13 +199,5 @@ theorem prEvent_residualWin_siblingPreimage_le {mode : Mode} {A : Adversary} {q 
     (fun z => ResidualWin .siblingPreimage z)
     (fun y hy z hz hres => Sibling.targetHit_of_residualWin hy hz hres)
   rwa [mul_one_div] at h
-
-/-- The field `siblingPreimage` of `ROM.OpenStatements` (RB-L3P), for every mode and with
-`bSibling q qs = q / 2^160`. The hypotheses on the mode and on the signer are not used. -/
-theorem siblingPreimage_regular (mode : Mode) : mode = .regular →
-    ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
-      Pr{let z ← directRun mode A}[ResidualWin .siblingPreimage z] ≤
-        (fun q _ => q / 2 ^ 160 : ℕ → ℕ → ℝ≥0∞) q qs :=
-  fun _ _ _ _ _ hA => prEvent_residualWin_siblingPreimage_le hA
 
 end ROM
