@@ -27,6 +27,10 @@ every split of its input.
 `keyed_blake2b_512` is BLAKE2b-512 with a 20-byte key (RFC 7693 section 2.5). The Rust function
 compresses the key block before the message. The two agree because the message is nonempty: it
 starts with the 20-byte seed.
+
+A `KeyedPrefix` value stands for the keyed BLAKE2b-512 state after the seed and a prefix: `new`
+absorbs them and `finish` continues a copy of the state with a suffix and finalizes. The
+definition of `finish` is keyed BLAKE2b-512 of the seed, the prefix and the suffix.
 -/
 
 namespace zpq_blake2_160
@@ -84,5 +88,17 @@ followed by the concatenation of `parts`. -/
 def primitive.keyed_blake2b_512 (key seed : Aeneas.Std.Array U8 20#usize)
     (parts : Slice (Slice U8)) : Result (Aeneas.Std.Array U8 64#usize) :=
   .ok (toArray (blake2b 64 (ofArray key) (ofArray seed ++ ofSlices parts.val)) (by simp))
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::KeyedPrefix}::new]: the state keyed
+with `key` after `seed` and the concatenation of `parts`. -/
+def primitive.KeyedPrefix.new (key seed : Aeneas.Std.Array U8 20#usize)
+    (parts : Slice (Slice U8)) : Result primitive.KeyedPrefix :=
+  .ok (key, seed.val ++ parts.val.flatMap Slice.val)
+
+/-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::KeyedPrefix}::finish]: BLAKE2b-512
+with the key, of the seed and the prefix followed by `suffix`. -/
+def primitive.KeyedPrefix.finish (self : primitive.KeyedPrefix) (suffix : Slice U8) :
+    Result (Aeneas.Std.Array U8 64#usize) :=
+  .ok (toArray (blake2b 64 (ofArray self.1) (ofList self.2 ++ ofSlice suffix)) (by simp))
 
 end zpq_blake2_160

@@ -16,4 +16,9 @@ def primitive.Seeded : Type := Aeneas.Std.Array U8 20#usize
 state is a function of the prefix, so the bytes of the prefix represent it. -/
 def primitive.Prefixed : Type := List U8
 
+/-- [zpq_blake2_160::primitive::KeyedPrefix]: a BLAKE2b-512 state keyed with a 20-byte key that
+has absorbed a prefix. The state is a function of the key and the prefix, so the key and the bytes
+of the prefix represent it. -/
+def primitive.KeyedPrefix : Type := Aeneas.Std.Array U8 20#usize × List U8
+
 end zpq_blake2_160
