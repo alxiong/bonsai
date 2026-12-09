@@ -593,3 +593,51 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Refinement/Refinement/SignerStatement.lean` has `SignRefines` and the invariant `KeyBuilt`, with no theorem of that type. The signature is compared through `Signature.decode` of the bytes that `sign_honest` writes, and a panic of the Rust signer is a failed assertion of the model. The lemmas for the parts of a signature are proven; the composition in `sign_found` is not.
 - **Reason:** the statement fixes what the remaining proof must show, as `VerifyRefines` did for the verifier. `Signature.decode` reads every field at its offset, which is the form of the lemmas about the bytes.
 - **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md) and [milestones.md](milestones.md).
+
+## The custody coverage lemma is a case of the lemma with a kept history
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys) had two generic lemmas with two potentials: `ROM.prEvent_coveredHit_le` (`ROM/CoverageLemma.lean`, potential `covPot`) for custody keys and `ROM.prEvent_keptHit_le` (`ROM/CoverageRegularLemma.lean`, potential `keptPot`) for regular keys, and two comparisons of the ideal average with NUM2.
+- **Implementation:** `ROM/CoverageLemma.lean` proves `ROM.prEvent_keptHit_le` once, and `ROM.prEvent_coveredHit_le` is its case `keep := fun _ => true` with one law. `ROM.avgCov draw covered` is `ROM.avgCov₂ draw draw covered`. `ROM/CoverageIdeal.lean` proves `ROM.Coverage.avgCov₂_le_of_live` once, and `avgCov_digestDraw_le` is its case with every position live. `ROM/CoverageRegularLemma.lean`, `covPot`, `covRate`, `expected_covPot_le`, `avgCov_le_of_uniform` and `avgCov_eq_of_uniform` are deleted.
+- **Reason:** the two proofs were the same induction. A history that keeps every tag is a kept history, and a history uniform on all positions is uniform on the image of the identity embedding.
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys), [proof-direct.md](proof-direct.md#generic-lemmas-by-kind-of-event), [lean-components.md](lean-components.md), [milestones.md](milestones.md) and [layout.md](layout.md).
+
+## The run of the direct finish has one module and one decomposition
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#organization-in-lean) had the run `ROM.directRun` in `ROM/Direct.lean` and `ROM.honestStructure` in `ROM/CollisionBound.lean`. Each event bound read the stages of the experiment off its definition: `Digit.directPrefix_facts`, `Coverage.run_facts`, `Coverage.regInv_prefix` and `ROM.honest_point_mem_trace`.
+- **Implementation:** `ROM/DirectRun.lean` defines `directPre`, `directExp`, `directBody`, `directRun`, `directPrefix` and `directSuffix`, and proves the facts about the run: `PrefixFacts` with `directPrefix_facts` for the state at the end of the phase before the adversary, `directSuffix_run` for the rest, and from these `exists_cache_of_pre`, `honest_point_mem_trace`, `honest_owner_of_evaluated`, `cached_of_verify_evaluated`, `verifySignature_of_wins`, `logged_after_prefix`, `prEvent_directRun_targetHit_le` and `prEvent_directRun_le_of_body`. `ROM/Direct.lean` keeps `ResidualWin` and the extraction theorem. The theorems of `ROM/CollisionBound.lean` are stated on `directRun mode A`, which is the experiment they had written out. `ROM.exists_cache_after_pre` and `ROM.exists_cache_of_natural_pre` are deleted.
+- **Reason:** the phase before the adversary was written out at 26 places, and four proofs destructured the same experiment. A change to the experiment now touches two lemmas.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-run-of-the-direct-finish) and [layout.md](layout.md).
+
+## `HonestCall` names the tree nodes that the key builds
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#the-collision-classes-of-f-h-and-t) used `Bonsai.HonestCall` for R5 with the tree nodes of the full tree, and `Bonsai/SiblingCalls.lean` traversed key generation, the honest structure and signing a second time to prove `Bonsai.OffSibling`.
+- **Implementation:** the constructor `HonestCall.treeNode` bounds the index by the built height: a node of the built slice, or the leftmost node above it. `Bonsai.Classified.offSibling` derives `OffSibling` from `Classified` for one evaluation, and `offSibling_keyGen`, `offSibling_structureOn` and `offSibling_sign` follow from the classification. The statements of `HonestCall.eq_of_tweak_eq`, of the `classified_` theorems and of `ROM.honestUnique_instrumented` are unchanged; the proof of `eq_of_tweak_eq` takes the bound $i < 2^{16}$ from `builtHeight_le`.
+- **Reason:** `Classify.logs_xmssTree` already proved the narrower bound at both uses of the constructor and then weakened it. With the bound kept, an honest call of H at the address of a derived sibling is excluded by inversion.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-collision-classes-of-f-h-and-t) and [layout.md](layout.md).
+
+## `bound_of_coverage` states an inequality on the advantage
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#the-assembly) had `ROM.bound_of_coverage` (DIRECT) with the conclusion `Statements.Bound mode 3 0 η`, where `η` held the terms $q/2^{320}$ and the bound of the derived sibling.
+- **Implementation:** `ROM.bound_of_coverage` concludes $\mathrm{Adv} \le 3 \cdot q/2^{160} + q/2^{320} + 2/2^{1496310} + \texttt{siblingBound} + \texttt{bCover}$ from `SignerHyp` and `Adversary.QueryBound`. `ROM.custodyBound` and `ROM.regularBound` are unchanged.
+- **Reason:** `Statements.Bound` holds for every scheme with a large `η`, and a term linear in $q$ inside `η` is the shape that `Surface/Statements.lean` warns against. The intermediate theorem needs no constant.
+- **Plan file updated:** no change needed: [proof-direct.md](proof-direct.md#the-assembly) describes the theorem as the sum of the event bounds.
+
+## The decoder of calls of F, the names of cells and the hidden cells are above the ROM line
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#the-hidden-input-events) had `ROM.par`, `ROM.chainCell` and `ROM.fCall` in `ROM/Labels.lean`, `ROM.secretCall` in `ROM/KeyClasses.lean`, `ROM.cellOf` in `ROM/Deferred.lean`, `ROM.IsCellPoint` in `ROM/LabelGames.lean` and the predicates `HidChain`, `HidFors`, `Settled` and `Allowed` in `ROM/Disclosure.lean`, stated for the table of a cache.
+- **Implementation:** `Bonsai/FCalls.lean` has one decoder, `Bonsai.cellOf`; `secretCall` is its restriction to the addresses of secrets, `IsCellPoint` is decided by it, and `fCall` is deleted. `Bonsai/CellNames.lean` holds `par` and `chainCell`, and `Bonsai/HiddenCells.lean` the four predicates, for an arbitrary `H : Hashes Id`; the run uses them at `Hashes.ofTable f`. `sim_of_off40` is in `Bonsai/Sim.lean`. The arithmetic of the coverage bound of regular keys is in `Numerics/Num3.lean`, and the lemmas about `ProbComp` that mention no handler are in `ROM/ProbLemmas.lean`.
+- **Reason:** none of these mentions an oracle or a probability. Four functions decoded a point as a call of F, with four sets of lemmas.
+- **Plan file updated:** yes, [proof-direct.md](proof-direct.md#the-hidden-input-events), [milestones.md](milestones.md) and [layout.md](layout.md).
+
+## `Logs` takes any entry type, and the public roles have one congruence
+
+- **Date:** 2026-12-09.
+- **Plan:** [layout.md](layout.md) had `Bonsai.Logs` for the evaluations of the logging hashes and a separate predicate `Bonsai.Follows` for the reads of cells, and two congruence towers `Bonsai.Sim` and `Bonsai.PubSim` with eight lemmas proven in both.
+- **Implementation:** `Bonsai.Logs` takes the type of the log entries as an implicit argument, and `Follows P x y` is `Logs P x (· = y.run)` at the entry type `CellRead`. `Bonsai.RoleSim H H' S` states the agreement on the roles G, H, T, I and D and holds the eight lemmas; `Sim` and `PubSim` extend it.
+- **Reason:** in both cases the second copy was the first at another type or with more fields.
+- **Plan file updated:** yes, [layout.md](layout.md).

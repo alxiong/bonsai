@@ -74,29 +74,33 @@ fv/
     EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
     Revealed.lean            -- revealed FORS secrets of a signing history; agreement with the coverage of NUM2; `UnrevealedSecret`
     -- the evaluations of the honest computations and of verification
-    Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every evaluation) with their rules
-    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`, `structureOn` and their naturality
+    Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every entry of a log, for entries of any type) with their rules
+    Calls.lean               -- honest and forged calls of F, H and T: `HonestCall` names the calls that the key builds; `structureAt`, `structureOn` and their naturality
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
     Quiet.lean               -- the logged run of a natural computation: `quietLogging`, `Natural.logs_of_congr`, `Natural.logs_value`
     DigitCalls.lean          -- the digit-hash evaluations of key generation, the honest structure and `sign`: `AgreeOffG`, `DigitOk`
     MsgCalls.lean            -- the randomizer, I and D evaluations of key generation, the honest structure and `sign`: `AgreeOffMsg`, `MsgOk`
-    SiblingCalls.lean        -- no honest call of H at the address of a derived sibling: `OffSibling`
+    SiblingCalls.lean        -- no honest call of H at the address of a derived sibling: `OffSibling`, from the classification (`Classified.offSibling`)
     HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events: `path_evaluated`
     ForgedTrace.lean         -- verification evaluates the forged calls of the collision events: `forged_evaluated`
     SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
     Leakage.lean             -- LEAK: the observation of a hash call and of a run; `Leaks`; `leak`; `observation_sign`
-    Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets
+    Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets: `RoleSim` for the public roles, `Sim`, `sim_of_off40`
     -- cells (RB-R2)
+    FCalls.lean              -- calls of F as points: `fBytes`, the decoder `cellOf`, `IsCellPoint`, `secretCall`, `setPayload`
+    CellNames.lean           -- cells named by the address of their call of F: the parent `par`, `chainCell`
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
-    CellReads.lean           -- the cells that key generation, the honest structure and signing read
+    CellReads.lean           -- the cells that key generation, the honest structure and signing read: `Follows`, which is `Logs` for reads of cells
     CellsNatural.lean        -- naturality of the computations over cells: `Cells.map`, `map_cells_fn`
-    CellsSim.lean            -- congruence of the computations over cells in the public roles and the cells they read
+    CellsSim.lean            -- congruence of the computations over cells in the public roles (`PubSim`) and the cells they read
+    HiddenCells.lean         -- the hidden cells of a key and a signing log: `HidChain`, `HidFors`, `Settled`, `Allowed`
     -- probability without oracles
     Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
     DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
     T6B.lean                 -- planned, header only: T6-B (compositional finish)
   ROM/                       -- below the ROM line
-    -- generic lemmas about the random oracle
+    -- generic lemmas about probabilistic computations and the random oracle
+    ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
     Collision.lean           -- the random oracle with owners; collisions at honest points: `prEvent_honestCollision_le`
     Presample.lean           -- sampling the random oracle in advance
     Target.lean              -- fresh samples that hit targets designated after a first phase: `prEvent_bind_targetHit_le`
@@ -104,7 +108,7 @@ fv/
     CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history that keeps some honest answers: `prEvent_keptHit_le`, and `prEvent_coveredHit_le` for a history that keeps all
     CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`
     -- the experiment
-    Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript
+    Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript; `zeroOut`
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
     Collisions.lean          -- joint tweak of F, H and T; the node of an answer (`nodeTag`); provenance of the honestly sampled points
     DirectRun.lean           -- `honestStructure`; the run `directRun`, its prefix `directPrefix` up to the end of the phase before the adversary and its suffix `directSuffix`; `PrefixFacts`; `tableOf`; the facts on the run that the event bounds use
@@ -116,11 +120,11 @@ fv/
     Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`
     SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2); `CoverageBound`
     -- the key hops
-    KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed
+    KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed (`seedClass`, over `Bonsai.secretCall`)
     KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`
     -- the hidden-input events (RB-R2)
     HiddenQueries.lean       -- the hidden-input events as logged queries: `HiddenChainQueried`, `UnrevealedSecretQueried`
-    Labels.lean              -- cells named by address, their parents, labels, the merged cache, conflicts
+    Labels.lean              -- labels of cells, the merged cache, conflicts
     LabelGames.lean          -- the faithful, masked and deferred label games; random oracle to faithful to masked
     Deferred.lean            -- the masked game is the deferred game and a fill; a conflict has probability at most q/2^160
     LabelCells.lean          -- the experiment over cell operations; its run in the faithful game
@@ -150,7 +154,7 @@ fv/
   Numerics/                  -- certified evaluation
     Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
     Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]
-    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish
+    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish and of the coverage bound of regular keys
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
