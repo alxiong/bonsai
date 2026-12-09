@@ -85,6 +85,11 @@ fv/
     CoverageCalls.lean       -- the randomizer, I and D calls of key generation, the honest structure and `sign`
     CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
     CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
+    CoverageRegularLemma.lean  -- coverage by a history that keeps only the live honest digests (generic); NUM2 with live positions
+    CoverageRegularSearch.lean -- PROB1 in the ROM: one randomizer search against prepared randomizers
+    CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
+    CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
+    CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
     Direct.lean              -- direct finish: extraction on the run, `Pending`, `direct_bound`; later the release theorems
     Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`

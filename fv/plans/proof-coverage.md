@@ -62,8 +62,30 @@ The conjunct `secretsHonest` of `ROM.CoveredWin` is not used. Every value of the
 
 ## Regular keys
 
-`ROM.CoverageBound .regular` is not proven. What changes:
+`ROM.coverageBound_regular` (`ROM/CoverageRegularBound.lean`) proves `ROM.CoverageBound .regular` with the bound
 
-- **History.** A signing query evaluates one candidate after another, at most $2^{32}$, and only the accepted digest enters the history. The history of `ROM.prEvent_coveredHit_le` is every class point with an honest owner, so its length is not bounded by $q_s$. The lemma needs the form in which an honest sample enters the history only if its position is live: a fresh digest is live with probability $2^{-9}$ and then uniform on the live positions (PROB1, PROB3), a signing query adds at most one live digest, and the ideal average is `avgCoveredFraction` with $2^{23}$ live positions (`avgCoveredFraction_regular_le_sharp`, $2^{-162}$).
-- **The guessed randomizer.** The pair lemma charges every candidate that the signing oracle tries against every query of the adversary to I for the same message. The number of candidates per signing query has mean $2^{9}$ and no useful fixed bound, so the count of linked pairs gives $2^{9} \cdot q/2^{160}$ at best. The event that matters is that the *accepted* candidate was queried before. Its expected bound is of order $q/2^{160}$, by this estimate: the accepted randomizer is uniform on the randomizers with a live digest, about $2^{151}$ values, and finding one of them costs the adversary about $2^{9}$ pairs of queries to I and D. The estimate is not proven. A proof needs an expectation over the length of the randomizer search together with the number of live pairs that the adversary prepared: the sequential randomizer search of PROB1 in the random-oracle model.
-- The two 512-bit events hold with the fuel $2^{32}$ as the bound on the candidates of a signing query, and the classification of the calls of `sign` holds for both key modes (`ROM.Coverage.msg_sign`).
+```math
+\frac{45}{16} \cdot \frac{q}{2^{160}} + \frac{q}{2^{320}} + \frac{3\,(q + 2^{32} q_s)^2}{2^{513}} .
+```
+
+The last term is at most $2^{-189}$ for $q \le 2^{160}$ and $q_s \le 2^{21}$ (`ROM.Coverage.regularCoverEta_le`). The constant is $1/4$ for the covered digests, $1$ for the query keyed by SK.prf and $25/16$ for the guessed randomizers. `ROM.coverageBound_regular_sharp` has $q/(2^{160} - (q + 2^{32}))$ in place of $\tfrac{25}{16} \cdot q/2^{160}$; an assembly with a larger total constant is trivial at a smaller $q$ and gets a constant closer to 1 from it.
+
+A win with a covered digest shows one of four events (`ROM.Coverage.regular_events_of_coveredWin`):
+
+| Event | Bound | Lemma |
+| --- | --- | --- |
+| a query of the adversary or of the final verification is keyed by SK.prf | $q/2^{160} + q/2^{320}$ | `ROM.prEvent_prfQueried_le` |
+| a digest I equals the first-stage input of an older point of D, or two digests I collide | $3(q + 2^{32} q_s)^2/2^{513}$ | `ROM.prEvent_pairHit_le` |
+| without the first two events, the accepted point of D of a signed message was sampled by the adversary | $q/(2^{160} - (q + 2^{32}))$ | `ROM.Coverage.prEvent_badAt_le` |
+| the digest at a point of D that the adversary or the final verification sampled is covered by the live digests that the signing oracle sampled, at most $q_s$ | $q/2^{162}$ | `ROM.prEvent_keptHit_le`, NUM2 |
+
+- **History** (`ROM/CoverageRegularLemma.lean`). An honest digest enters the history only if its position is live. A rejected digest leaves the history unchanged, and a live one is uniform on the $2^{23}$ live positions (PROB3), so the expected potential is constant under honest samples, however many candidates the signer tries. A signing query adds at most one live digest (`ROM.Coverage.length_liveHist_le`). The candidates of the adversary are uniform on all $2^{32}$ positions.
+- **One search** (`ROM/CoverageRegularSearch.lean`, PROB1 in the random-oracle model). Let $L$ be the randomizers whose digest for the message is known and live, and let at most $\tau$ randomizers have a known first stage. A candidate is in $L$ with probability at most $|L|/2^{160}$. A candidate with an unknown first stage has a fresh digest, or the second event of the table occurs, and a fresh digest ends the search outside $L$ with probability $2^{-9}$. So the search ends in $L$ with probability at most $2^{9} |L| / (2^{160} - \tau)$ (`ROM.Coverage.prEvent_search_le`), with no dependence on the number of candidates.
+- **All searches** (`ROM/CoverageRegularInv.lean`, `ROM/CoverageRegularGuess.lean`). The potential gives the weight $2^{9}/(2^{160} - \tau)$ to every live pair of an unsigned message. One step is one query of the adversary or one whole signing query. A query of the adversary adds at most one live pair, with probability at most $2^{-9}$. A signing query removes the pairs of its message and accepts one of them with at most their total weight. Here $\tau = q + 2^{32}$: the queries of the adversary and the candidates of the search itself.
+
+The special cases:
+
+- A known first stage whose digest is not yet known gives the candidate a fresh digest, which can only end the search outside $L$.
+- A digest that becomes live makes one pair live, not several: two messages with one randomizer and one digest I are a collision of the first stage.
+- A candidate that repeats an earlier one of the same search has a known digest that is not live.
+- A second signing query for a message samples no message-dependent point: the cache settles its search (`ROM.Coverage.Settled`).
