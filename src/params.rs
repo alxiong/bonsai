@@ -22,7 +22,12 @@ pub const LIVE_HEIGHT: usize = LIVE_HEIGHTS[HEIGHTS.len() - 1];
 /// Position bits a regular key's randomizer must leave zero: in each layer, the bits that would
 /// select a leaf outside the live subtree.
 #[cfg_attr(not(feature = "sign"), allow(dead_code))]
-pub(crate) const PRUNED_POSITION_BITS: u32 = {
+pub(crate) const PRUNED_POSITION_BITS: u32 = 0xFE00_8080;
+/// [`PRUNED_POSITION_BITS`] from the heights. The constant is written out so that the refinement
+/// proof reads it as a number; the check at the end of this file compares the two. Only that
+/// check calls this function, which Rust 1.87 does not count as a use.
+#[allow(dead_code)]
+const fn pruned_position_bits() -> u32 {
     let mut mask = 0u32;
     let (mut layer, mut shift) = (0, 0);
     while layer < HEIGHTS.len() {
@@ -35,7 +40,7 @@ pub(crate) const PRUNED_POSITION_BITS: u32 = {
         layer += 1;
     }
     mask
-};
+}
 /// Bits per one-time-signature digit. Chains have `2^3 - 1 = 7` steps.
 pub const WOTS_DIGIT_BITS: usize = 3;
 /// Largest digit, and the number of hash steps in a full chain.
@@ -206,7 +211,7 @@ const _: () = {
     }
     assert!(total == TOTAL_HEIGHT);
     assert!(WOTS_CHAINS == 53);
-    assert!(PRUNED_POSITION_BITS == 0xFE00_8080);
+    assert!(PRUNED_POSITION_BITS == pruned_position_bits());
     assert!(WOTS_DIGIT_SUM <= WOTS_CHAINS as u32 * WOTS_MAX_DIGIT);
     assert!(SIGNATURE_BYTES == 7812);
     // The message digest is one BLAKE2b-512 output.

@@ -103,3 +103,31 @@ pub(crate) fn keyed_blake2b_512(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) 
     mac.finalize_into(&mut tag);
     tag
 }
+
+/// A BLAKE2b-512 state keyed with a 20-byte key that has absorbed a seed and a prefix. The
+/// signer's randomizer search hashes one prefix with every counter it tries. The state is as
+/// good as the key and is wiped when it drops.
+#[cfg(feature = "sign")]
+pub(crate) struct KeyedPrefix(crate::backend::KeyedBlake2b);
+
+#[cfg(feature = "sign")]
+impl KeyedPrefix {
+    /// The state keyed with `key` after `seed` and the concatenation of `parts`.
+    pub(crate) fn new(key: &[u8; N], seed: &[u8; N], parts: &[&[u8]]) -> Self {
+        let mut mac = crate::backend::KeyedBlake2b::new(key, seed);
+        for part in parts {
+            mac.update(part);
+        }
+        Self(mac)
+    }
+
+    /// BLAKE2b-512 with the key, of the seed, the prefix and then `suffix`.
+    #[inline(always)]
+    pub(crate) fn finish(&self, suffix: &[u8]) -> [u8; 64] {
+        let mut attempt = self.0.clone();
+        attempt.update(suffix);
+        let mut tag = [0; 64];
+        attempt.finalize_into(&mut tag);
+        tag
+    }
+}

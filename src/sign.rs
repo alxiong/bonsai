@@ -10,7 +10,7 @@ use crate::params::{
     PARAMETER_BLOCK, PRUNED_NODE_LABEL, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES,
     WOTS_BYTES, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_MAX_DIGIT,
 };
-use crate::primitive::keyed_blake2b_512;
+use crate::primitive::{keyed_blake2b_512, KeyedPrefix};
 #[cfg(feature = "trace")]
 use crate::trace::Stopwatch;
 use crate::trace::{KeygenTrace, Laps, SignTrace, TreeTrace, Untimed};
@@ -64,21 +64,6 @@ pub(crate) fn derive_secrets(
         secret
     };
     (derive(0), derive(1))
-}
-
-// Never grow the allocation. Reallocating could free a partial signature before it is wiped.
-fn append(out: &mut &mut [u8], field: &[u8]) {
-    out.split_off_mut(..field.len())
-        .expect("signature field exceeds the remaining space")
-        .copy_from_slice(field);
-}
-
-/// Splits the next `LEN` bytes off the front of the signature, for a field written in place.
-fn field<'a, const LEN: usize>(out: &mut &'a mut [u8]) -> &'a mut [u8; LEN] {
-    out.split_off_mut(..LEN)
-        .expect("signature field exceeds the remaining space")
-        .try_into()
-        .unwrap()
 }
 
 /// A signing key: two secret seeds, the public seed and the prepared top tree.
@@ -178,7 +163,7 @@ impl SigningKey {
     #[must_use]
     pub fn sign(&self, message: &[u8]) -> [u8; SIGNATURE_BYTES] {
         let mut trace = SignTrace::default();
-        self.sign_choosing(message, honest_counter, &mut Untimed, &mut trace)
+        self.sign_buffered(|out, secret| sign_honest(self, message, &mut trace, out, secret))
     }
 
     /// [`Self::sign`], also timing each phase of the signature with `clock`, which returns
@@ -191,12 +176,8 @@ impl SigningKey {
         clock: &mut dyn FnMut() -> u64,
     ) -> ([u8; SIGNATURE_BYTES], SignTrace) {
         let mut trace = SignTrace::default();
-        let signature = self.sign_choosing(
-            message,
-            honest_counter,
-            &mut Stopwatch::new(clock),
-            &mut trace,
-        );
+        let signature =
+            self.sign_choosing(message, &Honest, &mut Stopwatch::new(clock), &mut trace);
         (signature, trace)
     }
 
@@ -217,12 +198,7 @@ impl SigningKey {
         sum_ok: impl Fn(usize, bool, u32) -> bool,
     ) -> [u8; SIGNATURE_BYTES] {
         let mut trace = SignTrace::default();
-        let counter_of = |pk_seed: &Node, layer: usize, key: Position, node: &Node| {
-            let accept = |clear, sum| sum_ok(layer, clear, sum);
-            let (counter, words) = wots::first_counter(pk_seed, key, node, accept);
-            (counter, wots::digits_from_words(&words))
-        };
-        self.sign_choosing(message, counter_of, &mut Untimed, &mut trace)
+        self.sign_choosing(message, &Bent(sum_ok), &mut Untimed, &mut trace)
     }
 
     /// Signs `digest` with `randomizer` in its first field, skipping the randomizer search, so
@@ -235,74 +211,47 @@ impl SigningKey {
         digest: MessageDigest,
     ) -> [u8; SIGNATURE_BYTES] {
         let mut trace = SignTrace::default();
-        self.sign_found(
-            &randomizer,
-            &digest,
-            honest_counter,
-            &mut Untimed,
-            &mut trace,
-        )
+        self.sign_buffered(|out, secret| {
+            sign_found(
+                self,
+                &randomizer,
+                &digest,
+                &Honest,
+                &mut Untimed,
+                &mut trace,
+                out,
+                secret,
+            );
+        })
     }
 
-    /// Signs, giving each layer the counter and digits that `counter_of` returns for the public
-    /// seed, the layer, the one-time key and the node it signs, and times each phase with
-    /// `stopwatch` into `trace`. Returning only the signature keeps one copy of it on the stack,
-    /// which small devices need.
+    /// Signs, giving each layer the counter and digits of `rule`, and times each phase with
+    /// `stopwatch` into `trace`.
+    #[cfg(any(feature = "trace", test))]
     fn sign_choosing(
         &self,
         message: &[u8],
-        counter_of: impl Fn(&Node, usize, Position, &Node) -> (u32, wots::Digits),
+        rule: &impl CounterRule,
         stopwatch: &mut impl Laps,
         trace: &mut SignTrace,
     ) -> [u8; SIGNATURE_BYTES] {
-        let (randomizer, digest, tries) = self.randomizer(message);
-        trace.randomizer_ns = stopwatch.lap();
-        trace.randomizer_tries = tries;
-        self.sign_found(&randomizer, &digest, counter_of, stopwatch, trace)
+        self.sign_buffered(|out, secret| {
+            sign_message(self, message, rule, stopwatch, trace, out, secret);
+        })
     }
 
-    /// [`Self::sign_choosing`] after the randomizer search found `randomizer` and its `digest`.
-    fn sign_found(
+    /// Runs `write` on a zeroed signature buffer and a slot for secrets, both wiped when
+    /// signing ends or unwinds, and returns the signature. The buffer is on the heap and never
+    /// grows: returning only the signature keeps one copy of it on the stack, which small
+    /// devices need.
+    fn sign_buffered(
         &self,
-        randomizer: &Node,
-        digest: &MessageDigest,
-        counter_of: impl Fn(&Node, usize, Position, &Node) -> (u32, wots::Digits),
-        stopwatch: &mut impl Laps,
-        trace: &mut SignTrace,
+        write: impl FnOnce(&mut [u8; SIGNATURE_BYTES], &mut Node),
     ) -> [u8; SIGNATURE_BYTES] {
         let mut candidate = Zeroizing::new(vec![0; SIGNATURE_BYTES]);
-        let mut out = candidate.as_mut_slice();
-        append(&mut out, randomizer);
-
-        // Each FORS leaf secret in turn, wiped when signing ends or unwinds.
+        // Each FORS leaf secret in turn.
         let mut secret = Zeroizing::new([0; N]);
-        let mut signed = fors_sign(self, digest, field(&mut out), &mut secret);
-        trace.fors_ns = stopwatch.lap();
-        let mut index = digest.index;
-        for layer in 0..HEIGHTS.len() {
-            let key = Position::new(layer, index);
-            let (counter, digits) = counter_of(&self.hashes.pk_seed, layer, key, &signed);
-            trace.wots_search_ns[layer] = stopwatch.lap();
-            trace.wots_tries[layer] = counter.saturating_add(1);
-            wots_sign(self, key, counter, &digits, field(&mut out));
-            trace.wots_chains_ns[layer] = stopwatch.lap();
-            let rebuilt;
-            let levels = if layer == TOP_LAYER {
-                &self.top
-            } else {
-                let (levels, tree) = tree(self, key, 1, stopwatch);
-                trace.lower_trees[layer] = tree;
-                rebuilt = levels;
-                &rebuilt
-            };
-            for node in sibling_path(levels, key.leaf) {
-                append(&mut out, node);
-            }
-            signed = *root(levels);
-            index = key.tree;
-            trace.paths_ns += stopwatch.lap();
-        }
-        assert!(out.is_empty(), "incomplete signature");
+        write(candidate.as_mut_slice().try_into().unwrap(), &mut secret);
         candidate.as_slice().try_into().unwrap()
     }
 
@@ -312,26 +261,47 @@ impl SigningKey {
     /// four bytes.
     /// Returns the randomizer, its message digest and how many randomizers it tried.
     fn randomizer(&self, message: &[u8]) -> (Node, MessageDigest, u32) {
-        let mut mac = KeyedBlake2b::new(&self.sk_prf[..], &self.public_key[..N]);
-        mac.update(MESSAGE_LABEL);
-        mac.update(message);
-        for counter in 0..=u32::MAX {
-            let mut attempt = mac.clone();
-            attempt.update(&counter.to_be_bytes());
-            let mut tag = [0; 64];
-            attempt.finalize_into(&mut tag);
+        let mac = self.randomizer_prefix(message);
+        let mut counter = 0u32;
+        loop {
+            let tag = mac.finish(&counter.to_be_bytes());
             #[cfg(test)]
-            attempt.log(crate::log::Oracle::Randomizer, &tag, message.len());
-            let mut randomizer = [0; N];
-            randomizer.copy_from_slice(&tag[..N]);
+            crate::log::keyed(
+                crate::log::Oracle::Randomizer,
+                &self.sk_prf[..],
+                &[
+                    &self.hashes.pk_seed,
+                    MESSAGE_LABEL,
+                    message,
+                    &counter.to_be_bytes(),
+                ]
+                .concat(),
+                &tag,
+                message.len(),
+            );
+            let randomizer = truncate(&tag);
             let digest = message_digest(&randomizer, &self.public_key, message);
             if digest.grind == 0
-                && (self.mode == KeyMode::Custody || digest.index & PRUNED_POSITION_BITS == 0)
+                && (matches!(self.mode, KeyMode::Custody)
+                    || digest.index & PRUNED_POSITION_BITS == 0)
             {
                 return (randomizer, digest, counter.saturating_add(1));
             }
+            if counter == u32::MAX {
+                unreachable!("randomizer counter exhausted")
+            }
+            counter += 1;
         }
-        unreachable!("randomizer counter exhausted")
+    }
+
+    /// The keyed BLAKE2b state of the randomizer search before the counter: SK.prf as the key,
+    /// then the public seed, the message label and the message.
+    fn randomizer_prefix(&self, message: &[u8]) -> KeyedPrefix {
+        KeyedPrefix::new(
+            &self.sk_prf,
+            &self.hashes.pk_seed,
+            &[MESSAGE_LABEL, message],
+        )
     }
 
     /// Writes the secret of FORS leaf `index`, counted across all trees, to `secret`. The
@@ -544,15 +514,146 @@ fn tree(
     (levels, trace)
 }
 
-/// The counter of an honest signer in every layer: the smallest one whose digit hash of `node`
-/// qualifies under the one-time key at `key`, with the digits of that digit hash.
-fn honest_counter(
-    pk_seed: &Node,
-    _layer: usize,
-    key: Position,
-    node: &Node,
-) -> (u32, wots::Digits) {
-    wots::smallest_counter(pk_seed, key, node)
+/// Writes the signature of `message` by an honest signer with no clock to `out`.
+/// [`SigningKey::sign`] returns these bytes.
+fn sign_honest(
+    signer: &SigningKey,
+    message: &[u8],
+    timings: &mut SignTrace,
+    out: &mut [u8; SIGNATURE_BYTES],
+    secret: &mut Node,
+) {
+    sign_message(signer, message, &Honest, &mut Untimed, timings, out, secret);
+}
+
+/// Writes the signature of `message` to `out`: the randomizer search, then [`sign_found`].
+fn sign_message(
+    signer: &SigningKey,
+    message: &[u8],
+    rule: &impl CounterRule,
+    stopwatch: &mut impl Laps,
+    timings: &mut SignTrace,
+    out: &mut [u8; SIGNATURE_BYTES],
+    secret: &mut Node,
+) {
+    let (randomizer, digest, tries) = signer.randomizer(message);
+    timings.randomizer_ns = stopwatch.lap();
+    timings.randomizer_tries = tries;
+    sign_found(
+        signer,
+        &randomizer,
+        &digest,
+        rule,
+        stopwatch,
+        timings,
+        out,
+        secret,
+    );
+}
+
+/// Writes the signature with `randomizer` and its `digest` to `out`, field by field: the
+/// randomizer, the FORS proofs, then for each layer the one-time signature of the node below
+/// and the authentication path of its one-time key. `secret` holds each FORS leaf secret in
+/// turn.
+#[allow(clippy::too_many_arguments)]
+fn sign_found(
+    signer: &SigningKey,
+    randomizer: &Node,
+    digest: &MessageDigest,
+    rule: &impl CounterRule,
+    stopwatch: &mut impl Laps,
+    timings: &mut SignTrace,
+    out: &mut [u8; SIGNATURE_BYTES],
+    secret: &mut Node,
+) {
+    out[..N].copy_from_slice(randomizer);
+    let fors = (&mut out[N..N + FORS_BYTES]).try_into().unwrap();
+    let mut signed = fors_sign(signer, digest, fors, secret);
+    timings.fors_ns = stopwatch.lap();
+    let mut index = digest.index;
+    let mut offset = N + FORS_BYTES;
+    for layer in 0..HEIGHTS.len() {
+        let key = Position::new(layer, index);
+        let (counter, digits) = rule.counter(&signer.hashes.pk_seed, layer, key, &signed);
+        timings.wots_search_ns[layer] = stopwatch.lap();
+        timings.wots_tries[layer] = counter.saturating_add(1);
+        let wots = (&mut out[offset..offset + WOTS_BYTES]).try_into().unwrap();
+        wots_sign(signer, key, counter, &digits, wots);
+        offset += WOTS_BYTES;
+        timings.wots_chains_ns[layer] = stopwatch.lap();
+        let path = &mut out[offset..offset + HEIGHTS[layer] * N];
+        if layer == TOP_LAYER {
+            signed = write_path(&signer.top, key.leaf, path);
+        } else {
+            let (levels, tree_timings) = tree(signer, key, 1, stopwatch);
+            timings.lower_trees[layer] = tree_timings;
+            signed = write_path(&levels, key.leaf, path);
+        }
+        offset += HEIGHTS[layer] * N;
+        index = key.tree;
+        timings.paths_ns += stopwatch.lap();
+    }
+    assert!(offset == SIGNATURE_BYTES, "incomplete signature");
+}
+
+/// Writes the sibling of `leaf` and of each of its ancestors below the root to `out`, lowest
+/// first, and returns the root.
+fn write_path(levels: &Levels, leaf: u32, out: &mut [u8]) -> Node {
+    let mut height = 0;
+    while height + 1 < levels.len() {
+        let sibling = &levels[height][((leaf >> height) ^ 1) as usize];
+        out[height * N..(height + 1) * N].copy_from_slice(sibling);
+        height += 1;
+    }
+    *root(levels)
+}
+
+/// How a signer finds the counter of a one-time signature: the counter for the one-time key at
+/// `key` of layer `layer` and the node it signs, with the digits of its digit hash.
+trait CounterRule {
+    fn counter(
+        &self,
+        pk_seed: &Node,
+        layer: usize,
+        key: Position,
+        node: &Node,
+    ) -> (u32, wots::Digits);
+}
+
+/// The rule of an honest signer in every layer: the smallest counter whose digit hash
+/// qualifies.
+struct Honest;
+
+impl CounterRule for Honest {
+    fn counter(
+        &self,
+        pk_seed: &Node,
+        _layer: usize,
+        key: Position,
+        node: &Node,
+    ) -> (u32, wots::Digits) {
+        wots::smallest_counter(pk_seed, key, node)
+    }
+}
+
+/// A rule of test builds: the first counter from zero upward whose leading bit and digit sum
+/// the function accepts for the layer.
+#[cfg(test)]
+struct Bent<F>(F);
+
+#[cfg(test)]
+impl<F: Fn(usize, bool, u32) -> bool> CounterRule for Bent<F> {
+    fn counter(
+        &self,
+        pk_seed: &Node,
+        layer: usize,
+        key: Position,
+        node: &Node,
+    ) -> (u32, wots::Digits) {
+        let accept = |clear, sum| self.0(layer, clear, sum);
+        let (counter, words) = wots::first_counter(pk_seed, key, node, accept);
+        (counter, wots::digits_from_words(&words))
+    }
 }
 
 /// The threads a custody build uses: every available CPU.
@@ -610,6 +711,7 @@ fn merkle_levels(
 }
 
 /// The sibling of `leaf` and of each of its ancestors below the root, lowest first.
+#[cfg(test)]
 fn sibling_path(levels: &Levels, leaf: u32) -> impl Iterator<Item = &Node> {
     levels[..levels.len() - 1]
         .iter()
@@ -624,21 +726,6 @@ fn root(levels: &Levels) -> &Node {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn signature_fields_must_fit_in_the_remaining_space() {
-        let mut candidate = [0; 4];
-        let mut remaining = candidate.as_mut_slice();
-        append(&mut remaining, &[1, 2]);
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            append(&mut remaining, &[3, 4, 5]);
-        }));
-        assert!(result.is_err());
-        assert_eq!(remaining, &[0, 0]);
-        append(&mut remaining, &[3, 4]);
-        assert!(remaining.is_empty());
-        assert_eq!(candidate, [1, 2, 3, 4]);
-    }
 
     #[test]
     fn key_generation_wipes_the_secret_if_the_first_clock_read_panics() {
