@@ -432,7 +432,7 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 /-- `structureAt` commutes with monad morphisms. -/
 @[simp] theorem map_structureAt (k : Seeds) (J : UInt32) :
     F (structureAt H k J) = structureAt (H.map F) k J := by
-  natural [structureAt]
+  simp [structureAt]
 
 /-- `structureOn` commutes with monad morphisms. -/
 @[simp] theorem map_structureOn (k : Seeds) (positions : List UInt32) :

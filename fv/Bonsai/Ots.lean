@@ -95,7 +95,7 @@ def chainsAt (sig : Signature) : Fin 3 → Vector Node 53
 of that layer, of the node that the layer signs. -/
 theorem signDetail_otsSign (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
-    (otsSign H sk.toSeeds (pathPosition d.J layer) (signedAt d layer)).run =
+    (otsSign H sk.toSeeds (pathPos d.J layer) (signedAt d layer)).run =
       some (counterAt d.signature layer, chainsAt d.signature layer) := by
   obtain ⟨D, -, -, -, -, h0, h1, h2⟩ := signDetail_eq_some H sk M d h
   revert layer
@@ -106,20 +106,20 @@ theorem signDetail_otsSign (sk : SecretKey) (M : Bytes) (d : SignDetail)
 /-! ## OTS1: the signed node -/
 
 /-- At layer 0, the signed node is the public key of the FORS instance at the position. -/
-theorem signedNode_pathPosition_zero (k : Seeds) (J : UInt32) :
-    (signedNode H k (pathPosition J 0)).run =
-      (forsSign H k (pathPosition J 0) (Vector.replicate 18 0)).run.1 := rfl
+theorem signedNode_pathPos_zero (k : Seeds) (J : UInt32) :
+    (signedNode H k (pathPos J 0)).run =
+      (forsSign H k (pathPos J 0) (Vector.replicate 18 0)).run.1 := rfl
 
 /-- At layer 1, the signed node is the root of the layer-0 tree on the path. -/
-theorem signedNode_pathPosition_one (k : Seeds) (J : UInt32) :
-    (signedNode H k (pathPosition J 1)).run = (xmssRoot H k 0 (pathPosition J 0).tree).run := by
-  rw [← pathPosition_one_below]
+theorem signedNode_pathPos_one (k : Seeds) (J : UInt32) :
+    (signedNode H k (pathPos J 1)).run = (xmssRoot H k 0 (pathPos J 0).tree).run := by
+  rw [← pathPos_one_below]
   rfl
 
 /-- At layer 2, the signed node is the root of the layer-1 tree on the path. -/
-theorem signedNode_pathPosition_two (k : Seeds) (J : UInt32) :
-    (signedNode H k (pathPosition J 2)).run = (xmssRoot H k 1 (pathPosition J 1).tree).run := by
-  rw [← pathPosition_two_below]
+theorem signedNode_pathPos_two (k : Seeds) (J : UInt32) :
+    (signedNode H k (pathPos J 2)).run = (xmssRoot H k 1 (pathPos J 1).tree).run := by
+  rw [← pathPos_two_below]
   rfl
 
 /-- The root that `xmssSign` returns is the root of the tree of the position. It does not depend
@@ -135,17 +135,17 @@ of the tree below at layers 1 and 2. It depends only on the key and the position
 @[roadmap "OTS1"]
 theorem signDetail_signedAt (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
-    signedAt d layer = (signedNode H sk.toSeeds (pathPosition d.J layer)).run := by
+    signedAt d layer = (signedNode H sk.toSeeds (pathPos d.J layer)).run := by
   obtain ⟨D, -, -, -, hfs, h0, h1, -⟩ := signDetail_eq_some H sk M d h
   revert layer
   refine forall_fin3.mpr ⟨?_, ?_, ?_⟩
-  · rw [signedNode_pathPosition_zero,
-      forsSign_fst_congr H sk.toSeeds (pathPosition d.J 0) (Vector.replicate 18 0) d.forsIndices,
+  · rw [signedNode_pathPos_zero,
+      forsSign_fst_congr H sk.toSeeds (pathPos d.J 0) (Vector.replicate 18 0) d.forsIndices,
       hfs]
     rfl
-  · rw [signedNode_pathPosition_one]
+  · rw [signedNode_pathPos_one]
     exact xmssSign_root H _ _ _ _ _ h0
-  · rw [signedNode_pathPosition_two]
+  · rw [signedNode_pathPos_two]
     exact xmssSign_root H _ _ _ _ _ h1
 
 /-- The root of the top layer of an honest signature is the root of tree 0 of layer 2, the tree
@@ -154,7 +154,7 @@ theorem signDetail_topRoot (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) :
     d.layerRoots[2] = (xmssRoot H sk.toSeeds 2 0).run := by
   obtain ⟨D, -, -, -, -, -, -, h2⟩ := signDetail_eq_some H sk M d h
-  rw [xmssSign_root H _ _ _ _ _ h2, pathPosition_two_tree]
+  rw [xmssSign_root H _ _ _ _ _ h2, pathPos_two_tree]
   rfl
 
 /-! ## OTS2: one release per one-time key -/
@@ -193,7 +193,7 @@ theorem otsRelease_eq_some (k : Seeds) (p : Position) (c : UInt32) (values : Vec
 the position of that layer. -/
 theorem signDetail_release (sk : SecretKey) (M : Bytes) (d : SignDetail)
     (h : (signDetail H sk M).run = some d) (layer : Fin 3) :
-    otsRelease H sk.toSeeds (pathPosition d.J layer) =
+    otsRelease H sk.toSeeds (pathPos d.J layer) =
       some (counterAt d.signature layer, chainsAt d.signature layer) := by
   unfold otsRelease
   rw [← signDetail_signedAt H sk M d h layer]
@@ -205,7 +205,7 @@ sign the same node there, with the same counter and the same chain values. -/
 @[roadmap "OTS2"]
 theorem signDetail_release_unique (sk : SecretKey) (M₁ M₂ : Bytes) (d₁ d₂ : SignDetail)
     (h₁ : (signDetail H sk M₁).run = some d₁) (h₂ : (signDetail H sk M₂).run = some d₂)
-    (layer : Fin 3) (hp : pathPosition d₁.J layer = pathPosition d₂.J layer) :
+    (layer : Fin 3) (hp : pathPos d₁.J layer = pathPos d₂.J layer) :
     signedAt d₁ layer = signedAt d₂ layer ∧
       counterAt d₁.signature layer = counterAt d₂.signature layer ∧
       chainsAt d₁.signature layer = chainsAt d₂.signature layer := by

@@ -4,6 +4,7 @@ import Roadmap.L2
 import Roadmap.L3
 import Bonsai.L3P
 import Bonsai.Bits
+import Bonsai.Positions
 
 /-!
 # The honest structure
@@ -25,9 +26,8 @@ The file has these parts.
    the specification that key generation and signing use, with the recursion lemmas: a chain
    value is F of the value one step earlier, a tree node is H of its two children, the root that
    `xmssTree` returns is the node at the height of the tree.
-3. Positions: the path of a position `J` through the three layers (`pathPos`), and the node that
-   each one-time key on the path signs, which is the FORS public key or the root of the tree
-   below (OTS1).
+3. The node that each one-time key on the path of a position `J` signs (`pathPos` of
+   `Bonsai/Positions.lean`), which is the FORS public key or the root of the tree below (OTS1).
 4. Counter searches: the counter that a search returns qualifies (OTS2, the part the extraction
    uses).
 
@@ -258,92 +258,6 @@ theorem forsSign_run_fst (p : Position) (indices : Vector ℕ 18) :
 
 end Honest
 
-/-! ## Positions -/
-
-/-- The positions on the path of the hypertree position `J`: the leaf of the bottom tree, then at
-each layer the leaf that signs the tree below, as verification computes them. -/
-def pathPos (J : UInt32) : Fin 3 → Position
-  | 0 => position 0 J
-  | 1 => position 1 (position 0 J).tree
-  | 2 => position 2 (position 1 (position 0 J).tree).tree
-
-/-- The position of the path in layer `ℓ` is in layer `ℓ`. -/
-@[simp]
-theorem pathPos_layer (J : UInt32) : ∀ ℓ : Fin 3, (pathPos J ℓ).layer = ℓ
-  | 0 => rfl
-  | 1 => rfl
-  | 2 => rfl
-
-/-- A number is its high part shifted back, or-ed with its low `n` bits. -/
-theorem nat_split (t n : ℕ) : (t >>> n) <<< n ||| t % 2 ^ n = t := by
-  rw [← Nat.shiftLeft_add_eq_or_of_lt (Nat.mod_lt _ (Nat.two_pow_pos n)), Nat.shiftLeft_eq,
-    Nat.shiftRight_eq_div_pow, Nat.div_add_mod']
-
-/-- The leaf of a position is below the height of its layer. -/
-theorem position_leaf_lt (t : UInt32) :
-    ∀ ℓ : Fin 3, (position ℓ t).leaf.toNat < 2 ^ height ℓ
-  | 0 => by
-    show (t % 256).toNat < 2 ^ 8
-    rw [UInt32.toNat_mod]
-    exact Nat.mod_lt _ (by decide)
-  | 1 => by
-    show (t % 256).toNat < 2 ^ 8
-    rw [UInt32.toNat_mod]
-    exact Nat.mod_lt _ (by decide)
-  | 2 => by
-    show (t % 65536).toNat < 2 ^ 16
-    rw [UInt32.toNat_mod]
-    exact Nat.mod_lt _ (by decide)
-
-/-- The leaf of every position on a path is below the height of its layer. -/
-theorem pathPos_leaf_lt (J : UInt32) :
-    ∀ ℓ : Fin 3, (pathPos J ℓ).leaf.toNat < 2 ^ height (pathPos J ℓ).layer
-  | 0 => position_leaf_lt _ 0
-  | 1 => position_leaf_lt _ 1
-  | 2 => position_leaf_lt _ 2
-
-/-- Layer 1: the tree number below a position, `tree · 2^8 + leaf`, is the index that the
-position was split from. -/
-theorem position_one_tree (t : UInt32) :
-    (position 1 t).tree <<< (height 1).toUInt32 ||| (position 1 t).leaf = t := by
-  show (t >>> 8) <<< 8 ||| t % 256 = t
-  apply UInt32.toNat_inj.mp
-  have ht := t.toNat_lt
-  have h8 : (8 : UInt32).toNat % 32 = 8 := by decide
-  have h256 : (256 : UInt32).toNat = 2 ^ 8 := by decide
-  rw [UInt32.toNat_or, UInt32.toNat_shiftLeft, UInt32.toNat_shiftRight, UInt32.toNat_mod, h8,
-    h256, Nat.mod_eq_of_lt, nat_split]
-  rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
-  have := Nat.div_mul_le_self t.toNat (2 ^ 8)
-  omega
-
-/-- Layer 2: the tree number below a position, `tree · 2^16 + leaf`, is the index that the
-position was split from. -/
-theorem position_two_tree (t : UInt32) :
-    (position 2 t).tree <<< (height 2).toUInt32 ||| (position 2 t).leaf = t := by
-  show (t >>> 16) <<< 16 ||| t % 65536 = t
-  apply UInt32.toNat_inj.mp
-  have ht := t.toNat_lt
-  have h16 : (16 : UInt32).toNat % 32 = 16 := by decide
-  have h65536 : (65536 : UInt32).toNat = 2 ^ 16 := by decide
-  rw [UInt32.toNat_or, UInt32.toNat_shiftLeft, UInt32.toNat_shiftRight, UInt32.toNat_mod, h16,
-    h65536, Nat.mod_eq_of_lt, nat_split]
-  rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
-  have := Nat.div_mul_le_self t.toNat (2 ^ 16)
-  omega
-
-/-- The top position on every path is in tree 0 of layer 2. -/
-theorem pathPos_two_tree (J : UInt32) : (pathPos J 2).tree = 0 := by
-  show J >>> 8 >>> 8 >>> 16 = 0
-  apply UInt32.toNat_inj.mp
-  have hJ := J.toNat_lt
-  have h8 : (8 : UInt32).toNat % 32 = 8 := by decide
-  have h16 : (16 : UInt32).toNat % 32 = 16 := by decide
-  rw [UInt32.toNat_shiftRight, UInt32.toNat_shiftRight, UInt32.toNat_shiftRight, h8, h16,
-    Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow]
-  show J.toNat / 2 ^ 8 / 2 ^ 8 / 2 ^ 16 = 0
-  omega
-
 /-! ## The node that a one-time key signs -/
 
 namespace Honest
@@ -362,7 +276,7 @@ theorem signedNode_pathPos_one (J : UInt32) :
     signedNode H k (pathPos J 1) = treeRoot H k (pathPos J 0) := by
   show (xmssRoot H k 0 ((position 1 (position 0 J).tree).tree <<< (height 1).toUInt32 |||
     (position 1 (position 0 J).tree).leaf)).run = _
-  rw [position_one_tree, xmssRoot_run]
+  rw [position_tree_shiftLeft_or_leaf 1, xmssRoot_run]
   rfl
 
 /-- At layer 2 the one-time key on the path of `J` signs the honest root of the layer-1 tree on
@@ -371,7 +285,7 @@ theorem signedNode_pathPos_two (J : UInt32) :
     signedNode H k (pathPos J 2) = treeRoot H k (pathPos J 1) := by
   show (xmssRoot H k 1 ((position 2 (position 1 (position 0 J).tree).tree).tree <<<
     (height 2).toUInt32 ||| (position 2 (position 1 (position 0 J).tree).tree).leaf)).run = _
-  rw [position_two_tree, xmssRoot_run]
+  rw [position_tree_shiftLeft_or_leaf 2, xmssRoot_run]
   rfl
 
 /-- The honest root of the layer-2 tree on every path is `PK.root` as key generation computes

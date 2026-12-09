@@ -193,8 +193,7 @@ theorem isLive_positionJ_iff (D : Vector UInt8 64) :
     isLive (positionJ D) = true ↔
       D[22].toNat % 16 = 0 ∧ D[23].toNat / 32 = 0 ∧ D[24].toNat / 8 % 2 = 0 ∧
         D[25].toNat / 8 % 2 = 0 := by
-  rw [Sizes.isLive_iff_toNat, Sizes.and_mask_eq_zero_iff _ (positionJ D).toNat_lt_size,
-    positionJ_toNat]
+  rw [isLive_iff_toNat, and_prunedMask_eq_zero_iff, positionJ_toNat]
   have hb : ∀ i, bit D.toArray i < 2 := fun i => bit_lt _ _
   have hl : ∀ s n, bits D.toArray s n < 2 ^ n := fun s n => bits_lt _ _ _
   -- the position as three fields: the leaves of layers 2, 1 and 0

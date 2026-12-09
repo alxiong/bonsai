@@ -445,8 +445,8 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
   obtain rfl : V0 = Honest.signedNode (Hashes.ofTable f) sk.toSeeds
       (pathPos (positionJ D) 0) := by
     change V0 = (signedNode (Hashes.ofTable f) sk.toSeeds
-      (Bonsai.SpecLemmas.pathPosition (positionJ D) 0)).run
-    rw [Bonsai.Ots.signedNode_pathPosition_zero,
+      (Bonsai.pathPos (positionJ D) 0)).run
+    rw [Bonsai.Ots.signedNode_pathPos_zero,
       Bonsai.SpecLemmas.forsSign_fst_congr _ _ _ _ (forsIndices D)]
     exact congrArg Prod.fst hfs
   refine Logs.bind (logs_value f (xmssSign_natural _ _ _)
@@ -456,8 +456,8 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
   obtain rfl : V1 = Honest.signedNode (Hashes.ofTable f) sk.toSeeds
       (pathPos (positionJ D) 1) := by
     change V1 = (signedNode (Hashes.ofTable f) sk.toSeeds
-      (Bonsai.SpecLemmas.pathPosition (positionJ D) 1)).run
-    rw [Bonsai.Ots.signedNode_pathPosition_one]
+      (Bonsai.pathPos (positionJ D) 1)).run
+    rw [Bonsai.Ots.signedNode_pathPos_one]
     exact Bonsai.Ots.xmssSign_root _ _ _ _ _ _ h0.symm
   refine Logs.bind (logs_value f (xmssSign_natural _ _ _)
     (logs_xmssSign_digit f _ (pathPos (positionJ D) 1))) ?_
@@ -466,8 +466,8 @@ theorem logs_signDetail_digit (sk : SecretKey) (M : Bytes) :
   obtain rfl : V2 = Honest.signedNode (Hashes.ofTable f) sk.toSeeds
       (pathPos (positionJ D) 2) := by
     change V2 = (signedNode (Hashes.ofTable f) sk.toSeeds
-      (Bonsai.SpecLemmas.pathPosition (positionJ D) 2)).run
-    rw [Bonsai.Ots.signedNode_pathPosition_two]
+      (Bonsai.pathPos (positionJ D) 2)).run
+    rw [Bonsai.Ots.signedNode_pathPos_two]
     exact Bonsai.Ots.xmssSign_root _ _ _ _ _ _ h1.symm
   refine Logs.bind (logs_xmssSign_digit f _ (pathPos (positionJ D) 2)) ?_
   rintro (_ | ⟨layer2, V3⟩) -

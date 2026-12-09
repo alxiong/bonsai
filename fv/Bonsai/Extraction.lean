@@ -198,10 +198,6 @@ end Forged
 
 /-! ## Events -/
 
-/-- The leaf of `p` is in the slice of its tree that a key of the mode of `k` builds. Every leaf
-of a custody key is. -/
-def Live (k : Seeds) (p : Position) : Prop := p.leaf.toNat < 2 ^ builtHeight k.mode p.layer
-
 /-- The events of one layer. The position `p` names the one-time key of the layer on the path,
 `V'` is the node that verification makes the layer sign, and `sig` is the part of the signature
 for the layer. Each event compares the values that verification computes (`Bonsai.Forged`) with
@@ -305,12 +301,6 @@ inductive ForsEvent (H : Hashes Id) (k : Seeds) (p : Position) (indices : Vector
   secret at the selected leaf of its tree. -/
   | secretsHonest
     (secrets : ∀ t : Fin 18, proofs[t].secret = Honest.forsSecret H k p (forsIndex indices t))
-
-/-- The part of a signature for layer `ℓ`. -/
-def sigLayer (σ : Signature) : (ℓ : Fin 3) → XmssSig (height ℓ)
-  | 0 => σ.layer0
-  | 1 => σ.layer1
-  | 2 => σ.layer2
 
 /-- The events of a signature, for the position `J` and the FORS `indices` of its digest, against
 the honest structure of the seeds `k`. -/
@@ -650,13 +640,6 @@ theorem extraction_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode
       (positionJ (messageDigest H σ.R (keyGen H K S mode).run.publicKey M).run)
       (forsIndices (messageDigest H σ.R (keyGen H K S mode).run.publicKey M).run) σ :=
   extraction H _ _ rfl (keyGen_run_root H K S mode) M σ hverify
-
-/-- A leaf of a custody key is always in the built slice. -/
-theorem live_of_custody (k : Seeds) (hmode : k.mode = .custody) (p : Position)
-    (hleaf : p.leaf.toNat < 2 ^ height p.layer) : Live k p := by
-  unfold Live
-  rw [hmode]
-  exact hleaf
 
 /-- `verify` accepts only byte strings that decode to a public key and a signature that
 `verifySignature` accepts. -/

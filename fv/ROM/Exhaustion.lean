@@ -537,8 +537,8 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
     have hfs' := (forsSign_natural _ _ _).ofTable_of_ofCache hfs hf
     have hV0 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
         (Bonsai.pathPos (positionJ D) 0) = V0 := by
-      change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPosition (positionJ D) 0)).run = V0
-      rw [Bonsai.Ots.signedNode_pathPosition_zero,
+      change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPos (positionJ D) 0)).run = V0
+      rw [Bonsai.Ots.signedNode_pathPos_zero,
         forsSign_fst_congr _ _ _ _ (forsIndices D)]
       exact congrArg Prod.fst hfs'
     obtain ⟨y0, h0, h⟩ := Option.bind_eq_some_iff.mp h
@@ -553,8 +553,8 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
       have h0' := (xmssSign_natural _ _ _).ofTable_of_ofCache h0 hf
       have hV1 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
           (Bonsai.pathPos (positionJ D) 1) = V1 := by
-        change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPosition (positionJ D) 1)).run = V1
-        rw [Bonsai.Ots.signedNode_pathPosition_one]
+        change (signedNode (Hashes.ofTable f) sk.toSeeds (pathPos (positionJ D) 1)).run = V1
+        rw [Bonsai.Ots.signedNode_pathPos_one]
         exact (Bonsai.Ots.xmssSign_root _ _ _ _ _ _ h0').symm
       obtain ⟨y1, h1, h⟩ := Option.bind_eq_some_iff.mp h
       cases y1 with
@@ -569,8 +569,8 @@ theorem exhausted_of_signDetail_eq_none {c : hashSpec.QueryCache} {f : QueryImpl
         have hV2 : Bonsai.Honest.signedNode (Hashes.ofTable f) sk.toSeeds
             (Bonsai.pathPos (positionJ D) 2) = V2 := by
           change (signedNode (Hashes.ofTable f) sk.toSeeds
-            (pathPosition (positionJ D) 2)).run = V2
-          rw [Bonsai.Ots.signedNode_pathPosition_two]
+            (pathPos (positionJ D) 2)).run = V2
+          rw [Bonsai.Ots.signedNode_pathPos_two]
           exact (Bonsai.Ots.xmssSign_root _ _ _ _ _ _ h1').symm
         obtain ⟨y2, h2, h⟩ := Option.bind_eq_some_iff.mp h
         cases y2 with
@@ -695,7 +695,7 @@ theorem searchSettled_of_structureAt {c : hashSpec.QueryCache} {k : Seeds} {J : 
   obtain ⟨V2, hV2, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨r2, hr2, -⟩ := Option.bind_eq_some_iff.mp h
   revert ℓ
-  exact Bonsai.SpecLemmas.forall_fin3.mpr
+  exact Bonsai.forall_fin3.mpr
     ⟨⟨V0, r0, hV0, hr0⟩, ⟨V1, r1, hV1, hr1⟩, ⟨V2, r2, hV2, hr2⟩⟩
 
 variable {mode : Mode} {A : Adversary}

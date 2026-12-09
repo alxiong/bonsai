@@ -344,7 +344,7 @@ theorem follows_signedNode (hP : Admits P) (hsecret : ∀ p x, P (.secret p x)) 
     Follows P (Cells.signedNode (liftHashes H) C.logging k p) (Cells.signedNode H C k p) := by
   obtain ⟨layer, tree, leaf⟩ := p
   revert layer
-  refine SpecLemmas.forall_fin3.mpr ⟨?_, ?_, ?_⟩
+  refine forall_fin3.mpr ⟨?_, ?_, ?_⟩
   · exact (follows_forsSign H C hP k _ _ fun _ => hsecret _ _).map
   · exact follows_xmssRoot H C hP k _ _
   · exact follows_xmssRoot H C hP k _ _

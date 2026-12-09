@@ -1,11 +1,10 @@
-import Surface.Spec.Pruning
+import Bonsai.Positions
 import Mathlib.Data.FinEnum
 import Mathlib.Data.Fintype.Prod
-import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.FinCases
 
 /-!
-# Sizes, layout and live positions
+# Sizes, layout and the number of live positions
 
 Functional theorems on sizes, the signature layout and pruning.
 
@@ -16,9 +15,9 @@ Plan: `fv/plans/lemmas.md` (functional theorems); spec sections 1.4, 2 and 7.
 * Layout: `offset_table` (the values of the table of spec section 7) and the tiling equations
   `offsetFors_eq` to `offsetPath_end`: each field starts where the previous one ends, the first
   at 0 and the last ending at 7,812.
-* Pruning: `isLive_iff` (`J & 0xFE008080 = 0` exactly when the leaf of every layer is in the live
-  slice, with the positions threaded as in signing and verification) and `card_isLive`
-  (`2^23` live positions).
+* Pruning: `card_isLive` (`2^23` live positions), by the bijection `livePosition` from the live
+  leaves of the three layers. The mask `0xFE008080` as arithmetic and `isLive_iff` are in
+  `Bonsai/Positions.lean`.
 -/
 
 namespace Bonsai.Sizes
@@ -87,97 +86,6 @@ theorem offsetPath_end : offsetPath 2 + height 2 * nodeBytes = signatureBytes :=
 
 /-! ## Live positions (spec section 1.4) -/
 
-/-- The position at layer `layer` of the hypertree index `J`, as signing and verification thread
-it: layer 0 reads `J`, and each higher layer reads the tree number of the layer below. -/
-def layerPosition (J : UInt32) : Fin 3 → Position
-  | 0 => position 0 J
-  | 1 => position 1 (position 0 J).tree
-  | 2 => position 2 (position 1 (position 0 J).tree).tree
-
-/-- The leaves of the three layers as numbers. -/
-theorem leaf_toNat (J : UInt32) :
-    ((layerPosition J 0).leaf.toNat = J.toNat % 256) ∧
-      ((layerPosition J 1).leaf.toNat = J.toNat / 256 % 256) ∧
-      ((layerPosition J 2).leaf.toNat = J.toNat / 65536 % 65536) := by
-  simp [layerPosition, position, height, UInt32.toNat_shiftRight, Nat.shiftRight_eq_div_pow,
-    Nat.div_div_eq_div_mul]
-
-/-- The mask `0xFE008080` clears a 32-bit number exactly when its bits 7, 15 and 25 to 31 are
-zero. -/
-theorem and_mask_eq_zero_iff (x : Nat) (hx : x < 2 ^ 32) :
-    x &&& 0xFE008080 = 0 ↔ x % 256 < 128 ∧ x / 256 % 256 < 128 ∧ x / 65536 % 65536 < 512 := by
-  have hb : ∀ i, (x &&& 0xFE008080).testBit i = (x.testBit i && (0xFE008080 : Nat).testBit i) :=
-    fun i => Nat.testBit_and x _ i
-  have hhigh : ∀ i, 32 ≤ i → (0xFE008080 : Nat).testBit i = false := fun i hi =>
-    Nat.testBit_lt_two_pow (lt_of_lt_of_le (by decide) (Nat.pow_le_pow_right (by decide) hi))
-  constructor
-  · intro h
-    have hz : ∀ i, x.testBit i = true → (0xFE008080 : Nat).testBit i = false := by
-      intro i hi
-      have := hb i
-      rw [h, Nat.zero_testBit, hi, Bool.true_and] at this
-      exact this.symm
-    have hbit : ∀ i, (0xFE008080 : Nat).testBit i = true → x / 2 ^ i % 2 = 0 := by
-      intro i hm
-      have h1 : x.testBit i = false := by
-        cases hxi : x.testBit i
-        · rfl
-        · rw [hz i hxi] at hm; exact absurd hm (by decide)
-      rw [Nat.testBit_eq_decide_div_mod_eq] at h1
-      simpa using h1
-    have := hbit 7 (by decide)
-    have := hbit 15 (by decide)
-    have := hbit 25 (by decide)
-    have := hbit 26 (by decide)
-    have := hbit 27 (by decide)
-    have := hbit 28 (by decide)
-    have := hbit 29 (by decide)
-    have := hbit 30 (by decide)
-    have := hbit 31 (by decide)
-    simp only [Nat.reducePow] at *
-    omega
-  · rintro ⟨h0, h1, h2⟩
-    apply Nat.eq_of_testBit_eq
-    intro i
-    rw [hb, Nat.zero_testBit]
-    by_cases hi : i < 32
-    · have hm : (0xFE008080 : Nat).testBit i = true → i = 7 ∨ i = 15 ∨ 25 ≤ i := by
-        interval_cases i <;> decide
-      cases hmi : (0xFE008080 : Nat).testBit i
-      · rw [Bool.and_false]
-      · rw [Bool.and_true, Nat.testBit_eq_decide_div_mod_eq, decide_eq_false_iff_not]
-        rcases hm hmi with rfl | rfl | h25
-        · omega
-        · omega
-        · interval_cases i <;> omega
-    · rw [hhigh i (by omega), Bool.and_false]
-
-/-- `isLive` on the number `J`. -/
-theorem isLive_iff_toNat (J : UInt32) : isLive J = true ↔ J.toNat &&& 0xFE008080 = 0 := by
-  simp only [isLive, prunedPositionBits, beq_iff_eq]
-  rw [← UInt32.toNat_inj, UInt32.toNat_and]
-  rfl
-
-/-- **Pruning**: a position `J` is live, `J & 0xFE008080 = 0`, exactly when at every layer the
-leaf of `J` is in the live slice. -/
-theorem isLive_iff (J : UInt32) :
-    isLive J = true ↔ ∀ layer : Fin 3, inLiveSlice layer (layerPosition J layer).leaf = true := by
-  obtain ⟨e0, e1, e2⟩ := leaf_toNat J
-  have hJ := isLive_iff_toNat J
-  rw [hJ, and_mask_eq_zero_iff _ J.toNat_lt_size]
-  constructor
-  · rintro ⟨h0, h1, h2⟩ layer
-    fin_cases layer
-    · simp [inLiveSlice, liveHeight, e0, h0]
-    · simp [inLiveSlice, liveHeight, e1, h1]
-    · simp [inLiveSlice, liveHeight, e2, h2]
-  · intro h
-    have h0 := h 0
-    have h1 := h 1
-    have h2 := h 2
-    simp only [inLiveSlice, liveHeight, decide_eq_true_eq, e0, e1, e2] at h0 h1 h2
-    exact ⟨h0, h1, h2⟩
-
 /-- The live position with leaf `a` at layer 0, `b` at layer 1 and `c` at layer 2. -/
 def livePosition (abc : Fin 128 × Fin 128 × Fin 512) : UInt32 :=
   (abc.1.val + 256 * abc.2.1.val + 65536 * abc.2.2.val).toUInt32
@@ -207,10 +115,8 @@ theorem livePosition_injective : Function.Injective livePosition := by
 
 theorem isLive_iff_mem_range (J : UInt32) :
     isLive J = true ↔ ∃ abc, livePosition abc = J := by
-  have hJ := isLive_iff_toNat J
-  have hlt := J.toNat_lt_size
-  simp only [UInt32.size] at hlt
-  rw [hJ, and_mask_eq_zero_iff _ hlt]
+  have hlt := J.toNat_lt
+  rw [isLive_iff_toNat, and_prunedMask_eq_zero_iff]
   constructor
   · rintro ⟨h0, h1, h2⟩
     refine ⟨(⟨J.toNat % 256, h0⟩, ⟨J.toNat / 256 % 256, h1⟩, ⟨J.toNat / 65536 % 65536, h2⟩), ?_⟩

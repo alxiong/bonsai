@@ -19,7 +19,7 @@ need no cryptographic assumption. A statement about a computation in `Id` is wri
   `verify_sign_both_modes`).
 - Sizes: a signature is 7,812 bytes and a public key 40 (`signature_size`, `publicKey_size`).
   The offsets of the fields and the codec round trip are in `Bonsai/SpecLemmas.lean` (Codec).
-- Pruning mask: `isLive_iff` in `Bonsai/SpecLemmas.lean` (Positions).
+- Pruning mask: `Bonsai.isLive_iff` in `Bonsai/Positions.lean`.
 
 The agreement of each part of the verifier with the signer (FORS, one-time signature, XMSS layer)
 comes first.
@@ -127,18 +127,18 @@ theorem verifySignature_signDetail (sk : SecretKey) (hsk : WellFormed H sk) (M :
   rw [htop] at h2
   rw [hfi] at hfs
   rw [← hJ] at hacc
-  have e0 : (forsPublicKeyFromSig H sk.toSeeds.S (pathPosition d.J 0) (forsIndices D)
+  have e0 : (forsPublicKeyFromSig H sk.toSeeds.S (pathPos d.J 0) (forsIndices D)
       d.signature.fors).run = d.forsPublicKey := by
-    have := forsPublicKeyFromSig_forsSign H sk.toSeeds (pathPosition d.J 0) (forsIndices D)
+    have := forsPublicKeyFromSig_forsSign H sk.toSeeds (pathPos d.J 0) (forsIndices D)
       (fun t ht => forsIndices_lt D ⟨t, ht⟩)
     rw [hfs] at this
     exact this
-  have r0 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPosition d.J 0) _ _ _ h0
-    (pathPosition_leaf_lt d.J 0) (acceptsPosition_leaf_lt _ _ hacc 0)
-  have r1 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPosition d.J 1) _ _ _ h1
-    (pathPosition_leaf_lt d.J 1) (acceptsPosition_leaf_lt _ _ hacc 1)
-  have r2 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPosition d.J 2) _ _ _ h2
-    (pathPosition_leaf_lt d.J 2) (acceptsPosition_leaf_lt _ _ hacc 2)
+  have r0 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPos d.J 0) _ _ _ h0
+    (pathPos_leaf_lt d.J 0) (acceptsPosition_leaf_lt _ _ hacc 0)
+  have r1 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPos d.J 1) _ _ _ h1
+    (pathPos_leaf_lt d.J 1) (acceptsPosition_leaf_lt _ _ hacc 1)
+  have r2 := xmssRootFromSig_xmssSign H sk.toSeeds (pathPos d.J 2) _ _ _ h2
+    (pathPos_leaf_lt d.J 2) (acceptsPosition_leaf_lt _ _ hacc 2)
   rw [← e0] at r0
   rw [hJ] at r0 r1 r2
   subst hD
