@@ -13,7 +13,8 @@ refinement (`Refinement/SignerStatement.lean`):
 - `positionOf`: a Rust `Position` with a layer below 3 as a `Position`;
 - `modeOf`: a Rust `KeyMode` as a `Mode`;
 - `seedsOf`: the mode, the public seed and the two secret seeds of a Rust `SigningKey` as
-  `Seeds`.
+  `Seeds`;
+- `secretKeyOf`: a Rust `SigningKey` as a `SecretKey`.
 
 The proofs use the same definitions.
 -/
@@ -48,5 +49,10 @@ def seedsOf (signer : sign.SigningKey) : Seeds :=
     S := node signer.hashes.pk_seed
     skSeed := node signer.sk_seed
     skPrf := node signer.sk_prf }
+
+/-- A Rust signing key as a secret key of the specification: its seeds, and `PK.root` from the
+last 20 bytes of its public key. -/
+def secretKeyOf (signer : sign.SigningKey) : SecretKey :=
+  { toSeeds := seedsOf signer, root := nodeAt (ofArray signer.public_key) 20 }
 
 end Refinement

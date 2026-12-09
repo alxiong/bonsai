@@ -1,7 +1,7 @@
 import Extracted.Funs
 import Refinement.Bytes
 import Refinement.Values
-import Surface.Spec.Sign
+import Surface.Spec.Concrete
 
 /-!
 # Statements of the signer refinement
@@ -19,6 +19,9 @@ with the primitives `Hashes.blake2`.
   `digit_sum_refines`.
 - `SignedNodeRefines` (OTS1): `sign::fors_sign` and `sign::tree` compute `signedNode`, the node
   that a one-time key signs. `Refinement/SignedNode.lean` proves it as `signed_node_refines`.
+- `SignRefines`: `sign::sign_honest`, which writes the signature of `SigningKey::sign`, computes
+  `Surface.Spec.Concrete.sign`. It is the target of RB-SIGN step 3 and has no proof: no theorem
+  of the package has this type, and `Refinement/Audit.lean` does not register it.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
 `node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
@@ -123,5 +126,45 @@ def SignedNodeRefines : Prop :=
         rootOf levels = some root ∧
         node root = (signedNode Hashes.blake2 (seedsOf signer)
           (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
+
+/-! ## The full signer (target, not proven) -/
+
+/-- What `SigningKey::build` establishes for a signing key, in the model without the `std`
+feature: its hashes are `Hashes::new` of its public seed, its public key starts with that seed,
+and its field `top` holds the levels that `sign::tree` returns for the top tree, layer 2 and
+tree 0, with no clock. `sign::tree` does not read the field `top`. -/
+def KeyBuilt (signer : sign.SigningKey) : Prop :=
+  hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes ∧
+  nodeAt (ofArray signer.public_key) 0 = node signer.hashes.pk_seed ∧
+  ∃ workers timings,
+    sign.tree trace.Untimed.Insts.Zpq_blake2_160TraceLaps
+      { signer with top := alloc.vec.Vec.new _ }
+      { layer := 2#usize, tree := 0#u32, leaf := 0#u32 } workers () =
+      Result.ok ((signer.top, timings), ())
+
+/-- The Rust signer computes the signature of the specification, for every built key and every
+message. This statement is the target of RB-SIGN step 3. It is not proven.
+
+`zpq_blake2_160.sign.sign_honest` is the Lean model of `sign::sign_honest` in `src/sign.rs`, which
+writes the signature that `SigningKey::sign` returns into a buffer of 7,812 bytes.
+`Surface.Spec.Concrete.sign` is the signer of the specification with BLAKE2, for the secret key
+`secretKeyOf signer`.
+
+- If the specification returns the signature `σ`, the Rust function returns, and the bytes it
+  wrote decode to `σ`.
+- If the specification returns `none`, because the randomizer search or a one-time counter
+  search is exhausted, the Rust function panics: the model is a failed assertion. -/
+def SignRefines : Prop :=
+  ∀ (signer : sign.SigningKey) (message : Aeneas.Std.Slice U8) (timings : trace.SignTrace)
+    (out : Aeneas.Std.Array U8 7812#usize) (secret : Aeneas.Std.Array U8 20#usize),
+    KeyBuilt signer →
+    match Surface.Spec.Concrete.sign (secretKeyOf signer) (ofSlice message) with
+    | some σ =>
+      ∃ timings' out' secret',
+        sign.sign_honest signer message timings out secret =
+          Result.ok (timings', out', secret') ∧
+        Signature.decode (ofArray out') = some σ
+    | none => sign.sign_honest signer message timings out secret =
+        Result.fail Error.assertionFailure
 
 end Refinement
