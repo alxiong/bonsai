@@ -4,7 +4,8 @@ Run from the repository root or from fv/:  python3 -I fv/scripts/ci_checks.py
 Add --update-reviewed to rewrite fv/REVIEWED after reviewing the Surface/ changes.
 
 The checks are the gates of fv/plans/review-guide.md (CI) that can run on source text:
-  1. every Surface/ file matches its hash in REVIEWED;
+  1. every Surface/ file, and every hand-written file of Refinement/ that the statement
+     of the refinement theorem depends on, matches its hash in REVIEWED;
   2. no `sorry` outside Pending.lean;
   3. the standard-model modules (Roadmap/, Bonsai/) do not import, even transitively,
      the oracle declaration Surface.Oracle or anything under ROM/;
@@ -23,6 +24,14 @@ FV = Path(__file__).resolve().parent.parent
 LOCAL_ROOTS = ("Surface", "Roadmap", "Bonsai", "ROM", "Numerics", "Pending", "Audit", "Vectors")
 STANDARD_MODEL = ("Roadmap", "Bonsai")
 SKIP_DIRS = {".lake", "Refinement"}
+# The trusted files of the refinement package: the statement, the byte conversions it uses, and
+# the definitions of the BLAKE2 boundary src/primitive.rs.
+REVIEWED_REFINEMENT = (
+    "Refinement/Extracted/FunsExternal.lean",
+    "Refinement/Extracted/TypesExternal.lean",
+    "Refinement/Refinement/Bytes.lean",
+    "Refinement/Refinement/Statement.lean",
+)
 
 
 def lean_files():
@@ -38,11 +47,12 @@ def module_name(rel):
 
 
 def surface_hashes():
+    reviewed = [rel for rel in lean_files() if rel.parts[0] == "Surface"]
+    reviewed += [Path(name) for name in REVIEWED_REFINEMENT]
     lines = []
-    for rel in lean_files():
-        if rel.parts[0] == "Surface":
-            digest = hashlib.sha256((FV / rel).read_bytes()).hexdigest()
-            lines.append(f"{digest}  {rel.as_posix()}")
+    for rel in reviewed:
+        digest = hashlib.sha256((FV / rel).read_bytes()).hexdigest()
+        lines.append(f"{digest}  {rel.as_posix()}")
     return lines
 
 
@@ -54,7 +64,7 @@ def check_reviewed(update):
     current = surface_hashes()
     if update:
         record.write_text("\n".join(header + current) + "\n")
-        print(f"REVIEWED: recorded {len(current)} Surface/ files")
+        print(f"REVIEWED: recorded {len(current)} files")
         return []
     errors = []
     for line in sorted(set(current) - set(recorded)):

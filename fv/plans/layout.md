@@ -8,7 +8,7 @@ The layout separates what a reviewer must read from what the checker verifies. T
 - the definitions that the theorems talk about (games, notions, the oracle declaration);
 - the statements of the theorems.
 
-All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). Everything else is proof, and its correctness is the kernel's job.
+All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statement and the definitions it rests on live in four hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
 
 ```
 fv/
@@ -16,7 +16,7 @@ fv/
   lean-toolchain             -- the toolchain VCVio pins (leanprover/lean4:v4.36.0)
   lake-manifest.json         -- exact revisions of VCVio, Mathlib and their dependencies
   scripts/ci_checks.py       -- the source-text gates of review-guide.md (CI)
-  REVIEWED                   -- hashes of the reviewed Surface/ files (review-guide.md)
+  REVIEWED                   -- hashes of the reviewed Surface/ files and of the trusted Refinement/ files (review-guide.md)
   roadmap.edges              -- Figure 1 edges plus the departures in review-guide.md (advisory)
   Surface/                   -- the human-review surface: definitions and statements, no proofs
     Spec/                    -- executable Bonsai specification, generic in `Hashes m`

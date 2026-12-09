@@ -358,3 +358,14 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the three definitions take `c c₀ : ℝ≥0`. `Surface.Statements.Bound` still takes them in `ℝ≥0∞`, and `ROM.direct_bound` is unchanged. The header of `Surface/Statements.lean` says how to read a release statement.
 - **Reason:** in `ℝ≥0∞` the statement `CustodyBound ⊤ 1 0` is true of every scheme, and so is any statement whose constant evaluates to `⊤`, such as `1 / 0`. A release theorem at such a constant would pass the release check. A finite type excludes it.
 - **Plan file updated:** yes, [goals.md](goals.md).
+
+## The release checks accept less
+
+- **Date:** 2026-12-09.
+- **Plan:** [review-guide.md](review-guide.md#ci): `#release` accepts a statement whose head is declared in `Surface/Statements.lean`; `fv/REVIEWED` records the files of `Surface/`; `ci_checks.py` implements checks 1, 3 and 4.
+- **Implementation:**
+  - `#release` accepts only the heads `Completeness`, `CustodyBound` and `RegularBound`.
+  - `fv/REVIEWED` also covers `Refinement/Refinement/Statement.lean`, `Refinement/Refinement/Bytes.lean`, `Refinement/Extracted/TypesExternal.lean` and `Refinement/Extracted/FunsExternal.lean`.
+  - `ci_checks.py` has two more checks: no `axiom`, `native_decide` or `bv_decide` in any file outside `Refinement/`, and every module with a `@[roadmap]` tag is imported by `Audit.lean`.
+- **Reason:** `Statements.Bound mode c c₀ η` alone is true of every scheme with `η = 1`, so a theorem of that type passed the release check without being a security statement. The statement `VerifyRefines`, the conversion `ofSlice` and the definitions of the BLAKE2 boundary are trusted and were outside the review gate. The axiom policy of [layout.md](layout.md) was checked only for release theorems. `Bonsai/Prob.lean` and `ROM/Exhaustion.lean` carried roadmap tags that the report did not see.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci) and [layout.md](layout.md).

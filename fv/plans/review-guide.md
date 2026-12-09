@@ -97,7 +97,7 @@ In the classical ROM with distinct tweaks, the bounds of the collision and preim
 
 **Gating checks:**
 
-1. **Reviewed statements.** `fv/REVIEWED` records a hash of each file in `Surface/`. CI fails when a `Surface/` file changes and the record does not. Updating the record is the reviewer's sign-off on the new definitions and statements.
+1. **Reviewed statements.** `fv/REVIEWED` records a hash of each file in `Surface/` and of the four hand-written files that the refinement statement depends on: `Refinement/Refinement/Statement.lean`, `Refinement/Refinement/Bytes.lean` (the conversion `ofSlice` of the statement), and `Refinement/Extracted/TypesExternal.lean` and `FunsExternal.lean` (the definitions of the BLAKE2 boundary). CI fails when one of these files changes and the record does not. Updating the record is the reviewer's sign-off on the new definitions and statements.
 2. **Release theorems.** `Audit.lean` registers each release theorem with the command `#release thm : Statement`, which fails the build unless:
    - `Statement` is a proposition whose head is one of the release statements `Completeness`, `CustodyBound` and `RegularBound` of `Surface/Statements.lean`, applied to closed arguments (no free variables, metavariables or `sorryAx`), and the type of `thm` is that statement. The other definitions of that file are not accepted: `Bound` holds for every scheme with $\eta = 1$ or with an infinite constant;
    - `thm` is a theorem with no hypotheses of its own and no universe parameters. The premises of a release statement, such as `SignerHyp`, are inside the definition: `Statements.Bound` quantifies over the adversary and assumes `SignerHyp` and `Adversary.QueryBound`;
