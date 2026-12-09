@@ -35,7 +35,7 @@ fv/
       Trace.lean             -- verification that also returns every oracle call
       Concrete.lean          -- the entry points at BLAKE2: `Surface.Spec.Concrete.{keyGen, sign, verify, …}`
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
-    Compression.lean         -- B6-C: the two ideal compression functions, BLAKE2 composed from them (`Hashes.compression`) and the experiment with them; not in the globs of BonsaiProofs yet (stretch-b6.md)
+    Compression.lean         -- B6-C: the two ideal compression functions, BLAKE2 composed from them (`Hashes.compression`) and the experiment with them (stretch-b6.md)
     Games.lean               -- adversary type, query counting, the EU-CMA experiment
     Notions.lean             -- D4 to D14 as advantages; the rows of assumptions.md
     Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles

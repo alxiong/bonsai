@@ -107,7 +107,7 @@ B6-C starts only after the custody and regular theorems are proven against the i
 - `Spec.Hashes.compression`: the four primitives with every compression a query;
 - `Compression.experiment`, `Compression.advantage`, `Compression.Adversary.QueryBound`: the experiment of `Surface/Games.lean` with the compression oracles, and its cost in compressions.
 
-`Surface/Compression.lean` is not in the globs of the library `BonsaiProofs` (`lakefile.toml`), so Lake does not build it, and the modules that import it (`ROM/B6CBlake2.lean`, `ROM/B6CRoles.lean`) build only after `"Surface.Compression"` is added there.
+`Surface/Compression.lean` is in the globs of the library `BonsaiProofs` (`lakefile.toml`), and `Audit.lean` imports the modules that use it (`ROM/B6CBlake2.lean`, `ROM/B6CRoles.lean`).
 
 **Proven** (axioms `propext`, `Classical.choice`, `Quot.sound`):
 

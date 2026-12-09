@@ -772,7 +772,7 @@ This log records where the implementation differs from the plan as written at co
 - **Date:** 2026-12-09.
 - **Plan:** [layout.md](layout.md) builds every file under `Surface/` outside `Surface/Spec/` in the library `BonsaiProofs`.
 - **Implementation:** the globs of `BonsaiProofs` in `lakefile.toml` list the `Surface/` files by name and do not list `Surface.Compression`, so Lake does not build it. `ROM/B6CBlake2.lean` and `ROM/B6CRoles.lean`, which import it, are checked with `lake env lean` and are not committed, since `lake build --wfail` would fail on them. `ROM/B6CBlocks.lean` and `ROM/B6CDigit.lean` do not import it and build.
-- **Reason:** the change to `lakefile.toml` waits for the owner.
+- **Reason:** the change to `lakefile.toml` waited for the owner. It is made: `"Surface.Compression"` is in the globs of `BonsaiProofs`, the two files are committed, and `Audit.lean` imports them.
 - **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md) and [layout.md](layout.md).
 
 ## B6-C: the first blocks of G as a list

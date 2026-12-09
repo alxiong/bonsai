@@ -32,6 +32,8 @@ import ROM.Assembly
 import ROM.SharedAssembly
 import ROM.SharedPrfAssembly
 import ROM.B6CDigit
+import ROM.B6CRoles
+import ROM.B6CBlake2
 
 /-!
 # Audit
