@@ -62,6 +62,7 @@ fv/
     Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
     Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets
     Revealed.lean            -- revealed FORS secrets of a signing history; agreement with the coverage of NUM2; split of `secretsHonest`
+    DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
     CellReads.lean           -- the cells that key generation, the honest structure and signing read
     L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
@@ -74,7 +75,13 @@ fv/
     Collisions.lean          -- joint tweak of F, H and T; provenance of the honestly sampled points
     CollisionBound.lean      -- R5 on the run; the collision classes of F, H and T (custody)
     R.lean                   -- R1 to R5
-    Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md
+    Coverage.lean            -- B3 and the adaptive argument of proof-coverage.md (header only; the proof is in the Coverage* modules)
+    CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history (generic, proof-coverage.md)
+    CoveragePairs.lean       -- a fresh answer that hits an older entry of the log (generic, proof-coverage.md)
+    CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
+    CoverageCalls.lean       -- the randomizer, I and D calls of key generation, the honest structure and `sign`
+    CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
+    CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
     Direct.lean              -- direct finish: extraction on the run, `Pending`, `direct_bound`; later the release theorems
     Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
