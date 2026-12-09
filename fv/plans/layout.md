@@ -97,8 +97,8 @@ fv/
     B6C.lean                 -- stretch goal (stretch-b6.md)
   Numerics/                  -- certified evaluation
     Num1.lean  Num2.lean
-    Num3.lean                -- NUM3: the exhaustion constants of PROB2; later c, c0 and η of each finish
-  Pending.lean               -- the pending register (roadblocks.md): the open statements as hypotheses, and the bound from them; no sorry
+    Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the custody constants of the direct finish
+  Pending.lean               -- the pending register (roadblocks.md): the open statements as hypotheses, and the bounds from them, with the custody form of the release statement; no sorry
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
