@@ -401,3 +401,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the two files, with `Bonsai/L1_wotsC.lean` and `Bonsai/Sizes.lean`, each had their own copy of the lemmas about bits and digits, of the path of positions (`pathPos`, `SpecLemmas.pathPosition`, `Sizes.layerPosition`), of `isLive_iff`, of chain composition, of the tree functions and of the counter search. There is now one copy: `Bonsai/Bits.lean` and `Bonsai/Positions.lean` are new, in the namespace `Bonsai`; `SpecLemmas.lean` states its tree and chain lemmas with `Roadmap.L3.node`, `Bonsai.L3P.spine` and `Roadmap.L2.chain` and has no recursive definition of its own; `Honest.lean` imports `SpecLemmas.lean` and `Ots.lean`; `Ots.counterAt` and `Ots.chainsAt` are `Bonsai.sigLayer`.
 - **Reason:** the files were written in parallel. A lemma proven twice under two names is found by half of its users.
 - **Plan file updated:** yes, [layout.md](layout.md).
+
+## The coverage bound of custody keys has the constant 17/8 and three lower-order terms
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-direct.md](proof-direct.md#statements-still-to-prove) expected $q \cdot 2^{-160}$ for FORS coverage, and [lemmas.md](lemmas.md#probability-lemmas-bonsai) stated PROB5 with the term $q^2/2^{513}$.
+- **Implementation:** `ROM.coverageBound_custody` proves `ROM.CoverageBound .custody` with $q/2^{163} + (q/2^{160} + q/2^{320}) + q/2^{160} + q \cdot q_s/2^{512} + (q + q_s)^2/2^{513}$. The coverage itself costs $q/2^{163}$, with the sharp value of NUM2. The two terms $q/2^{160}$ are the query keyed by SK.prf and the guessed randomizer. The terms over $2^{512}$ and $2^{513}$ are a query to D at a first-stage digest that the signing oracle samples later, and a collision of the first stage among the at most $q + q_s$ points of I.
+- **Reason:** the digests of the signing oracle are independent of the adversary only if the signing oracle samples them. That needs the randomizer point, the point of I and the point of D of each signing query to be sampled by the signing oracle, and each of the three has its own event. The collision term counts the points of I of the signing oracle too.
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys) and [proof-direct.md](proof-direct.md#statements-still-to-prove).
+
+## The coverage lemma is an expectation over the draws to come, without padding and without a tape
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-coverage.md](proof-coverage.md) and [lean-components.md](lean-components.md) planned the covered fraction of the final history as the potential of a query to D, padded to the budget with `coveredFraction_mono`, and named VCVio's `ClassIndexedTape.lean`.
+- **Implementation:** `ROM.prEvent_coveredHit_le` uses the potential `ROM.covPot`: for each digest of the adversary, the probability that the history, extended to $n$ entries by independent draws, covers it. `ROM.expected_covPot_le` bounds its final expectation by induction on the computation with its query budget. Monotonicity is used once, at the end. The bound on the length of the history is part of the event.
+- **Reason:** the covered fraction of the final history is not known when the adversary queries D, and the potential of a digest rises and falls as the history grows, so the form with increments on every outcome (`expected_credit_of_increments`) does not apply. A tape of answers drawn in advance would need the equivalence of the lazy oracle with owners and the tape oracle; the expectation over the draws to come needs none.
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#b3-in-lean-custody-keys) and [proof-direct.md](proof-direct.md#generic-lemmas-by-kind-of-event); item 5 of [lean-components.md](lean-components.md) still describes the planned form.
+
+## The randomizer does not protect the digest point; regular keys need the randomizer search
+
+- **Date:** 2026-12-09.
+- **Plan:** [proof-coverage.md](proof-coverage.md) listed "a query to D whose input later becomes a signing input, which requires having guessed the randomizer", and treated regular keys as custody keys with PROB1 and PROB3 added.
+- **Implementation:** for custody keys the guessed randomizer is charged at the point of I, where the message links the query of the adversary to one signing query ($q/2^{160}$), and a query to D at a later signing input is charged to the 512-bit first-stage digest ($q \cdot q_s/2^{512}$). `ROM.CoverageBound .regular` is not proven.
+- **Reason:** a point of D holds the randomizer but not the message, so charging it to the randomizer pairs every query to D with every signing query: $q \cdot q_s/2^{160}$. For regular keys the signing oracle tries $2^{9}$ candidates on average, and charging every candidate gives $2^{9} \cdot q/2^{160}$; only the accepted candidate matters, and its bound needs the randomizer search as a sequential search (PROB1 in the random-oracle model).
+- **Plan file updated:** yes, [proof-coverage.md](proof-coverage.md#regular-keys) and [roadblocks.md](roadblocks.md).
