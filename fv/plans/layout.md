@@ -42,80 +42,111 @@ fv/
     Statements.lean          -- release statements and the other headline statements, as `def … : Prop`
   Roadmap/                   -- standard-model proofs, parametric; must not import Oracle or ROM/
     Attr.lean                -- the attribute @[roadmap "ID"] and #roadmap_report; imports only Lean
-    Counts.lean              -- Table 2 (review-guide.md)
-    L1.lean L2.lean Chain.lean L3.lean L4.lean L5.lean
-    T1.lean T2.lean T8.lean L6.lean L7.lean T6.lean   -- compositional finish
-  Bonsai/                    -- Bonsai-specific standard-model proofs
+    Counts.lean              -- COUNTS: the target counts of Table 2 (review-guide.md)
+    L1.lean                  -- L1: encoding antichain, for an abstract encoding
+    L2.lean                  -- L2: chain composition
+    Chain.lean               -- CHAIN: chain extraction
+    L3.lean                  -- L3: Merkle path extraction; `node`, `fold`, `PathCollision`
+    L4.lean                  -- L4: hypertree extraction
+    L5.lean                  -- L5: FORS extraction
+    T1.lean                  -- planned, header only: T1 (compositional finish)
+    T2.lean                  -- planned, header only: T2 (compositional finish)
+    T8.lean                  -- planned, header only: T8 (compositional finish)
+    L6.lean                  -- planned, header only: L6 (compositional finish)
+    L7.lean                  -- planned, header only: L7 (compositional finish)
+    T6.lean                  -- planned, header only: T6 (compositional finish)
+  Bonsai/                    -- Bonsai-specific standard-model proofs; must not import Oracle or ROM/
+    -- the specification
     Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1)
     Bits.lean                -- bits, digits and FORS indices: the one home of the lemmas about `bit`, `bits`, `digit`
     Positions.lean           -- `position`, the path `pathPos`, `sigLayer`, `Live`, live positions and the mask
+    Sizes.lean               -- sizes and the offset table of spec section 7; the number of live positions
     Codec.lean               -- the codec of signatures and public keys: `ReadsAt`, sizes, `decode_encode`, `verify_eq_true_iff` (namespace `Bonsai.SpecLemmas`)
     SpecLemmas.lean          -- counter search, Merkle trees and chains (through Roadmap.L2, L3 and L3P), signer and verifier components; imports Bits, Positions, Sizes and Codec
-    Ots.lean                 -- OTS1, OTS2
-    Honest.lean              -- the honest structure: the values an honest signer computes, per position
-    Extraction.lean          -- a verifying signature shows one of the extraction events
+    L3P.lean                 -- L3P: extraction on a path through the pruned region of a regular key
+    L1_wotsC.lean            -- L1 for WOTS+C: the fixed-sum slice (53, 8, 232) is an antichain
+    Ots.lean                 -- OTS1, OTS2: one signed node and one accepted counter per one-time key
+    Functional.lean          -- FUNC: `verify_sign`, the completeness of the specification
     Natural.lean             -- naturality of the specification: `Hashes.map`, the lemmas `map_fn`, `Natural g` and `natural_fn`
+    -- extraction
+    Honest.lean              -- the honest structure: the values an honest signer computes, per position
+    Extraction.lean          -- a verifying signature shows one of the extraction events (RB-CLASS)
+    EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
+    Revealed.lean            -- revealed FORS secrets of a signing history; agreement with the coverage of NUM2; `UnrevealedSecret`
+    -- the evaluations of the honest computations and of verification
     Logged.lean              -- logged runs: `trace`, `Evaluated`, and the predicates `Runs` (calls that a run evaluates) and `Logs` (a condition on every evaluation) with their rules
-    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`
+    Calls.lean               -- honest and forged calls of F, H and T; `structureAt`, `structureOn` and their naturality
     Classify.lean            -- R5: every evaluation of keyGen, sign and the honest structure is classified
     Quiet.lean               -- the logged run of a natural computation: `quietLogging`, `Natural.logs_of_congr`, `Natural.logs_value`
     DigitCalls.lean          -- the digit-hash evaluations of key generation, the honest structure and `sign`: `AgreeOffG`, `DigitOk`
     MsgCalls.lean            -- the randomizer, I and D evaluations of key generation, the honest structure and `sign`: `AgreeOffMsg`, `MsgOk`
-    SiblingCalls.lean        -- no honest call of H at the address of a derived sibling
-    HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events
-    ForgedTrace.lean         -- verification evaluates the forged calls of the collision events
-    EventSplit.lean          -- an extraction event is a collision of F, H or T, or a residual event
-    Sizes.lean               -- sizes and the offset table of spec section 7
-    Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
+    SiblingCalls.lean        -- no honest call of H at the address of a derived sibling: `OffSibling`
+    HonestTrace.lean         -- the honest structure evaluates the honest calls of the collision events: `path_evaluated`
+    ForgedTrace.lean         -- verification evaluates the forged calls of the collision events: `forged_evaluated`
+    SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
     Sim.lean                 -- congruence of key generation, the honest structure and signing in the hash functions and the secrets
-    Revealed.lean            -- revealed FORS secrets of a signing history; agreement with the coverage of NUM2; split of `secretsHonest`
-    DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
+    -- cells (RB-R2)
     Cells.lean               -- the honest computations over cells addressed by name; conformance with the specification
     CellReads.lean           -- the cells that key generation, the honest structure and signing read
     CellsNatural.lean        -- naturality of the computations over cells: `Cells.map`, `map_cells_fn`
     CellsSim.lean            -- congruence of the computations over cells in the public roles and the cells they read
-    SecretCalls.lean         -- the honest structure evaluates the derivations of the one-time and FORS secrets
-    L1_wotsC.lean  L3P.lean  Functional.lean  T6B.lean
+    -- probability without oracles
+    Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
+    DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
+    T6B.lean                 -- planned, header only: T6-B (compositional finish)
   ROM/                       -- below the ROM line
+    -- generic lemmas about the random oracle
+    Collision.lean           -- the random oracle with owners; collisions at honest points: `prEvent_honestCollision_le`
+    Presample.lean           -- sampling the random oracle in advance
+    Target.lean              -- fresh samples that hit targets designated after a first phase: `prEvent_bind_targetHit_le`
+    Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point
+    CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history: `prEvent_coveredHit_le`
+    CoveragePairs.lean       -- a fresh answer that hits an older entry of the log: `prEvent_pairHit_le`
+    CoverageRegularLemma.lean  -- coverage by a history that keeps only the live honest digests: `prEvent_keptHit_le`; NUM2 with live positions
+    -- the experiment
     Bridge.lean              -- `Hashes` from oracle handlers; `Natural` under handlers, tables and caches; cache consistency; the transcript
-    Collision.lean           -- the random oracle with owners; collisions at honest points (generic, proof-direct.md)
-    Presample.lean           -- sampling the random oracle in advance (generic)
     Instrumented.lean        -- the experiment with owners and honest phases: projection, accounting, consistency
     Collisions.lean          -- joint tweak of F, H and T; the node of an answer (`nodeTag`); provenance of the honestly sampled points
-    CollisionBound.lean      -- R5 on the run; the collision classes of F, H and T (custody)
-    CoverageLemma.lean       -- coverage of a fresh answer by an adaptively built history (generic, proof-coverage.md)
-    CoveragePairs.lean       -- a fresh answer that hits an older entry of the log (generic, proof-coverage.md)
-    CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
-    CoverageCalls.lean       -- a cache that settles `sign` holds the randomizer, I and D points of counter 0
-    CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
-    CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
-    CoverageRegularLemma.lean  -- coverage by a history that keeps only the live honest digests (generic); NUM2 with live positions
-    CoverageRegularSearch.lean -- PROB1 in the ROM: one randomizer search against prepared randomizers
-    CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
-    CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
-    CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
-    Direct.lean              -- direct finish: the run `directRun`, and the extraction theorem on it
-    Target.lean              -- fresh samples that hit targets designated after a first phase (generic, proof-direct.md)
+    CollisionBound.lean      -- `honestStructure`; R5 on the run; DIRECT-COLL: the collision classes of F, H and T, in both key modes
+    Direct.lean              -- the run `directRun`; `tableOf`; `ResidualWin`; the extraction theorem on the run
+    -- the residual events
     Exhaustion.lean          -- PROB2 in the ROM: exhausted counter searches; the residual event `searchExhausted`
-    Digit.lean               -- the digit-hash target: the residual event `digitCollision`
+    Digit.lean               -- the digit-hash target: the residual event `digitCollision`; the split of the run at the end of `pre`
     Sibling.lean             -- the preimage of a derived sibling: the residual event `siblingPreimage`
-    Oblivious.lean           -- oblivious honest storage: the hop for a secret part of a point (generic, proof-direct.md)
+    SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2); `CoverageBound`
+    -- the key hops
     KeyClasses.lean          -- the classes of the keys K and SK.prf and of the payload SK.seed
     KeyHops.lean             -- the key hops G−1 to G2 on the run of the direct finish; `directRunQ`
-    SecretsSplit.lean        -- `secretsHonest` on the run: `CoveredWin` (B3) or `UnrevealedWin` (R2)
-    HiddenQueries.lean       -- the hidden-input events as logged queries; the two statements of RB-R2
+    -- the hidden-input events (RB-R2)
+    HiddenQueries.lean       -- the hidden-input events as logged queries: `HiddenChainQueried`, `UnrevealedSecretQueried`
     Labels.lean              -- cells named by address, their parents, labels, the merged cache, conflicts
     LabelGames.lean          -- the faithful, masked and deferred label games; random oracle to faithful to masked
     Deferred.lean            -- the masked game is the deferred game and a fill; a conflict has probability at most q/2^160
     LabelCells.lean          -- the experiment over cell operations; its run in the faithful game
     Disclosure.lean          -- hidden cells are not named in the masked game
     HiddenBound.lean         -- RB-R2: `hiddenChainBound`, `unrevealedQueryBound` and the joint bounds
-    Assembly.lean            -- the assembly of the direct finish: `custodyBound`, `regularBound`
-    SharedBudget.lean        -- research target
-    B1.lean B2.lean B4.lean B5.lean T7B.lean   -- compositional finish (planned; header only)
-    B6C.lean                 -- stretch goal (stretch-b6.md)
+    -- FORS coverage (RB-B3)
+    CoverageIdeal.lean       -- the ideal average of CoverageLemma for uniform tags is the average of NUM2
+    CoverageCalls.lean       -- a cache that settles `sign` holds the randomizer, I and D points of counter 0
+    CoverageSide.lean        -- the invariant of the signing oracle on the log of the run (custody)
+    CoverageBound.lean       -- B3 for custody keys: `coverageBound_custody`
+    CoverageRegularSearch.lean -- PROB1 in the ROM: one randomizer search against prepared randomizers
+    CoverageRegularInv.lean    -- the invariant of the signing oracle of a regular key; live pairs
+    CoverageRegularGuess.lean  -- a prepared randomizer is accepted: the bound over all signing queries
+    CoverageRegularBound.lean  -- B3 for regular keys: `coverageBound_regular`
+    -- the assembly
+    Assembly.lean            -- DIRECT: `win_cases`, `bound_of_coverage`, `custodyBound`, `regularBound`
+    -- planned, header only
+    SharedBudget.lean        -- the research target c ≤ 2 (proof-shared-budget.md)
+    B1.lean                  -- B1 (compositional finish)
+    B2.lean                  -- B2 (compositional finish)
+    B4.lean                  -- B4 (compositional finish)
+    B5.lean                  -- B5 (compositional finish)
+    T7B.lean                 -- T7-B (compositional finish)
+    B6C.lean                 -- B6-C, the stretch goal (stretch-b6.md)
   Numerics/                  -- certified evaluation
-    Num1.lean  Num2.lean
+    Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
+    Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]
     Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
