@@ -22,6 +22,8 @@ with the primitives `Hashes.blake2`.
 - `SignRefines`: `sign::sign_honest`, which writes the signature of `SigningKey::sign`, computes
   `Surface.Spec.Concrete.sign`, for every key that satisfies `KeyBuilt`.
   `Refinement/Sign.lean` proves it as `sign_refines`.
+- `SignEncodes`: the bytes that `sign::sign_honest` writes are `Signature.encode` of that
+  signature. `Refinement/Encode.lean` proves it as `sign_encodes`.
 - `KeyBuildRefines`: the key that `SigningKey::build` assembles from the derived seeds, with
   `sign::with_seeds` and `sign::prepare_top`, satisfies `KeyBuilt` and is the key of the
   specification's `keyGen`. `Refinement/KeyBuild.lean` proves it as `key_build_refines`.
@@ -169,6 +171,24 @@ def SignRefines : Prop :=
         Signature.decode (ofArray out') = some σ
     | none => sign.sign_honest signer message timings out secret =
         Result.fail Error.assertionFailure
+
+/-- The bytes that the Rust signer writes are the encoding of the signature of the specification,
+for every built key and every message for which the specification returns a signature.
+
+`SignRefines` compares the bytes through `Signature.decode`. This statement gives them: if
+`Surface.Spec.Concrete.sign` returns the signature `σ`, then `zpq_blake2_160.sign.sign_honest`
+returns, and the 7,812 bytes it wrote are `Signature.encode σ`, the fields of `σ` in the order of
+spec section 7. -/
+def SignEncodes : Prop :=
+  ∀ (signer : sign.SigningKey) (message : Aeneas.Std.Slice U8) (timings : trace.SignTrace)
+    (out : Aeneas.Std.Array U8 7812#usize) (secret : Aeneas.Std.Array U8 20#usize)
+    (σ : Signature),
+    KeyBuilt signer →
+    Surface.Spec.Concrete.sign (secretKeyOf signer) (ofSlice message) = some σ →
+    ∃ timings' out' secret',
+      sign.sign_honest signer message timings out secret =
+        Result.ok (timings', out', secret') ∧
+      ofArray out' = σ.encode
 
 /-! ## The key that `SigningKey::build` assembles -/
 

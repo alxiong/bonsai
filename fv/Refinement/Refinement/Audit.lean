@@ -22,6 +22,7 @@ import Refinement.Paths
 import Refinement.Randomizer
 import Refinement.SignLayers
 import Refinement.Sign
+import Refinement.Encode
 import Refinement.KeyBuild
 
 /-!
@@ -123,4 +124,5 @@ end Refinement.Audit
 #refinement_release Refinement.digit_sum_refines : Refinement.DigitSumRefines
 #refinement_release Refinement.signed_node_refines : Refinement.SignedNodeRefines
 #refinement_release Refinement.sign_refines : Refinement.SignRefines
+#refinement_release Refinement.sign_encodes : Refinement.SignEncodes
 #refinement_release Refinement.key_build_refines : Refinement.KeyBuildRefines
