@@ -26,14 +26,11 @@ and the organization of the direct finish); `fv/plans/lemmas.md` (R5).
 - `hCollision_of_collision` and `hCollision_of_collision_of_pre` connect the event to
   `Bonsai.Collision`, the collision event of the extraction theorem `Bonsai.extraction_keyGen`,
   under a table that agrees with the final cache.
-- `structureAt` and `structureOn` are the honest structure on the paths of given positions as a
-  computation in any monad, built from `forsSign`, `signedNode` and `xmssSign`, with their
-  naturality. They are candidates for the phases `pre` and `post`.
 
-Not proven here, and needed to remove the hypotheses of the connection: that the forged H call of
-`XmssEvent.treeCollision` and `ForsEvent.treeCollision` is evaluated by `verify` (its point is
-then cached, `ROM.verifyTrace_mem_cache`); that `structureAt` evaluates the honest H calls of
-these events; and R5 for the role H.
+`ROM/CollisionBound.lean` supersedes the abstract hypothesis for custody keys: it bounds the
+collisions of F, H and T together, with the honest structure `Bonsai.structureOn` computed before
+the adversary, R5 (`ROM.honestUnique_instrumented`) and the evaluation of the honest and forged
+calls proven.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -191,52 +188,5 @@ theorem hCollision_of_collision_of_pre
   obtain ⟨c, -, hgc, hown⟩ := exists_cache_of_natural_pre hg hz
   obtain ⟨o, ho, hlog⟩ := hown _ (hhonest c hgc)
   exact hCollision_of_collision (logged_of_mem_support_run _ logged_empty hz) hf hc ho hlog hforged
-
-/-! ## The honest structure as a computation -/
-
-section Structure
-
-variable {m : Type → Type} [Monad m]
-
-/-- The honest structure on the path of the position `J`, computed with the functions that
-signing uses: the FORS instance at `J` and, at each of the three layers, the node that the
-one-time key on the path signs, its one-time signature and its tree. The results are dropped; the
-computation serves for its hash evaluations. -/
-def structureAt (H : Hashes m) (k : Seeds) (J : UInt32) : m Unit := do
-  let p0 := position 0 J
-  let _ ← forsSign H k p0 (Vector.replicate 18 0)
-  let V0 ← signedNode H k p0
-  let _ ← xmssSign H k p0 V0
-  let p1 := position 1 p0.tree
-  let V1 ← signedNode H k p1
-  let _ ← xmssSign H k p1 V1
-  let p2 := position 2 p1.tree
-  let V2 ← signedNode H k p2
-  let _ ← xmssSign H k p2 V2
-
-/-- The honest structure on the paths of a list of positions. -/
-def structureOn (H : Hashes m) (k : Seeds) (positions : List UInt32) : m Unit :=
-  positions.forM (structureAt H k)
-
-variable {n : Type → Type} [Monad n] [LawfulMonad m] [LawfulMonad n] (F : m →ᵐ n) (H : Hashes m)
-
-@[simp] theorem map_structureAt (k : Seeds) (J : UInt32) :
-    F (structureAt H k J) = structureAt (H.map F) k J := by
-  natural [structureAt]
-
-@[simp] theorem map_structureOn (k : Seeds) (positions : List UInt32) :
-    F (structureOn H k positions) = structureOn (H.map F) k positions := by
-  simp [structureOn]
-
-end Structure
-
-/-- `structureAt` is natural in the monad. -/
-theorem natural_structureAt (k : Seeds) (J : UInt32) : Natural fun _ _ H => structureAt H k J :=
-  ⟨fun F H => map_structureAt F H k J⟩
-
-/-- `structureOn` is natural in the monad. -/
-theorem natural_structureOn (k : Seeds) (positions : List UInt32) :
-    Natural fun _ _ H => structureOn H k positions :=
-  ⟨fun F H => map_structureOn F H k positions⟩
 
 end ROM
