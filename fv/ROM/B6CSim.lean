@@ -36,6 +36,8 @@ Plan: `fv/plans/stretch-b6.md` (the simulator, the transfer).
 - `simulation_of_simulates`, `custodyBoundC_of_simulates`, `regularBoundC_of_simulates`: with
   the cost relation, `Simulates` gives the simulation statement of `ROM/B6CTransfer.lean` and
   the two release statements of the compression model.
+- `prEvent_firstBlocks_collision_le`: the presampled values of BLAKE2s are not distinct with
+  probability at most `C(N_S + 1, 2) / 2^256`, the first term of `lossC`.
 - `Test`: `decodeFinal` reads back the key and message of the inputs of F, H, G, T and keyed
   BLAKE2b from their blocks (`#guard`).
 -/
@@ -671,6 +673,27 @@ theorem regularBoundC_of_simulates (h : Simulates .regular) :
       2 / 2 ^ exhaustionBits + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
         ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 + lossC q qs :=
   regularBoundC_of_simulation (simulation_of_simulates h)
+
+/-! ## The loss of the presampled values -/
+
+/-- There are at most `N_S + 1` first blocks to presample. -/
+theorem length_firstBlocks_le (S : Node) : (firstBlocks S).length ≤ digitBlockCount + 1 := by
+  have h := (List.dedup_sublist (block (seedInput S) 0 :: digitBlocks S)).length_le
+  rw [List.length_cons, length_digitBlocks] at h
+  exact h
+
+/-- **The loss of the presampled values.** The chaining values that the simulated adversary
+samples for the first blocks of BLAKE2s (the seed block of `S` and the first blocks of G) are not
+distinct with probability at most `C(N_S + 1, 2) / 2^256`, the first term of `lossC`. -/
+theorem prEvent_firstBlocks_collision_le (S : Node) :
+    Pr{let l ← sampleList (Vector UInt32 8) (firstBlocks S).length}[¬ l.Nodup] ≤
+      ((digitBlockCount + 1).choose 2 : ℕ) / 2 ^ 256 := by
+  have hc : ((firstBlocks S).length.choose 2 : ℝ≥0∞) ≤ ((digitBlockCount + 1).choose 2 : ℕ) :=
+    Nat.cast_le.2 (Nat.choose_le_choose 2 (length_firstBlocks_le S))
+  calc _ ≤ ((firstBlocks S).length.choose 2 : ℝ≥0∞) * (1 / 2 ^ 256) :=
+        prEvent_not_nodup_sampleList_le (fun a => (prEvent_chain_eq a).le) _
+    _ ≤ ((digitBlockCount + 1).choose 2 : ℕ) * (1 / 2 ^ 256) := by gcongr
+    _ = _ := (div_eq_mul_one_div _ _).symm
 
 /-! ## Tests
 

@@ -321,6 +321,7 @@ proven. They have that hypothesis, so they are not release theorems. -/
 
 #print axioms ROM.B6C.prEvent_digitCollision_le
 #print axioms ROM.B6C.simAdversary_queryBound
+#print axioms ROM.B6C.prEvent_firstBlocks_collision_le
 #print axioms ROM.B6C.custodyBoundC_of_simulates
 #print axioms ROM.B6C.regularBoundC_of_simulates
 
