@@ -160,7 +160,7 @@ theorem sign_found_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sig
         nodeAt (ofList fors1.val) x := fun x hx => by
       rw [nodeAt_of_take_eq _ _ 3980 _ htake (by omega), hbF x hx]
     unfold Signature.decode
-    rw [ite_eq_left (by simp [signatureBytes] : (ofArray out').size = signatureBytes)]
+    rw [ite_eq_left (by simp [Bonsai.Sizes.signatureBytes_val] : (ofArray out').size = signatureBytes)]
     simp only [Option.some.injEq, Signature.mk.injEq]
     refine ⟨hR, ?_, hr0, hr1, hr2⟩
     apply Vector.ext

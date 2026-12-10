@@ -11,7 +11,9 @@ Functional theorems on sizes, the signature layout and pruning.
 Plan: `fv/plans/lemmas.md` (functional theorems); spec sections 1.4, 2 and 7.
 
 * Sizes: `signatureBytes_eq` (`7812 = 20 + 18·220 + 3·1064 + 32·20`), the sizes of a FORS proof
-  and a one-time signature, `chainSteps_layer` (`139 = 53·7 − 232`).
+  and a one-time signature, `chainSteps_layer` (`139 = 53·7 − 232`). `Surface/Spec/Params.lean`
+  defines each size and offset as an expression in the parameters; the lemmas named `_val` give
+  the numbers.
 * Layout: `offset_table` (the values of the table of spec section 7) and the tiling equations
   `offsetFors_eq` to `offsetPath_end`: each field starts where the previous one ends, the first
   at 0 and the last ending at 7,812.
@@ -25,6 +27,18 @@ namespace Bonsai.Sizes
 open Surface.Spec
 
 /-! ## Sizes (spec sections 2 and 7) -/
+
+/-- A FORS proof is 220 bytes. -/
+theorem forsProofBytes_val : forsProofBytes = 220 := rfl
+
+/-- A one-time signature is 1,064 bytes. -/
+theorem otsBytes_val : otsBytes = 1064 := rfl
+
+/-- A public key is 40 bytes. -/
+theorem publicKeyBytes_val : publicKeyBytes = 40 := rfl
+
+/-- A signature is 7,812 bytes. -/
+theorem signatureBytes_val : signatureBytes = 7812 := rfl
 
 /-- A FORS proof is a secret and ten siblings: `220 = 20·(1 + 10)`. -/
 theorem forsProofBytes_eq : forsProofBytes = nodeBytes * (1 + forsHeight) := rfl
@@ -61,6 +75,17 @@ theorem offset_table :
       offsetOts 1 = 5204 ∧ offsetPath 1 = 6268 ∧ offsetOts 2 = 6428 ∧ offsetPath 2 = 7492 ∧
       signatureBytes = 7812 :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The FORS proofs start at byte 20. -/
+theorem offsetFors_val : offsetFors = 20 := rfl
+
+/-- The counters of the three layers are at bytes 3,980, 5,204 and 6,428. -/
+theorem offsetOts_val :
+    offsetOts 0 = 3980 ∧ offsetOts 1 = 5204 ∧ offsetOts 2 = 6428 := ⟨rfl, rfl, rfl⟩
+
+/-- The paths of the three layers start at bytes 5,044, 6,268 and 7,492. -/
+theorem offsetPath_val :
+    offsetPath 0 = 5044 ∧ offsetPath 1 = 6268 ∧ offsetPath 2 = 7492 := ⟨rfl, rfl, rfl⟩
 
 /-- The randomizer R is the first field. -/
 theorem offsetR_eq : offsetR = 0 := rfl

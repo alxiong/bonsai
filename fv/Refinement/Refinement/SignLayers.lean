@@ -453,7 +453,7 @@ theorem xmssSig_read_of_take_eq (l l' : List U8) (n : Nat) (layer : Fin 3)
     rw [Vector.getElem_ofFn, Vector.getElem_ofFn]
     refine nodeAt_of_take_eq l l' n _ h ?_
     rw [Bonsai.Sizes.offsetPath_eq]
-    simp only [otsBytes, nodeBytes]
+    simp only [Bonsai.Sizes.otsBytes_val, nodeBytes]
     omega
 
 /-- A layer read from a buffer, from its fields at their offsets. -/

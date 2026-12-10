@@ -123,36 +123,47 @@ def parameterBlock : Bytes :=
     ++ paramLabel siblingLabel
     ++ paramLabel parentHashName
 
-/-! ## Sizes (spec section 2) and signature layout (spec section 7) -/
+/-! ## Sizes (spec section 2) and signature layout (spec section 7)
 
-/-- Bytes of a public key: `S || PK.root`. -/
-def publicKeyBytes : Nat := 40
+Every size and offset is an expression in the parameters above. The docstrings give the resulting
+numbers, which are the numbers of the tables in spec sections 2 and 7. -/
 
-/-- Bytes of one FORS proof: a secret and ten siblings. -/
-def forsProofBytes : Nat := 220
+/-- Bytes of a public key, `S || PK.root`: 40 bytes. -/
+def publicKeyBytes : Nat := 2 * nodeBytes
 
-/-- Bytes of one one-time signature: the counter and 53 chain values. -/
-def otsBytes : Nat := 1064
+/-- Bytes of one FORS proof, a secret and ten siblings: 220 bytes. -/
+def forsProofBytes : Nat := (1 + forsHeight) * nodeBytes
 
-/-- Bytes of a signature: `20 + 18 × 220 + 3 × 1,064 + 32 × 20`. -/
-def signatureBytes : Nat := 7812
+/-- Bytes of one one-time signature, the counter and 53 chain values: 1,064 bytes. -/
+def otsBytes : Nat := counterBytes + chains * nodeBytes
 
-/-- Offset of the randomizer R in a signature. -/
+/-- Bytes of the part of a signature for one layer, a one-time signature and one sibling for each
+level of the tree: 1,224 bytes in layers 0 and 1, and 1,384 bytes in layer 2. -/
+def layerBytes (layer : Fin 3) : Nat := otsBytes + height layer * nodeBytes
+
+/-- Bytes of a signature, `20 + 18 × 220 + 3 × 1,064 + 32 × 20`: 7,812 bytes. The parts are the
+randomizer R, the FORS proofs, the one-time signatures and the 32 siblings of the three
+authentication paths. -/
+def signatureBytes : Nat :=
+  nodeBytes + forsTrees * forsProofBytes + numLayers * otsBytes
+    + (height 0 + height 1 + height 2) * nodeBytes
+
+/-- Offset of the randomizer R in a signature: 0. -/
 def offsetR : Nat := 0
 
-/-- Offset of the eighteen FORS proofs in a signature. -/
-def offsetFors : Nat := 20
+/-- Offset of the eighteen FORS proofs in a signature: 20. They follow R. -/
+def offsetFors : Nat := offsetR + nodeBytes
 
-/-- Offset of the counter of each layer in a signature. The 53 chain values follow it. -/
+/-- Offset of the counter of each layer in a signature: 3,980, 5,204 and 6,428. Layer 0 follows
+the FORS proofs, and each later layer follows the layer below it. The 53 chain values follow the
+counter. -/
 def offsetOts : Fin 3 → Nat
-  | 0 => 3980
-  | 1 => 5204
-  | 2 => 6428
+  | 0 => offsetFors + forsTrees * forsProofBytes
+  | 1 => offsetFors + forsTrees * forsProofBytes + layerBytes 0
+  | 2 => offsetFors + forsTrees * forsProofBytes + layerBytes 0 + layerBytes 1
 
-/-- Offset of the authentication path of each layer in a signature. -/
-def offsetPath : Fin 3 → Nat
-  | 0 => 5044
-  | 1 => 6268
-  | 2 => 7492
+/-- Offset of the authentication path of each layer in a signature: 5,044, 6,268 and 7,492. The
+path follows the one-time signature of its layer. -/
+def offsetPath (layer : Fin 3) : Nat := offsetOts layer + otsBytes
 
 end Surface.Spec

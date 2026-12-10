@@ -72,6 +72,18 @@ theorem xmssRootFromSig_eq (S : Node) (p : Position) (V : Node)
   generalize Id.run (otsPublicKeyFromSig Hashes.blake2 S p V layer.counter layer.chains) = o
   cases o <;> rfl
 
+/-- A public key is 40 bytes. -/
+theorem publicKeyBytes_val : publicKeyBytes = 40 := rfl
+
+/-- A signature is 7,812 bytes. -/
+theorem signatureBytes_val : signatureBytes = 7812 := rfl
+
+/-- A FORS proof is 220 bytes. -/
+theorem forsProofBytes_val : forsProofBytes = 220 := rfl
+
+/-- The FORS proofs start at byte 20 of a signature. -/
+theorem offsetFors_val : offsetFors = 20 := rfl
+
 /-- The layout of one layer: the path follows the 1,064 bytes of the one-time signature, and the
 layer ends inside the signature. -/
 theorem layer_offsets (l : Fin 3) :
@@ -145,7 +157,7 @@ theorem verifySignature_eq (pk : PublicKey) (M data : Bytes) (sig : Signature)
   · simp only [Option.some.injEq] at h
     subst h
     simp only [verifySignature, Id.run_bind, layersFrom_three, layersFrom_two, layersFrom_one,
-      offsetR, offsetFors, forsProofBytes]
+      offsetR, offsetFors_val, forsProofBytes_val]
     split
     · rename_i V1 h1
       simp only [h1, Id.run_bind]
@@ -176,17 +188,17 @@ theorem verifySignature_eq (pk : PublicKey) (M data : Bytes) (sig : Signature)
 /-- A Rust public key decodes to `pkOf`. -/
 theorem decode_pk (a : Std.Array U8 40#usize) :
     PublicKey.decode (ofArray a) = some (pkOf a) := by
-  simp [PublicKey.decode, publicKeyBytes, pkOf, nodeBytes]
+  simp [PublicKey.decode, publicKeyBytes_val, pkOf, nodeBytes]
 
 /-- A slice of other than 40 bytes does not decode to a public key. -/
 theorem decode_pk_none (pk : Slice U8) (h : pk.length ≠ 40) :
     PublicKey.decode (ofSlice pk) = none := by
-  simp [PublicKey.decode, publicKeyBytes, h]
+  simp [PublicKey.decode, publicKeyBytes_val, h]
 
 /-- A slice of other than 7,812 bytes does not decode to a signature. -/
 theorem decode_sig_none (sig : Slice U8) (h : sig.length ≠ 7812) :
     Signature.decode (ofSlice sig) = none := by
-  simp [Signature.decode, signatureBytes, h]
+  simp [Signature.decode, signatureBytes_val, h]
 
 /-- The specification's `verify` on inputs that decode is `verifySignature` on the decoded
 values. -/
@@ -440,7 +452,7 @@ theorem verify_sized_spec (public_key : Std.Array U8 40#usize) (message : Slice 
     · rw [signed_post1, a_post1, s2_post, List.drop_drop]
       simp [layerOffset]
     · obtain ⟨sg, hsg⟩ : ∃ sg, Signature.decode (ofArray signature) = some sg := by
-        simp [Signature.decode, signatureBytes]
+        simp [Signature.decode, signatureBytes_val]
       have hv := concrete_verify_eq (ofArray public_key) (ofSlice message) (ofArray signature)
         _ _ (decode_pk public_key) hsg
       have hproofs : (Vector.ofFn fun t : Fin 18 => ForsProof.read (ofSlice signature1)
