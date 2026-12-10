@@ -313,7 +313,7 @@ theorem vred_zero (tree leaf : UInt32) :
       Honest.signedNode (hk H S secs sib) (seeds0 mode S) ⟨0, tree, leaf⟩ := by
   rw [vred_layer H mode S T sec sib 0 _ rfl, signedNode_eq_cells, cells_signedNode_zero,
     cells_signedNode_zero,
-    Cells.forsSign_congr_at (treeRoles_hval H mode S secs sib) _
+    Cells.forsSign_congr_leaves (treeRoles_hval H mode S secs sib) _
       (claim_forsLeaf_eq H mode S T sec secs sib hF 0 _)
       (claim_forsSecret_eq H mode S T sec secs sib hF 0 _)]
 

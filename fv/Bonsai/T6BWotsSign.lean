@@ -85,7 +85,7 @@ theorem cellTail_congr {H H' : Hashes m} (C : Cells m) (sk : SecretKey)
     (hG : ∀ p V, otsCounter H' sk.S p V = otsCounter H sk.S p V) (rc : UInt32) (R : Node)
     (D : Vector UInt8 64) :
     cellTail H' C sk rc R D = cellTail H C sk rc R D := by
-  have hf := fun p indices => Cells.forsSign_congr_at (C := C) (C' := C) hr p (fun _ => rfl)
+  have hf := fun p indices => Cells.forsSign_congr_leaves (C := C) (C' := C) hr p (fun _ => rfl)
     (fun _ => rfl) indices
   have hx : ∀ p V, Cells.xmssSign H' C sk.toSeeds p V = Cells.xmssSign H C sk.toSeeds p V := by
     intro p V
@@ -146,7 +146,7 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
       C.chainValue p i d[i] = (Cells.ofHashes H sk.toSeeds).chainValue p i d[i]) :
     cellTail H C sk rc R D = detailTail H sk rc R D := by
   have hf : ∀ p idx, Cells.forsSign H C sk.toSeeds p idx = forsSign H sk.toSeeds p idx :=
-    fun p idx => Cells.forsSign_congr_at (TreeRoles.refl H _) p (hleaf p) (hsec p) idx
+    fun p idx => Cells.forsSign_congr_leaves (TreeRoles.refl H _) p (hleaf p) (hsec p) idx
   have hx : ∀ p, Cells.xmssSign H C sk.toSeeds p (Honest.signedNode H sk.toSeeds p) =
       xmssSign H sk.toSeeds p (Honest.signedNode H sk.toSeeds p) :=
     fun p => xmssSign_eq_of_reads H C sk.toSeeds p hend (hdig p)

@@ -1,0 +1,43 @@
+import ROM.T7B
+import Bonsai.T6BMain
+import Surface.Statements
+
+/-!
+# T6-B as a headline statement
+
+T6-B in the form of `Surface.Statements.StandardModel`.
+
+Plan: `fv/plans/proof-compositional.md`.
+
+`standardModel mode` states T6-B for the experiment of `Surface/Games.lean` with every hash query
+answered by a fixed hash family: for every hash family `H` and every adversary `A`,
+`Statements.advantageAt H mode A ≤ Bonsai.T6B.bound H mode A`, with `A` read as an adversary of
+`Bonsai/T6B.lean` (`ROM.T7B.toStandard`, the same program). The bound and its adversaries are
+those of `Bonsai/T6BMain.lean`. The proof is `Bonsai.T6B.advantage_le` and the agreement of the
+two experiments (`ROM.T7B.advantage_eq_prEvent_simulateQ`).
+
+This file is below the ROM line only because `Surface/Statements.lean` imports the oracle
+declaration: the theorem uses no random oracle.
+-/
+
+open OracleSpec OracleComp ENNReal
+
+namespace ROM.T6B
+
+open Surface Surface.Spec Surface.Games
+
+/-- **T6-B.** For every hash family and every adversary, the EU-CMA advantage against the hash
+family is at most the bound of `Bonsai/T6BMain.lean`: the advantages of explicit adversaries
+against the notions of `Surface/Notions.lean`, and the exhaustion term. -/
+theorem standardModel (mode : Mode) :
+    Statements.StandardModel mode fun H A => Bonsai.T6B.bound H mode (T7B.toStandard A) := by
+  intro H A
+  have h := T7B.advantage_eq_prEvent_simulateQ (T7B.tableOf H) mode A
+  rw [T7B.ofTable_query] at h
+  show Statements.advantageAt H mode A ≤ Bonsai.T6B.bound H mode (T7B.toStandard A)
+  calc Statements.advantageAt H mode A
+      = Bonsai.T6B.advantage H mode (T7B.toStandard A) := h.symm
+    _ ≤ Bonsai.T6B.bound H mode (T7B.toStandard A) :=
+      Bonsai.T6B.advantage_le H mode (T7B.toStandard A)
+
+end ROM.T6B

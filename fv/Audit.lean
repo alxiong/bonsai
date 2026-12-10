@@ -15,7 +15,8 @@ import Roadmap.L6
 import Bonsai.Collection
 import Bonsai.WotsBound
 import Bonsai.T6BKeys
-import Bonsai.T6BSplit
+import Bonsai.T6BCountsOpen
+import ROM.T6B
 import ROM.T7B
 import Bonsai.Enc
 import Bonsai.Ots
@@ -324,25 +325,46 @@ theorem regular_release_shared_prf :
 
 /-! ## Compositional finish (standard model, not release statements)
 
-The parts of T6-B that are proven (`fv/plans/proof-compositional.md`): T2 for `d` instances of
-WOTS-TW, T8 for WOTS+C, L7 and L6, all for an arbitrary collection of tweakable hash functions,
-and T8 with T2 at Bonsai for every hash family `H : Hashes Id`. They bound advantages by
-advantages against the notions of `Surface/Notions.lean`; no random oracle appears.
+T6-B (`fv/plans/proof-compositional.md`): for every hash family `H : Hashes Id` and every
+adversary, the EU-CMA advantage of the experiment of `Surface/Games.lean` with every hash query
+answered by `H` is at most `Bonsai.T6B.bound`, a sum of advantages against the notions of
+`Surface/Notions.lean` for explicit adversaries, plus the probability of an exhausted counter
+search. No random oracle appears. The statement has the form `Surface.Statements.StandardModel`,
+which is not a release statement: it is an inequality between advantages, not a security level.
+`t6b_custody` and `t6b_regular` are T6-B for the two key modes; the bound and the table of its
+adversaries are in `Bonsai/T6BMain.lean`.
 
-The key hops of T6-B (`Bonsai/T6BKeys.lean`): the advantage of the standard-model experiment
-`Bonsai.T6B.experiment H` is at most three PRF advantages plus the probability of the game with
-lazily sampled secrets, `Bonsai.T6B.game2 H`. `ROM.T7B.experiment_eq_simulateQ`: that experiment
-is the experiment of `Surface/Games.lean` with the hash oracles answered by a table.
-`Bonsai.T6B.advantage_le_events` adds the split of `game2` into the events of the later hops, on
-the game `game3` with the secrets and derived siblings sampled before the adversary runs. -/
+Its parts for an arbitrary collection of tweakable hash functions are T2 for `d` instances of
+WOTS-TW, T8 for WOTS+C, and L7 and L6. The target counts of the adversaries against SM-TCR and
+T-openPRE are bounded by the counts of `Roadmap/Counts.lean` (`Bonsai/T6BCounts.lean`,
+`Bonsai/T6BCountsOpen.lean`). -/
 
+/-- **T6-B for custody keys.** -/
+theorem t6b_custody :
+    Surface.Statements.StandardModel .custody fun H A =>
+      Bonsai.T6B.bound H .custody (ROM.T7B.toStandard A) :=
+  ROM.T6B.standardModel .custody
+
+/-- **T6-B for regular keys.** -/
+theorem t6b_regular :
+    Surface.Statements.StandardModel .regular fun H A =>
+      Bonsai.T6B.bound H .regular (ROM.T7B.toStandard A) :=
+  ROM.T6B.standardModel .regular
+
+#print axioms t6b_custody
+#print axioms t6b_regular
+#print axioms Bonsai.T6B.advantage_le
 #print axioms Roadmap.Wots.Scheme.advantage_le
 #print axioms Roadmap.Wots.Counter.advantage_le
 #print axioms Roadmap.L7.openPreAdvantage_le
 #print axioms Roadmap.L6.preAdvantage_le
 #print axioms Bonsai.Collection.wotsC_advantage_le
-#print axioms Bonsai.T6B.advantage_le_game2
-#print axioms Bonsai.T6B.advantage_le_events
+#print axioms ROM.T7B.experiment_eq_simulateQ
+#print axioms Bonsai.T6B.Counts.length_targets_treeColl_run
+#print axioms Bonsai.T6B.Counts.length_targets_rootsColl_run
+#print axioms Bonsai.T6B.Counts.length_targets_otsKeyColl_run
+#print axioms Bonsai.T6B.Counts.length_targets_leafColl_run
+#print axioms Bonsai.T6B.Counts.length_targets_open_run
 #print axioms ROM.T7B.experiment_eq_simulateQ
 
 /-! ## B6-C: the compression model

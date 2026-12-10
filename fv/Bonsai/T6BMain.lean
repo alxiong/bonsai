@@ -1,0 +1,84 @@
+import Bonsai.T6BAssembly
+import Bonsai.T6BWots
+import Bonsai.T6BForsWin
+import Bonsai.WotsBound
+
+/-!
+# T6-B
+
+Bonsai's standard-model theorem. Compositional finish.
+
+Plan: `fv/plans/proof-compositional.md`.
+
+**T6-B** (`advantage_le`). For every hash family `H : Hashes Id`, every key mode and every
+adversary `A`, the EU-CMA advantage of `A` against `H` (`Bonsai.T6B.advantage`, the experiment of
+`Bonsai/T6B.lean`) is at most `bound H mode A`: a sum of advantages against the notions of
+`Surface/Notions.lean`, each for an explicit adversary, plus the exhaustion term. No random
+oracle appears.
+
+| Hop | Term of `bound` | Adversary |
+| --- | --- | --- |
+| G−1 → G0 | A-PRF-K | `redK` |
+| G0 → G1 | A-PRF-SEED | `redSeed` |
+| G1 → G2 | A-PRF-MSG and A-PRF-SIB, one PRF advantage for SK.prf | `redPrf` |
+| G2 → G3 | A-ITSR | `redItsr` |
+| G3 → G3.1 | A-TCR-H; A-PREU-H | `redTreeColl`; `redSibling` |
+| G3.1 → G3.2 | A-TCR-T18 | `redRootsColl` |
+| G3.2 → G3.3 | A-TCR-T53 | `redOtsKeyColl` |
+| G3.3 → G3.4 | A-TCR-F at the FORS leaves | `redLeafColl` |
+| G3.4 → G4 | T8, then T2: A-STCR-G, six times A-UD-F, A-TCR-F in the chains, A-PRE-F | the adversaries of `Roadmap/T8.lean` and `Roadmap/WotsGames.lean` for `redWots` |
+| G4 | L7: A-FORS-SK as SM-DSPR plus three times SM-TCR of F | `Roadmap.L7.toDspr` and `Roadmap.L7.toTcr` of `redOpen` |
+| — | the exhaustion term `exhaustion H mode` | none |
+
+The exhaustion term is the probability, over a uniform public seed and uniform tables of secrets
+and derived siblings, that some one-time key at a leaf of a built slice has no qualifying counter
+for the node that it signs. It is not an advantage: for a hash family that is not a random
+oracle it stays a term of the bound.
+
+The term A-PREU-H is in the bound for both key modes; for a custody key the event that it bounds
+does not occur.
+-/
+
+open OracleSpec OracleComp ENNReal
+
+namespace Bonsai.T6B
+
+open Surface Surface.Spec Surface.Notions Bonsai.Collection Roadmap.Wots
+
+/-- **The bound of T6-B**: the advantages of the explicit adversaries against the notions, and
+the exhaustion term. -/
+noncomputable def bound (H : Hashes Id) (mode : Mode) (A : Adversary) : ℝ≥0∞ :=
+  (prfK H).prfAdvantage (redK H mode A) +
+    (prfSeed H).prfAdvantage (redSeed H mode A) + (prfPrf H).prfAdvantage (redPrf H mode A) +
+    (itsrAdvantage H mode (redItsr H mode A) +
+      (dsprAdvantage (collection H) (memberF H)
+          (Roadmap.L7.toDspr (memberF H) (redOpen H mode A)) +
+        3 * tcrAdvantage (collection H) (memberF H)
+          (Roadmap.L7.toTcr (memberF H) (redOpen H mode A))) +
+      tcrAdvantage (collection H) (memberH H) (redTreeColl H mode A) +
+      preUAdvantage (collection H) (memberH H) (redSibling H mode A) +
+      tcrAdvantage (collection H) (memberT H 18) (redRootsColl H mode A) +
+      tcrAdvantage (collection H) (memberT H 53) (redOtsKeyColl H mode A) +
+      tcrAdvantage (collection H) (memberF H) (redLeafColl H mode A) +
+      (sTcrAdvantage (collection H) (memberG H) qualifies smallest
+          ((wotsC H).stcrRed (redWots H mode A)) +
+        ((∑ k ∈ Finset.range 6, udAdvantage (collection H) (memberF H)
+            ((wots H).udRed k ((wotsC H).wotsRed (redWots H mode A)))) +
+          (tcrAdvantage (collection H) (memberF H)
+              ((wots H).tcrRed ((wotsC H).wotsRed (redWots H mode A))) +
+            preAdvantage (collection H) (memberF H)
+              ((wots H).preRed ((wotsC H).wotsRed (redWots H mode A)))))) +
+      exhaustion H mode)
+
+/-- **T6-B.** For every hash family, key mode and adversary, the EU-CMA advantage in the standard
+model is at most the bound: three PRF advantages, the ITSR advantage, SM-DSPR and three times
+SM-TCR of F for the FORS secrets, SM-TCR of H, SM-PRE with uniform targets of H, SM-TCR of T over
+18 and over 53 nodes, SM-TCR of F at the FORS leaves, S-TCR(Prop) of the digit hash, six SM-UD
+advantages, SM-TCR and SM-PRE of F in the chains, and the exhaustion term. -/
+@[roadmap "T6-B"]
+theorem advantage_le (H : Hashes Id) (mode : Mode) (A : Adversary) :
+    advantage H mode A ≤ bound H mode A :=
+  advantage_le_of H mode A (prEvent_unrevealed_le_dspr H mode A)
+    ((prEvent_wotsForge_le H mode A).trans (wotsC_advantage_le H (redWots H mode A)))
+
+end Bonsai.T6B

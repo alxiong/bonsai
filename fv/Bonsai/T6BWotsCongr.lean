@@ -12,12 +12,12 @@ its built slice. Compositional finish. There is no oracle and no probability.
 
 Plan: `fv/plans/proof-compositional.md` (what remains: the WOTS+C hop).
 
-- `subtree_congr` and `prunedSubtree_congr`: a tree depends on its leaves only at the indices
+- `subtree_congr_on` and `prunedSubtree_congr`: a tree depends on its leaves only at the indices
   below it, and a pruned tree only at the indices of its built slice.
 - `TreeRoles H H' k k'`: the roles H and T and the derived siblings of `H'` under the seeds `k'`
   agree with those of `H` under `k`, and the key modes are equal. The public seeds may differ.
 - `Cells.xmssTree_congr_live`: a tree over cells depends on the cells only through the 53 chain
-  ends of the leaves of its built slice. `Cells.forsSign_congr_at` is the statement for the FORS
+  ends of the leaves of its built slice. `Cells.forsSign_congr_leaves` is the statement for the FORS
   signature at one position.
 -/
 
@@ -30,7 +30,7 @@ variable {m : Type → Type} [Monad m]
 /-! ## Trees and their leaves -/
 
 /-- A tree depends on its leaves only at the indices below its root. -/
-theorem subtree_congr {leaf leaf' : ℕ → m Node} (parent : ℕ → ℕ → Node → Node → m Node)
+theorem subtree_congr_on {leaf leaf' : ℕ → m Node} (parent : ℕ → ℕ → Node → Node → m Node)
     (x : ℕ) : ∀ (h i : ℕ), (∀ j, i * 2 ^ h ≤ j → j < (i + 1) * 2 ^ h → leaf' j = leaf j) →
       subtree leaf' parent x h i = subtree leaf parent x h i
   | 0, i, hl => by
@@ -41,20 +41,20 @@ theorem subtree_congr {leaf leaf' : ℕ → m Node} (parent : ℕ → ℕ → No
     have a2 : (i + 1) * 2 ^ (h + 1) = (2 * i + 1) * 2 ^ h + 2 ^ h := by ring
     have a3 : (2 * i + 1 + 1) * 2 ^ h = (2 * i + 1) * 2 ^ h + 2 ^ h := by ring
     have a4 : (2 * i + 1) * 2 ^ h = 2 * i * 2 ^ h + 2 ^ h := by ring
-    have e1 := subtree_congr parent x h (2 * i) fun j h1 h2 => hl j (by omega) (by omega)
-    have e2 := subtree_congr parent x h (2 * i + 1) fun j h1 h2 => hl j (by omega) (by omega)
+    have e1 := subtree_congr_on parent x h (2 * i) fun j h1 h2 => hl j (by omega) (by omega)
+    have e2 := subtree_congr_on parent x h (2 * i + 1) fun j h1 h2 => hl j (by omega) (by omega)
     simp only [subtree, e1, e2]
 
 /-- A pruned tree depends on its leaves only at the indices of its built slice. -/
 theorem prunedSubtree_congr {leaf leaf' : ℕ → m Node} (parent : ℕ → ℕ → Node → Node → m Node)
     (sibling : ℕ → m Node) (built x : ℕ) (hl : ∀ j, j < 2 ^ built → leaf' j = leaf j) :
     ∀ h, prunedSubtree leaf' parent sibling built x h = prunedSubtree leaf parent sibling built x h
-  | 0 => subtree_congr parent x 0 0 fun j _ hj =>
+  | 0 => subtree_congr_on parent x 0 0 fun j _ hj =>
       hl j (lt_of_lt_of_le hj (by simpa using Nat.one_le_two_pow))
   | h + 1 => by
     by_cases hb : h + 1 ≤ built
     · simp only [prunedSubtree, hb, ↓reduceIte]
-      exact subtree_congr parent x (h + 1) 0 fun j _ hj =>
+      exact subtree_congr_on parent x (h + 1) 0 fun j _ hj =>
         hl j (lt_of_lt_of_le hj (by simpa using Nat.pow_le_pow_right (by norm_num) hb))
     · simp only [prunedSubtree, hb, ↓reduceIte, prunedSubtree_congr parent sibling built x hl h]
 
@@ -131,7 +131,7 @@ theorem xmssRoot_congr_live (h : TreeRoles H H' k k') (layer : Fin 3) (tree : UI
   simp only [xmssRoot, xmssTree_congr_live h { layer, tree, leaf := 0 } hend]
 
 /-- A FORS signature over cells reads the FORS leaves and the FORS secrets of its position. -/
-theorem forsSign_congr_at (h : TreeRoles H H' k k') (p : Position)
+theorem forsSign_congr_leaves (h : TreeRoles H H' k k') (p : Position)
     (hleaf : ∀ x, C'.forsLeaf p x = C.forsLeaf p x)
     (hsec : ∀ x, C'.forsSecret p x = C.forsSecret p x) (indices : Vector ℕ 18) :
     forsSign H' C' k' p indices = forsSign H C k p indices := by
