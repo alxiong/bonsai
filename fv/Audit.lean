@@ -15,6 +15,7 @@ import Roadmap.L6
 import Bonsai.Collection
 import Bonsai.WotsBound
 import Bonsai.T6BKeys
+import Bonsai.T6BSplit
 import ROM.T7B
 import Bonsai.Enc
 import Bonsai.Ots
@@ -325,7 +326,9 @@ advantages against the notions of `Surface/Notions.lean`; no random oracle appea
 The key hops of T6-B (`Bonsai/T6BKeys.lean`): the advantage of the standard-model experiment
 `Bonsai.T6B.experiment H` is at most three PRF advantages plus the probability of the game with
 lazily sampled secrets, `Bonsai.T6B.game2 H`. `ROM.T7B.experiment_eq_simulateQ`: that experiment
-is the experiment of `Surface/Games.lean` with the hash oracles answered by a table. -/
+is the experiment of `Surface/Games.lean` with the hash oracles answered by a table.
+`Bonsai.T6B.advantage_le_events` adds the split of `game2` into the events of the later hops, on
+the game `game3` with the secrets and derived siblings sampled before the adversary runs. -/
 
 #print axioms Roadmap.Wots.Scheme.advantage_le
 #print axioms Roadmap.Wots.Counter.advantage_le
@@ -333,6 +336,7 @@ is the experiment of `Surface/Games.lean` with the hash oracles answered by a ta
 #print axioms Roadmap.L6.preAdvantage_le
 #print axioms Bonsai.Collection.wotsC_advantage_le
 #print axioms Bonsai.T6B.advantage_le_game2
+#print axioms Bonsai.T6B.advantage_le_events
 #print axioms ROM.T7B.experiment_eq_simulateQ
 
 /-! ## B6-C (stretch goal, not a release statement)
