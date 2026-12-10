@@ -9,10 +9,11 @@ import Roadmap.L4
 import Roadmap.L5
 import Roadmap.Counts
 import Roadmap.T1
-import Roadmap.T2Hybrid
+import Roadmap.T2
 import Roadmap.T8Proof
 import Roadmap.L6
 import Bonsai.Collection
+import Bonsai.WotsBound
 import Bonsai.Enc
 import Bonsai.Ots
 import Bonsai.L1_wotsC
@@ -311,6 +312,19 @@ theorem regular_release_shared_prf :
   Surface.Statements.RegularBound (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513
+
+/-! ## Compositional finish (standard model, not release statements)
+
+The parts of T6-B that are proven (`fv/plans/proof-compositional.md`): T2 for `d` instances of
+WOTS-TW, T8 for WOTS+C, L7 and L6, all for an arbitrary collection of tweakable hash functions,
+and T8 with T2 at Bonsai for every hash family `H : Hashes Id`. They bound advantages by
+advantages against the notions of `Surface/Notions.lean`; no random oracle appears. -/
+
+#print axioms Roadmap.Wots.Scheme.advantage_le
+#print axioms Roadmap.Wots.Counter.advantage_le
+#print axioms Roadmap.L7.openPreAdvantage_le
+#print axioms Roadmap.L6.preAdvantage_le
+#print axioms Bonsai.Collection.wotsC_advantage_le
 
 /-! ## B6-C (stretch goal, not a release statement)
 
