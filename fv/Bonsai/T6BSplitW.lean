@@ -28,6 +28,11 @@ the path shows `Bonsai.WotsForgery`, which is the content of a win.
 - `WotsForgeEv` is the event. The eight other events are those of `Bonsai/T6BSplit.lean`.
 - `win_splitW`, `prEvent_game3_leW` and `advantage_le_eventsW` are `win_split`,
   `prEvent_game3_le` and `advantage_le_events` with `WotsForgeEv` in the place of `WotsEv`.
+- `AnyExhaustedEv` is the event that some one-time key at a leaf of a built slice has an
+  exhausted honest counter search; it contains `ExhaustedEv` (`anyExhausted_of_exhausted`).
+  `prEvent_game3_le_exhausted` is the split with this event as the one exhaustion term: the
+  reductions of the forgery and of the unrevealed FORS secret are exact on the keys without an
+  exhausted search.
 - `WotsForgery.winCondition` and `WotsForgery.wins` connect the forgery to the game of WOTS+C at
   Bonsai (`Bonsai.Collection.wotsC`): the five facts give the condition that `Counter.Wins`
   decides for the instance at the position of the forgery, with the honest signed node as the
@@ -53,8 +58,8 @@ theorem eventW_cases {H : Hashes Id} {k : Seeds} {J : UInt32} {indices : Vector 
       CollisionOf (IsTCall .forsRoots) H k J indices σ ∨
       CollisionOf (IsTCall .otsPublicKey) H k J indices σ ∨
       CollisionOf (IsFCall .fors) H k J indices σ ∨
-      (∃ ℓ : Fin 3, WotsForgery H k (pathPos J ℓ) (Forged.signed H k.S J indices σ ℓ)
-        (sigLayer σ ℓ)) ∨
+      (∃ ℓ : Fin 3, (∀ ℓ' : Fin 3, ℓ < ℓ' → Live k (pathPos J ℓ')) ∧
+        WotsForgery H k (pathPos J ℓ) (Forged.signed H k.S J indices σ ℓ) (sigLayer σ ℓ)) ∨
       ResidualEvent H k J indices σ .searchExhausted ∨
       ResidualEvent H k J indices σ .secretsHonest := by
   cases h with
@@ -69,7 +74,8 @@ theorem eventW_cases {H : Hashes Id} {k : Seeds} {J : UInt32} {indices : Vector 
         ⟨_, _, collision, .otsKey ℓ live, .otsKey ℓ, _, _, _, rfl, rfl⟩)))
     | searchExhausted live exhausted =>
       exact .inr (.inr (.inr (.inr (.inr (.inr (.inl (.searchExhausted ℓ live exhausted)))))))
-    | wotsForgery forgery => exact .inr (.inr (.inr (.inr (.inr (.inl ⟨ℓ, forgery⟩)))))
+    | wotsForgery forgery =>
+      exact .inr (.inr (.inr (.inr (.inr (.inl ⟨ℓ, above, forgery⟩)))))
   | fors live publicKey event =>
     cases event with
     | rootsCollision collision =>
@@ -115,13 +121,28 @@ theorem game3_eventW (H : Hashes Id) (mode : Mode) (A : Adversary) (o : Outcome3
 
 /-- **Forgery against a one-time key** (bounded by the advantage against `d` instances of
 WOTS+C). At some layer of the path of the digest of the forgery, the leaf is in the built slice,
-the honest counter search succeeds, the node that verification makes the layer sign is not the
+and so are the leaves of the path in the layers above; the honest counter search succeeds, the node that verification makes the layer sign is not the
 node that the one-time key signs, the digit hash of verification qualifies, and the chain ends of
 verification are the honest chain ends. -/
 def WotsForgeEv (H : Hashes Id) (mode : Mode) (o : Outcome3) : Prop :=
   OnForgery H mode (fun Hk k _ D σ =>
-    ∃ ℓ : Fin 3, WotsForgery Hk k (pathPos (positionJ D) ℓ)
-      (Forged.signed Hk k.S (positionJ D) (forsIndices D) σ ℓ) (sigLayer σ ℓ)) o
+    ∃ ℓ : Fin 3, (∀ ℓ' : Fin 3, ℓ < ℓ' → Live k (pathPos (positionJ D) ℓ')) ∧
+      WotsForgery Hk k (pathPos (positionJ D) ℓ)
+        (Forged.signed Hk k.S (positionJ D) (forsIndices D) σ ℓ) (sigLayer σ ℓ)) o
+
+/-- **Some honest counter search is exhausted.** A one-time key at a leaf of a built slice has
+no qualifying counter for the node that it signs. The event depends on the public seed and the
+tables of the key, not on the adversary. -/
+def AnyExhaustedEv (H : Hashes Id) (mode : Mode) (o : Outcome3) : Prop :=
+  ∃ p : Position, Live (seeds0 mode o.S) p ∧
+    Honest.counter (o.hk H) (seeds0 mode o.S) p = none
+
+/-- An exhausted search on the path of the forgery is an exhausted search of the key. -/
+theorem anyExhausted_of_exhausted {H : Hashes Id} {mode : Mode} {o : Outcome3}
+    (h : ExhaustedEv H mode o) : AnyExhaustedEv H mode o := by
+  obtain ⟨-, σ, -, hr⟩ := h
+  cases hr with
+  | searchExhausted ℓ live exhausted => exact ⟨_, live, exhausted⟩
 
 /-- **The split of a win, with the forgery.** Every winning outcome of `game3` shows one of the
 nine events, with `WotsForgeEv` in the place of `WotsEv`. -/
@@ -185,6 +206,45 @@ theorem advantage_le_eventsW (H : Hashes Id) (mode : Mode) (A : Adversary) :
   refine (advantage_le_game2 H mode A).trans (add_le_add le_rfl ?_)
   rw [prEvent_game2_eq_game3]
   exact prEvent_game3_leW H mode A
+
+/-- **The split of G3 with one exhaustion term.** A win of `game3` in which no honest counter
+search of the key is exhausted shows one of the eight other events. -/
+theorem prEvent_game3_le_exhausted (H : Hashes Id) (mode : Mode) (A : Adversary) :
+    Pr{let o ← game3 H mode A}[o.win = true] ≤
+      Pr{let o ← game3 H mode A}[CoveredEv H mode o] +
+        Pr{let o ← game3 H mode A}[UnrevealedEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
+        Pr{let o ← game3 H mode A}[TreeCollEv H mode o] +
+        Pr{let o ← game3 H mode A}[SiblingEv H mode o] +
+        Pr{let o ← game3 H mode A}[RootsCollEv H mode o] +
+        Pr{let o ← game3 H mode A}[OtsKeyCollEv H mode o] +
+        Pr{let o ← game3 H mode A}[LeafCollEv H mode o] +
+        Pr{let o ← game3 H mode A}[WotsForgeEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
+        Pr{let o ← game3 H mode A}[AnyExhaustedEv H mode o] := by
+  let mx := game3 H mode A
+  have hsplit : ∀ o ∈ support mx, o.win = true →
+      CoveredEv H mode o ∨ (UnrevealedEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨
+        TreeCollEv H mode o ∨ SiblingEv H mode o ∨ RootsCollEv H mode o ∨
+        OtsKeyCollEv H mode o ∨ LeafCollEv H mode o ∨
+        (WotsForgeEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨ AnyExhaustedEv H mode o := by
+    intro o ho hwin
+    by_cases hany : AnyExhaustedEv H mode o
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hany)))))))
+    · rcases win_splitW H mode A o ho hwin with h | h | h | h | h | h | h | h | h
+      · exact .inl h
+      · exact .inr (.inl ⟨h, hany⟩)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inl h)))
+      · exact .inr (.inr (.inr (.inr (.inl h))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+      · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, hany⟩)))))))
+      · exact absurd (anyExhausted_of_exhausted h) hany
+  refine (prEvent_mono_of_support mx _ _ hsplit).trans ?_
+  simp only [add_assoc]
+  refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
+  refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
+  refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
+  refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl le_rfl)
 
 end Bonsai.T6B
 
