@@ -37,7 +37,7 @@ fv/
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
     Compression.lean         -- B6-C: the two ideal compression functions, BLAKE2 composed from them (`Hashes.compression`), the experiment with them and its release statements `CustodyBoundC`, `RegularBoundC` (stretch-b6.md)
     Games.lean               -- adversary type, query counting, the EU-CMA experiment
-    Notions.lean             -- D4 to D14 as advantages; the rows of assumptions.md
+    Notions.lean             -- D4 to D14 as standard-model experiments and advantages; Bonsai's collection with the tweak (role, address), its members, the keyed functions and ITSR: the rows of assumptions.md
     Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles
     SignerHyp.lean           -- assumptions.md
     Statements.lean          -- release statements and the other headline statements, as `def … : Prop`
@@ -50,11 +50,15 @@ fv/
     L3.lean                  -- L3: Merkle path extraction; `node`, `fold`, `PathCollision`
     L4.lean                  -- L4: hypertree extraction
     L5.lean                  -- L5: FORS extraction
-    T1.lean                  -- planned, header only: T1 (compositional finish)
-    T2.lean                  -- planned, header only: T2 (compositional finish)
-    T8.lean                  -- planned, header only: T8 (compositional finish)
-    L6.lean                  -- planned, header only: L6 (compositional finish)
-    L7.lean                  -- planned, header only: L7 (compositional finish)
+    T1.lean                  -- T1: WOTS-TW over a collection (`Scheme`, `Scheme.Lawful`); the extraction for one instance: `forgery_cases`
+    WotsGames.lean           -- the game of D2 for d instances of WOTS-TW, its hybrids, and the adversaries against SM-UD, SM-TCR and SM-PRE
+    T2Hybrid.lean            -- the hybrid argument of T2: `prEvent_smUd_udRed`, `game_zero_le`
+    T2Final.lean             -- the last hybrid of T2: `game_last_le`
+    T2.lean                  -- T2: `Scheme.advantage_le`
+    T8.lean                  -- the WOTS+C layer (`Counter`, `Counter.Lawful`), its game, and the adversaries against S-TCR(Prop) and WOTS-TW
+    T8Proof.lean             -- T8: `Counter.advantage_le`
+    L6.lean                  -- L6: SM-PRE from SM-DSPR and SM-TCR, the case of L7 without opening
+    L7.lean                  -- L7: T-openPRE from SM-DSPR and SM-TCR: `openPreAdvantage_le`
     T6.lean                  -- planned, header only: T6 (compositional finish)
   Bonsai/                    -- Bonsai-specific standard-model proofs; must not import Oracle or ROM/
     -- the specification
@@ -98,7 +102,10 @@ fv/
     -- probability without oracles
     Prob.lean                -- PROB4 and PROB2 for uniform samples: acceptance probabilities and the exhaustion constants
     DigestUniform.lean       -- the position and FORS indices of a uniform digest are uniform
-    T6B.lean                 -- planned, header only: T6-B (compositional finish)
+    Collection.lean          -- ENC4 for the collection of `Surface/Notions.lean`; WOTS-TW and WOTS+C at Bonsai: `wots`, `wotsC`, `wots_lawful`, `wotsC_lawful`, `search_wotsC`
+    WotsBound.lean           -- T8 and T2 at Bonsai: `wotsC_advantage_le`
+    T6B.lean                 -- the standard-model EU-CMA experiment for a hash family `H : Hashes Id`; the games with the signer's hash family as a parameter
+    T6BKeys.lean             -- the key hops G−1 to G2 of T6-B: the three PRF adversaries, `game2`, `advantage_le_game2`
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
@@ -154,11 +161,11 @@ fv/
     SharedPrf.lean           -- the query keyed by SK.prf on the budget of the target hits and the randomizers, by stopping the run: `prEvent_targetWin_or_guess_or_prf_le`, `prEvent_targetWin_or_badAt_or_prf_le`
     SharedPrfAssembly.lean   -- the assembly with the query keyed by SK.prf on the shared budget: `prfBound_custody`, `prfBound_regular`, `custodyBoundPrf`, `regularBoundPrf`
     -- planned, header only
-    B1.lean                  -- B1 (compositional finish)
-    B2.lean                  -- B2 (compositional finish)
-    B4.lean                  -- B4 (compositional finish)
-    B5.lean                  -- B5 (compositional finish)
-    T7B.lean                 -- T7-B (compositional finish)
+    B1.lean                  -- planned, header only: B1 (compositional finish)
+    B2.lean                  -- planned, header only: B2 (compositional finish)
+    B4.lean                  -- planned, header only: B4 (compositional finish)
+    B5.lean                  -- planned, header only: B5 (compositional finish)
+    T7B.lean                 -- the standard-model experiment is `Surface.Games.experiment` under a table: `experiment_eq_simulateQ`; T7-B is not started
     B6C.lean                 -- B6-C, the stretch goal (stretch-b6.md)
     -- B6-C, the stretch goal (stretch-b6.md)
     B6CBlocks.lean           -- blocks determine the message: `LEWord`, `block_congr`, `eq_of_blocks_eq`

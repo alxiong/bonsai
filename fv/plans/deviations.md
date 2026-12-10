@@ -822,3 +822,43 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the simulator (`ROM/B6CSim.lean`) samples the $N_S + 1$ values of the seed block of S and of $B_S$ as one table (`firstBlocks`), and reroutes a final compression at any of them that completes a message after its first block, whatever its counter (`decodeFinal`). The loss is the probability that the table is not injective, $\binom{N_S + 1}{2} 2^{-256} = (N_S + 1) N_S / 2^{257} < 2^{-160.98}$ (`ROM.B6C.lossC`).
 - **Reason:** one table and one event. A rerouting by the completed message is injective as soon as the table is, so the seed block needs no counter of its own.
 - **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md#in-lean).
+
+## Compositional finish: the notions are standard-model experiments
+
+- **Date:** 2026-12-10.
+- **Plan:** [assumptions.md](assumptions.md) listed the rows A-… as definitions of `Surface/Notions.lean` and did not say in which model, and [layout.md](layout.md) placed T6-B above the ROM line.
+- **Implementation:** each notion of `Surface/Notions.lean` is a `ProbComp Bool` for a hash family `H : Hashes Id`, with the hash a function. A second stage has no oracle and receives the list of challenge queries. DIST and the disjointness of challenge and collection tweaks are one condition, `Valid`, on all queries of the first stage, checked at the end; the games have no cap on the number of targets. The file defines its own two-stage games and does not use VCVio's `SM_DT_*` games: in those the attacked function and the collection share one tweak type, and a member whose tweak is (role, address) would be evaluated at tweaks of other roles. PRF is VCVio's `PRFScheme.prfAdvantage`.
+- **Reason:** T6-B is a statement for every fixed hash family, and `Bonsai/` may not import the oracle declaration. The classical bounds of T7-B are for the same experiments run on a table that is sampled, which is not done.
+- **Plan file updated:** yes, [assumptions.md](assumptions.md#the-notions-for-bonsai).
+
+## Compositional finish: RB-T8 by the role in the tweak
+
+- **Date:** 2026-12-10.
+- **Plan:** [roadblocks.md](roadblocks.md) left two options for RB-T8: the tweak (role, address) in the collection notions, or an address type of its own for the digit hash.
+- **Implementation:** the first. `Surface.Notions.Tweak` is `Role × Address`; the members F, H and T take addresses, and the member G takes one-time keys, by the address of their digit hash. The specification, the vectors and the Rust code are unchanged. T8 uses the fact as the hypothesis `Counter.Lawful.gtweak_ne`, which `Bonsai.Collection.wotsC_lawful` proves by the role.
+- **Reason:** a specification change would move the vectors and the refinement proofs, and the direct finish does not need it.
+- **Plan file updated:** yes, [roadblocks.md](roadblocks.md#roadblocks), [open-items.md](open-items.md).
+
+## Compositional finish: T2 with uniform secrets and w − 2 SM-UD terms
+
+- **Date:** 2026-12-10.
+- **Plan:** [assumptions.md](assumptions.md) gave A-UD-F the factor $w$ of [HK22], and [review-guide.md](review-guide.md#node-map) placed T1 and T2 in `Roadmap/T1.lean` and `Roadmap/T2.lean`.
+- **Implementation:** T2 (`Roadmap.Wots.Scheme.advantage_le`) is the statement of [BDGHMS23] Security Theorem 1, for WOTS-TW with uniform secrets: no PRF term, and a sum of $w - 2$ SM-UD advantages, one for each explicit hybrid adversary `udRed k`, in place of $w - 2$ times the advantage of an adversary that draws the hybrid index. At Bonsai that is six terms (`Bonsai.Collection.wotsC_advantage_le`). `Roadmap/T1.lean` holds the scheme and the extraction for one instance (`forgery_cases`), not a theorem for one signing query: T1 is T2 for an adversary with one signing query. The games and reductions are in `Roadmap/WotsGames.lean`, and the two halves of the proof in `Roadmap/T2Hybrid.lean` and `Roadmap/T2Final.lean`. The proof of T8 is in `Roadmap/T8Proof.lean`, over the definitions of `Roadmap/T8.lean`.
+- **Reason:** the PRF hop for the secrets is made once in the game sequence of T6-B, before the one-time keys are reached. A sum over explicit adversaries needs no uniform index and loses nothing.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#node-map), [lemmas.md](lemmas.md#reductions-standard-model-compositional-finish), [layout.md](layout.md).
+
+## Compositional finish: L7 for T-openPRE, and one PRF term for SK.prf
+
+- **Date:** 2026-12-10.
+- **Plan:** [assumptions.md](assumptions.md) had A-FORS-SK as three times SM-TCR plus SM-DSPR, and A-PRF-MSG and A-PRF-SIB as two rows. [roadblocks.md](roadblocks.md) kept L7 pending until [BHK+19] was obtained.
+- **Implementation:** `Surface/Notions.lean` defines T-openPRE (`openPre`): SM-PRE whose second stage may open targets. L7 (`Roadmap.L7.openPreAdvantage_le`) bounds it by SM-DSPR plus three times SM-TCR for every member of every collection, so the term of the game sequence for the unopened FORS secrets is a T-openPRE advantage, and L7 turns it into the row of the plan. L6 is its case without opening. The proof was written from Claim 23 of [BHK+19], read from the copy of the paper at sphincs.org, and from the EasyCrypt reductions; it uses a symmetry of the hidden message of an unopened target instead of the decomposition by the number of preimages. `prfPrf` is one keyed function for both labels of SK.prf, so A-PRF-MSG and A-PRF-SIB are one PRF advantage.
+- **Reason:** the reduction of the game sequence must reveal the secrets that signatures open, which is what T-openPRE states. One key has one PRF hop.
+- **Plan file updated:** yes, [assumptions.md](assumptions.md#the-notions-for-bonsai), [roadblocks.md](roadblocks.md#roadblocks).
+
+## Compositional finish: the experiment of T6-B and the state of the theorem
+
+- **Date:** 2026-12-10.
+- **Plan:** [proof-compositional.md](proof-compositional.md) stated T6-B as one inequality with adversaries that exist, and [layout.md](layout.md) placed it in `Bonsai/T6B.lean` and the parametric T6 in `Roadmap/T6.lean`.
+- **Implementation:** `Bonsai/T6B.lean` defines the experiment for a fixed hash family `H : Hashes Id` with its own adversary type, whose `main` has the type of `Surface.Games.Adversary.main`; `ROM/T7B.lean` proves that it is `Surface.Games.experiment` with every hash query answered by a table. T6-B is proven up to `game2` (`Bonsai.T6B.advantage_le_game2` in `Bonsai/T6BKeys.lean`), with the three PRF adversaries as definitions. The hops from `game2` are not started, T6-B is not stated in `Surface/Statements.lean`, and `Roadmap/T6.lean` stays a header. The parts of T6-B that do not depend on Bonsai are parametric: T2, T8, L6 and L7 hold for every collection.
+- **Reason:** `Bonsai/` may not import `Surface/Games.lean`, which imports the oracle declaration. A statement with adversaries that only exist is true of every scheme in the standard model, so the theorem can be stated only once each reduction is a definition.
+- **Plan file updated:** yes, [proof-compositional.md](proof-compositional.md#what-remains).

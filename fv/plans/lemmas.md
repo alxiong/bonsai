@@ -9,7 +9,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: the proof file th
 | ENC1 | The 22-byte address encoding is injective on valid (layer, tree, type, a, b, c). | O1, D4 |
 | ENC2 | In the single-key game, the oracle points ([the random-oracle declaration](assumptions.md#the-random-oracle-declaration)) of distinct honest calls are distinct, except for one case: the digit hash evaluates many counters under one address. Each counter is a different point. Across roles, the input lengths or the leading bytes differ. Proven form (`Bonsai.Enc`): the decoder `decode S` reads back every call of the key with public seed S (`decode_point`); `Call.point` is injective on the calls of one key, with no condition on S (`point_injOn_ofSeed`); across keys it is injective except on T calls whose public seed equals the message label, whose point is that of an I call (`T_point_eq_I`), the overlap described in spec section 3. In the single-key game that overlap needs S equal to the message label: probability $2^{-160}$ for uniform S, counted in $\eta$. | R1, R5 |
 | ENC3 | Block facts: the padded seed is one nonfinal block; address plus two nodes is 62 ≤ 64 bytes; the D input is exactly 128 bytes; the cached seed-block state equals the one-shot hash. | refinement, B6-C |
-| ENC4 | F, H, $T_{\mathit{len}}$, $T_k$ and G form a collection when the tweak is (role, address), and every honest call within one key uses a distinct tweak. | D4, RB-T8 |
+| ENC4 | F, H, $T_{\mathit{len}}$, $T_k$ and G form a collection when the tweak is (role, address), and every honest call within one key uses a distinct tweak. Proven form (`Bonsai.Collection`): under one public seed the call of a query determines the query (`Query.call_injective`), which with ENC2 gives distinct points for distinct tweaks or payloads; the members are the collection on their queries (`memberF_eval` to `memberG_eval`); a tweak of G is not a tweak of F (`tweak_G_ne_F`), although the address of a digit hash is the address of step 0 of chain 0 (`digitHash_eq_chainStep`); the chain-step addresses and the digit-hash addresses of the one-time keys are pairwise distinct (`chainStep_injective`, `digitHash_injective`). One call per tweak for the honest calls of F, H and T is `Bonsai.HonestCall.eq_of_tweak_eq` (R5); the digit hash has many counters under one tweak, which is why its notion is S-TCR(Prop). | D4, RB-T8 |
 | OTS1 | The node that the one-time key at (layer, tree, leaf) signs depends only on the key and the position: the FORS public key, or the root of the tree below. | D2, RB-SIGN |
 | OTS2 | With the smallest-counter search, each one-time key releases one digit set, and each digit-hash address releases one counter. | D2, D14, RB-SIGN |
 
@@ -27,7 +27,18 @@ Part of the [formal verification plan](../PLAN.md). Read with: the proof file th
 
 ## Reductions (standard model, compositional finish)
 
-T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-compositional.md). Each comes with its count lemma from `Roadmap.Counts`.
+T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-compositional.md).
+
+| ID | Statement | Lean | Status |
+| --- | --- | --- | --- |
+| T1 | A signature of another message that recovers the public key of one WOTS-TW instance reaches the honest signature value in a chain with a smaller digit, or collides with the honest chain at a later step. | `Roadmap.Wots.forgery_cases` | proven |
+| T2 | $d$ instances of WOTS-TW with uniform secrets: advantage at most $w - 2$ SM-UD advantages, one SM-TCR and one SM-PRE advantage of the chain function as a member of the collection. | `Roadmap.Wots.Scheme.advantage_le` | proven |
+| T8 | $d$ instances of WOTS+C: advantage at most one S-TCR(Prop) advantage of the digit hash plus the advantage against $d$ instances of WOTS-TW. | `Roadmap.Wots.Counter.advantage_le`; at Bonsai with T2, `Bonsai.Collection.wotsC_advantage_le` | proven |
+| L7 | T-openPRE at most SM-DSPR plus three times SM-TCR. | `Roadmap.L7.openPreAdvantage_le` | proven |
+| L6 | SM-PRE at most SM-DSPR plus three times SM-TCR. | `Roadmap.L6.preAdvantage_le` | proven |
+| T6, T6-B | The game sequence with the reductions of every hop. | `Bonsai.T6B.advantage_le_game2` (the key hops G−1 to G2, with the three PRF adversaries) | the key hops are proven; the hops from `game2` are not started ([what remains](proof-compositional.md#what-remains)) |
+
+The count lemmas of `Roadmap.Counts` are not yet connected to the reductions: the notions have no cap on the number of targets, and the number of challenge queries of each reduction is not stated.
 
 ## Probability lemmas (Bonsai)
 

@@ -29,9 +29,9 @@ The anchors guide review. CI gates on the theorem statements and their premises 
 | L4 | hypertree extraction | heights 8, 8, 16 as a list | `Roadmap.L4` | all |
 | L5 | FORS extraction | $k = 18$, all trees opened | `Roadmap.L5` | all |
 | G−1 to G4 | the hops of T6 | G−1 added for key derivation | direct finish: `ROM.KeyHops` (G−1 to G2), and the events of the later hops on `ROM.directRun` ([the assembly](proof-direct.md#the-assembly)) | all |
-| T1, T2 | WOTS-TW, one and $d$ instances | WOTS+C through T8 | `Roadmap.T1`, `Roadmap.T2` | compositional |
-| T8 | WOTS+C adds one S-TCR(+C) term | digit hash G | `Roadmap.T8` | compositional |
-| L6, L7 | PRE from SPR and DSPR; FORS secrets | same | `Roadmap.L6`, `Roadmap.L7` | compositional |
+| T1, T2 | WOTS-TW, one and $d$ instances | WOTS+C through T8; uniform secrets, as in [BDGHMS23], with $w - 2$ SM-UD terms | `Roadmap.T1` (the extraction for one instance), `Roadmap.WotsGames` (games and reductions), `Roadmap.T2Hybrid`, `Roadmap.T2Final`, `Roadmap.T2` | compositional |
+| T8 | WOTS+C adds one S-TCR(+C) term | digit hash G | `Roadmap.T8` (definitions), `Roadmap.T8Proof`; at Bonsai `Bonsai.Collection`, `Bonsai.WotsBound` | compositional |
+| L6, L7 | PRE from SPR and DSPR; FORS secrets | L7 is stated for T-openPRE of a member of a collection, and L6 is its case without opening | `Roadmap.L6`, `Roadmap.L7` | compositional |
 | T6 | SPHINCS+ EU-CMA | T6-B | `Roadmap.T6`, `Bonsai.T6B` | compositional |
 | B1 to B5 | generic bounds | at $n = 160$; B1 also for S-TCR(+C) | `ROM.B1`, `ROM.B2`, `ROM.B4`, `ROM.B5`; B3 is `ROM.CoverageBound` and `ROM.CoverageRegularBound` | compositional; B3 also direct |
 | B6 | THF from the hash | idealized: the declaration `Surface/Oracle.lean`; stretch: B6-C ([stretch-b6.md](stretch-b6.md)) | `Surface.Oracle`, later `ROM.B6C` | all |
@@ -46,7 +46,7 @@ Each row is a row of Table 4 of [Notes], with what it changes in the Lean develo
 | Seeds derived from K, mode, role and BLAKE2b(P) | new hop G−1 before G0 | a key-guess event (direct); PRF term A-PRF-K (compositional) |
 | WOTS+C | T1 and T2 become T8 | L1 for the fixed-sum slice; a digit-hash event (direct); term A-STCR-G (compositional) |
 | Smallest-counter rule | D2 (one query per address), D14 (DIST) | hypothesis on the signer; lemma OTS2; signer refinement ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)) |
-| Digit hash G shares type 0 and words (leaf, 0, 0) with chain step 0 | D4 (tweak-disjoint oracles) | none for the direct finish (different input bytes); roadblock RB-T8 for the compositional one |
+| Digit hash G shares type 0 and words (leaf, 0, 0) with chain step 0 | D4 (tweak-disjoint oracles) | none for the direct finish (different input bytes); for the compositional one the tweak of the collection is (role, address) (`Surface.Notions.Tweak`, RB-T8 resolved) |
 | Two-stage digest D(I(·)), 212 bits | hop G2 → G3 (ITSR) | PROB5; term $q^2/2^{513}$ |
 | Regular keys grind R until J is live | hops G1 → G2 and G2 → G3 | PROB1, PROB3 |
 | Derived siblings (regular) | L3, L4 become L3P | a preimage event at a pruned address; terms A-PRF-SIB and A-PREU-H (compositional) |

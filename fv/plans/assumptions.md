@@ -27,6 +27,15 @@ The rows marked new have no counterpart in SPHINCS+ or SPHINCS+C.
 
 Every notion is a definition (an advantage), never an `axiom`.
 
+**In Lean** (`Surface/Notions.lean`). The notions are standard-model experiments, each a `ProbComp Bool` for a hash family `H : Hashes Id`; the file does not import the oracle declaration.
+
+- **Collection (D4).** `Collection` and `Member` are generic. Bonsai's `collection H` has the queries F, G, H and T under one public seed, and its tweak is the pair of the role and the address (`Tweak`), which settles RB-T8. The members are `memberF`, `memberH`, `memberT n` (for $n = 18$ and $n = 53$) and `memberG`; the tweaks of `memberG` are the one-time keys, by the address of their digit hash.
+- **Validity.** DIST and the disjointness of challenge and collection tweaks are one condition `Valid` on all queries of the first stage, checked at the end; an adversary that violates it loses. The games have no cap on the number of targets: the target counts are statements about the reductions.
+- **Second stage.** It receives the public seed and the list of challenge queries, and has no oracle: the hash is a function.
+- **The rows.** SM-TCR is `tcrAdvantage`, SM-PRE `preAdvantage`, SM-UD `udAdvantage`, SM-DSPR `dsprAdvantage`, S-TCR(Prop) `sTcrAdvantage` with the predicate `qualifies` and the smallest-counter search `smallest`, and SM-PRE with uniform targets `preUAdvantage`. PRF is VCVio's `PRFScheme.prfAdvantage`, for `prfK`, `prfSeed` (input: the public seed and the address) and `prfPrf`. A-PRF-MSG and A-PRF-SIB are one term: both labels are inputs of BLAKE2b under the one key SK.prf, so one PRF hop replaces both.
+- **A-FORS-SK.** The game sequence reduces to T-openPRE of F (`openPreAdvantage`), the notion of L7; L7 (`Roadmap.L7.openPreAdvantage_le`) bounds it by SM-DSPR plus three times SM-TCR.
+- **A-ITSR.** `itsr H mode` is D10 for the digest D(I(·)): the oracle takes a public key and a message, draws uniform randomizers, at most $2^{32}$, until the key mode accepts the position of the digest, and answers with the accepted one. For a custody key that is the first randomizer, as in D10.
+
 ## The random-oracle declaration
 
 `Surface/Oracle.lean` is the only place where BLAKE2 is replaced by random oracles. It declares four independent oracles. Each oracle input is exactly the byte string that the specification hashes, and for the keyed oracles the key is part of the input:
