@@ -55,18 +55,6 @@ def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : For
 def treeParent (H : Hashes m) (S : Node) (p : Position) (h i : Nat) (L R : Node) : m Node :=
   H.H S (p.treeNode h i) L R
 
-/-- The public key of the one-time key at `p` recovered from a counter and 53 chain values that
-sign the node `V`, or `none` unless the leading bit of G is zero and the digits sum to 232. Each
-chain value advances from its digit through step 7. -/
-def otsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (V : Node) (counter : UInt32)
-    (values : Vector Node chains) : m (Option Node) := do
-  let G ← digitHash H S p V counter
-  if qualifies G then
-    let ends ← Vector.ofFnM fun i : Fin chains => chain H S p i values[i] (digit G i) chainSteps
-    some <$> otsPublicKey H S p ends
-  else
-    return none
-
 /-- The root of the tree of `p` recovered from one layer of a signature over the node `V`, or
 `none` if the one-time signature is rejected. The authentication path folds into the one-time
 public key with H at type 2. -/

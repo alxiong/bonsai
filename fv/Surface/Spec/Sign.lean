@@ -13,7 +13,7 @@ record, and `sign` is its signature. The definitions that `fv/plans/lemmas.md` n
 
 - `smallestCounter` (`Counter.lean`) is the search over counters 0 to 2^32 − 1, used for the
   randomizer (step 1) and for each one-time counter (step 3);
-- `otsCounter` is the smallest-counter search of one one-time key (OTS2);
+- `otsCounter` (`Wots.lean`) is the smallest-counter search of one one-time key (OTS2);
 - `signedNode` is the node that the one-time key at a position signs (OTS1).
 -/
 
@@ -66,27 +66,6 @@ def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : ForsIndices) :
   return (publicKey, trees.map (·.2))
 
 /-! ## Step 3: XMSS -/
-
-/-- The digits that the counter `c` gives for the node `V` under the one-time key at `p`, if the
-digit hash has a zero leading bit and digit sum 232. -/
-def otsAttempt (H : Hashes m) (S : Node) (p : Position) (V : Node) (c : UInt32) :
-    m (Option (Vector Nat chains)) := do
-  let G ← digitHash H S p V c
-  return if qualifies G then some (digits G) else none
-
-/-- The smallest qualifying counter of the one-time key at `p` for the node `V`, with its
-digits (spec section 5, "One counter per one-time key"). -/
-def otsCounter (H : Hashes m) (S : Node) (p : Position) (V : Node) :
-    m (Option (UInt32 × Vector Nat chains)) :=
-  smallestCounter (otsAttempt H S p V)
-
-/-- The one-time signature of the node `V` under the key at `p`: the smallest qualifying counter,
-and each chain secret advanced by its digit. -/
-def otsSign (H : Hashes m) (k : Seeds) (p : Position) (V : Node) :
-    m (Option (UInt32 × Vector Node chains)) := do
-  let some (counter, digits) ← otsCounter H k.S p V | return none
-  let values ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i digits[i]
-  return some (counter, values)
 
 /-- One layer of a signature: the one-time signature of `V` under the key at `p` and the
 authentication path of that key, together with the root of its tree. -/

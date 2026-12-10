@@ -1,12 +1,25 @@
-import Surface.Spec.Hash
+import Surface.Spec.Counter
+import Surface.Spec.Keys
 
 /-!
 # One-time signature (WOTS+C)
 
-The digit hash and its digits, chain steps, and the one-time public key computed from chain ends.
-Key generation, signing and verification all use these definitions.
+The one-time signature of a node: the digit hash and its digits, the chains, the one-time key
+with its public key, the signature with its counter, and the public key recovered from a
+signature.
 
-Plan: spec section 3 ("Digits"), spec section 4 (item 2), spec section 6 (step 4).
+Plan: spec section 3 ("Digits"), spec section 4 (items 1 and 2), spec section 5 (step 3 and "One
+counter per one-time key"), spec section 6 (step 4); `fv/plans/lemmas.md` (OTS2).
+
+- **Digits and chains.** `digitHash`, `digits` and `qualifies` are the digit hash G and the two
+  conditions on it. `chain` advances a chain value, and `otsPublicKey` hashes the 53 chain ends.
+  Key generation, signing and verification all use them.
+- **The key.** `otsSecret` and `otsChainValue` are the values of a chain, from SK.seed.
+  `otsLeaf` is the public key of a one-time key, a leaf of the hypertree.
+- **Signing.** `otsCounter` is the smallest-counter search of one one-time key (OTS2), with
+  `smallestCounter` of `Counter.lean`, and `otsSign` is the one-time signature.
+- **Verification.** `otsPublicKeyFromSig` recovers the public key from a counter and 53 chain
+  values.
 -/
 
 namespace Surface.Spec
@@ -80,5 +93,59 @@ chain 3     secret --F--> value --F--> value --F--> end 3 --+
 (leaf, 0, 0), hashes the ends in the order of their chains. -/
 def otsPublicKey (H : Hashes m) (S : Node) (p : Position) (ends : Vector Node chains) : m Node :=
   H.T S p.otsPublicKey ends.toArray
+
+/-! ## The one-time key (spec section 4, items 1 and 2) -/
+
+/-- The secret of chain `index` of the one-time key at `p`: F(A, SK.seed) with A of type 5. -/
+def otsSecret (H : Hashes m) (k : Seeds) (p : Position) (index : Nat) : m Node :=
+  H.F k.S (p.otsSecret index) k.skSeed
+
+/-- The value at step `step` of chain `index` of the one-time key at `p`: its secret advanced
+through steps 0 to `step − 1`. -/
+def otsChainValue (H : Hashes m) (k : Seeds) (p : Position) (index step : Nat) : m Node := do
+  chain H k.S p index (← otsSecret H k p index) 0 step
+
+/-- The public key of the one-time key at `p`, a leaf of the hypertree: each of the 53 secrets
+advanced through seven chain steps, and the chain ends hashed in order with T at type 1. -/
+def otsLeaf (H : Hashes m) (k : Seeds) (p : Position) : m Node := do
+  let ends ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i chainSteps
+  otsPublicKey H k.S p ends
+
+/-! ## Signing (spec section 5, step 3) -/
+
+/-- The digits that the counter `c` gives for the node `V` under the one-time key at `p`, if the
+digit hash has a zero leading bit and digit sum 232. -/
+def otsAttempt (H : Hashes m) (S : Node) (p : Position) (V : Node) (c : UInt32) :
+    m (Option (Vector Nat chains)) := do
+  let G ← digitHash H S p V c
+  return if qualifies G then some (digits G) else none
+
+/-- The smallest qualifying counter of the one-time key at `p` for the node `V`, with its
+digits (spec section 5, "One counter per one-time key"). -/
+def otsCounter (H : Hashes m) (S : Node) (p : Position) (V : Node) :
+    m (Option (UInt32 × Vector Nat chains)) :=
+  smallestCounter (otsAttempt H S p V)
+
+/-- The one-time signature of the node `V` under the key at `p`: the smallest qualifying counter,
+and each chain secret advanced by its digit. -/
+def otsSign (H : Hashes m) (k : Seeds) (p : Position) (V : Node) :
+    m (Option (UInt32 × Vector Node chains)) := do
+  let some (counter, digits) ← otsCounter H k.S p V | return none
+  let values ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i digits[i]
+  return some (counter, values)
+
+/-! ## Verification (spec section 6, step 4) -/
+
+/-- The public key of the one-time key at `p` recovered from a counter and 53 chain values that
+sign the node `V`, or `none` unless the leading bit of G is zero and the digits sum to 232. Each
+chain value advances from its digit through step 7. -/
+def otsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (V : Node) (counter : UInt32)
+    (values : Vector Node chains) : m (Option Node) := do
+  let G ← digitHash H S p V counter
+  if qualifies G then
+    let ends ← Vector.ofFnM fun i : Fin chains => chain H S p i values[i] (digit G i) chainSteps
+    some <$> otsPublicKey H S p ends
+  else
+    return none
 
 end Surface.Spec

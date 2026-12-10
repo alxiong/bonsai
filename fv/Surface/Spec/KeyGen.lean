@@ -14,9 +14,9 @@ public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, a
 (`Keys.lean`) holds them with `S` and the mode: everything that a node of the key is computed
 from.
 
-The file also defines the nodes that the signer computes from its secrets: one-time secrets and
-public keys (items 1 and 2) and the trees of the hypertree with their authentication paths
-(item 3). Signing uses the same definitions for the trees it builds.
+The file also defines the trees of the hypertree with their authentication paths (item 3), over
+the one-time keys of `Wots.lean` (items 1 and 2). Signing uses the same definitions for the trees
+it builds.
 -/
 
 namespace Surface.Spec
@@ -31,23 +31,6 @@ def deriveSeeds (H : Hashes m) (K : MasterKey) (mode : Mode) : m (Node × Node) 
   let skSeed ← K.skSeed H mode hashP
   let skPrf ← K.skPrf H mode hashP
   return (skSeed, skPrf)
-
-/-! ## One-time keys (items 1 and 2) -/
-
-/-- The secret of chain `index` of the one-time key at `p`: F(A, SK.seed) with A of type 5. -/
-def otsSecret (H : Hashes m) (k : Seeds) (p : Position) (index : Nat) : m Node :=
-  H.F k.S (p.otsSecret index) k.skSeed
-
-/-- The value at step `step` of chain `index` of the one-time key at `p`: its secret advanced
-through steps 0 to `step − 1`. -/
-def otsChainValue (H : Hashes m) (k : Seeds) (p : Position) (index step : Nat) : m Node := do
-  chain H k.S p index (← otsSecret H k p index) 0 step
-
-/-- The public key of the one-time key at `p`, a leaf of the hypertree: each of the 53 secrets
-advanced through seven chain steps, and the chain ends hashed in order with T at type 1. -/
-def otsLeaf (H : Hashes m) (k : Seeds) (p : Position) : m Node := do
-  let ends ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i chainSteps
-  otsPublicKey H k.S p ends
 
 /-! ## Trees (item 3) -/
 
