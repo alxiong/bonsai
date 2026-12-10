@@ -19,20 +19,6 @@ namespace Surface.Spec
 
 variable {m : Type → Type} [Monad m]
 
-/-! ## XMSS (spec section 6, step 4) -/
-
-/-- The hypertree parent at height `h` and index `i` of the tree of `p`: H at type 2. -/
-def treeParent (H : Hashes m) (S : Node) (p : Position) (h i : Nat) (L R : Node) : m Node :=
-  H.H S (p.treeNode h i) L R
-
-/-- The root of the tree of `p` recovered from one layer of a signature over the node `V`, or
-`none` if the one-time signature is rejected. The authentication path folds into the one-time
-public key with H at type 2. -/
-def xmssRootFromSig (H : Hashes m) (S : Node) (p : Position) (V : Node)
-    (layer : XmssSig (height p.layer)) : m (Option Node) := do
-  let some leaf ← otsPublicKeyFromSig H S p V layer.counter layer.chains | return none
-  some <$> rootFromPath (treeParent H S p) 0 p.leaf.toNat leaf layer.path.toList
-
 /-! ## Verification (spec section 6) -/
 
 /-- Steps 2 to 5: whether `sig` is a valid signature of the message `M` under `pk`. Each layer

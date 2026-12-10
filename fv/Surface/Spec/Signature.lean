@@ -1,4 +1,5 @@
 import Surface.Spec.Fors
+import Surface.Spec.Xmss
 
 /-!
 # Signature layout
@@ -23,14 +24,6 @@ in the namespace `Bonsai.SpecLemmas`:
 -/
 
 namespace Surface.Spec
-
-/-- The part of a signature for one layer with trees of height `h`: the four-byte counter, the 53
-chain values, then the authentication path of `h` siblings from leaf to root. -/
-structure XmssSig (h : Nat) where
-  counter : UInt32
-  chains : Vector Node chains
-  path : AuthPath h
-  deriving DecidableEq
 
 /-- A signature: the randomizer R, eighteen FORS proofs, then the three layers from the bottom. -/
 structure Signature where

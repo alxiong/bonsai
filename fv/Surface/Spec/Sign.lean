@@ -38,14 +38,6 @@ def findRandomizer (H : Hashes m) (sk : SecretKey) (M : Bytes) :
 
 /-! ## Step 3: XMSS -/
 
-/-- One layer of a signature: the one-time signature of `V` under the key at `p` and the
-authentication path of that key, together with the root of its tree. -/
-def xmssSign (H : Hashes m) (k : Seeds) (p : Position) (V : Node) :
-    m (Option (XmssSig (height p.layer) × Node)) := do
-  let some (counter, chains) ← otsSign H k p V | return none
-  let (root, path) ← xmssTree H k p
-  return some ({ counter, chains, path }, root)
-
 /-- The node that the one-time key at `p` signs: at layer 0 the public key of the FORS instance
 at `p`, and at layers 1 and 2 the root of the tree below `p`. The tree below the leaf `leaf` of
 tree `tree` has tree number `tree · 2^h + leaf` in the layer below, where `h` is the height of

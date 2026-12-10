@@ -1,23 +1,25 @@
-import Surface.Spec.Hash
+import Surface.Spec.Address
 
 /-!
 # Pruning
 
-Live positions and derived siblings of regular keys.
+The positions at which a regular key signs, and the part of each tree that a key builds.
 
 Plan: spec section 1.4; spec section 4 (item 3); spec section 5 (steps 1 and 3).
 
 A regular key builds, in each tree, only the leaves below the left node at the live height of the
-layer. Above that node it takes each right sibling from SK.prf instead of building it. The tree
-computation with these siblings is `prunedSubtree` (`Merkle.lean`). The verifier does not use
-anything in this file.
+layer. Above that node it takes each right sibling from SK.prf instead of building it. So it
+signs only at the live positions, those whose leaf is in the built slice at every layer.
+
+- `isLive` and `acceptsPosition` are the test of the randomizer search (`Sign.lean`).
+- `builtHeight` is the height up to which `xmssTree` (`Xmss.lean`) builds a tree. The tree
+  computation above that height is `prunedSubtree` (`Merkle.lean`), with the siblings
+  `derivedSibling` (`Xmss.lean`).
+
+The verifier does not use anything in this file.
 -/
 
 namespace Surface.Spec
-
-variable {m : Type → Type} [Monad m]
-
-/-! ## Live positions -/
 
 /-- The position bits that select omitted subtrees of a regular key: bits 25 to 31, 15 and 7,
 counting from the least significant bit as zero. -/
@@ -43,13 +45,5 @@ def builtHeight (mode : Mode) (layer : Fin numLayers) : Nat :=
 /-- Whether leaf `leaf` of a tree at layer `layer` is in the slice that a regular key builds:
 leaves 0 to 127 in layers 0 and 1, and leaves 0 to 511 in layer 2. -/
 def inLiveSlice (layer : Fin numLayers) (leaf : UInt32) : Bool := leaf.toNat < 2 ^ liveHeight layer
-
-/-! ## Derived siblings -/
-
-/-- The derived right sibling at height `h` of the tree of `p`:
-first20(BLAKE2b-512(key = SK.prf, S || derived sibling label || A)), where A has type 2 at the
-layer and tree of `p` and words (0, h, 1). -/
-def derivedSibling (H : Hashes m) (S prf : Node) (p : Position) (h : Nat) : m Node :=
-  H.sibling prf S (p.treeNode h 1)
 
 end Surface.Spec

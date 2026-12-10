@@ -1,22 +1,22 @@
-import Surface.Spec.Keys
 import Surface.Spec.Verify
-import Surface.Spec.Pruning
+import Surface.Spec.Xmss
 
 /-!
 # Key generation
 
-Seed derivation from the master key K, and the public key, in both key modes.
+Seed derivation from the master key K, and the signing key with its public key, in both key
+modes.
 
 Plan: spec section 4.
 
 Key generation takes three inputs with types of their own: the 40-byte secret `K : MasterKey`, the
 public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, and `Seeds`
 (`Keys.lean`) holds them with `S` and the mode: everything that a node of the key is computed
-from.
+from. `keyGen` adds `PK.root`, the root of the top tree.
 
-The file also defines the trees of the hypertree with their authentication paths (item 3), over
-the one-time keys of `Wots.lean` (items 1 and 2). Signing uses the same definitions for the trees
-it builds.
+The nodes of a key are defined with their components: the one-time secrets and public keys in
+`Wots.lean` (items 1 and 2), and the trees with their authentication paths in `Xmss.lean`
+(item 3). Signing uses the same definitions for the trees it builds.
 -/
 
 namespace Surface.Spec
@@ -31,29 +31,6 @@ def deriveSeeds (H : Hashes m) (K : MasterKey) (mode : Mode) : m (Node × Node) 
   let skSeed ← K.skSeed H mode hashP
   let skPrf ← K.skPrf H mode hashP
   return (skSeed, skPrf)
-
-/-! ## Trees (item 3) -/
-
-/-- The root of the tree of `p`, and the authentication path of the leaf of `p`.
-
-Custody builds all the leaves and folds them to the root in index order. Regular builds the
-leaves below the left node at the live height, and above it combines the accumulated left node
-with the derived right sibling at each height. The path of a leaf outside the built slice is not
-an authentication path. -/
-def xmssTree (H : Hashes m) (k : Seeds) (p : Position) : m (Node × AuthPath (height p.layer)) :=
-  prunedSubtree
-    (leafAt := fun i => otsLeaf H k { p with leaf := i.toUInt32 })
-    (hashParent := treeParent H k.S p)
-    (siblingAt := derivedSibling H k.S k.skPrf p)
-    (built := builtHeight k.mode p.layer)
-    (x := p.leaf.toNat)
-    (height p.layer)
-
-/-- The root of tree `tree` of layer `layer`. -/
-def xmssRoot (H : Hashes m) (k : Seeds) (layer : Fin numLayers) (tree : UInt32) : m Node :=
-  (·.1) <$> xmssTree H k { layer, tree, leaf := 0 }
-
-/-! ## Key generation -/
 
 /-- Key generation from the 40-byte secret `K`, the public seed `S` and the mode. `PK.root` is
 the root of the top tree: layer 2, tree 0. -/
