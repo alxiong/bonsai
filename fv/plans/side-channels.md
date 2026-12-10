@@ -81,7 +81,7 @@ The Lean and Aeneas models have no time, so this level uses two separate tools: 
 | --- | --- | --- | --- |
 | D1 | the public key root | `pk`, an argument of `leak` | the copy that `SigningKey::public_key` returns, after key generation; the key's own copy at its next read, the message digest of the first randomizer candidate |
 | D2 | the accepted randomizer R | the first field of `σ`; `shape` reads `J` and `forsIndices` from its digest | before its digest is computed, so that the digest, a function of R, `pk` and M, is defined too |
-| D3 | the outcome of the live test of each rejected randomizer candidate | `Shape.rejected` | suppression `rejected-randomizer`: the branch at `src/sign.rs` line 274 |
+| D3 | the outcome of the live test of each rejected randomizer candidate | `Shape.rejected` | suppression `rejected-randomizer`: the branch at `src/sign.rs` line 284 |
 | D4 | the outcome of the `qualifies` test of each digit hash, and the words of the qualifying one | `Shape.counters` (the number of tests is the counter plus one) and `Shape.digits` | suppression `digit-hash-outcome`: the branch at `src/wots.rs` line 116; the words before that branch |
 | D5 | the signature | `σ`, an argument of `leak` | the bytes that `SigningKey::sign` returns. The signer writes them into a buffer that it reads only to return them. |
 

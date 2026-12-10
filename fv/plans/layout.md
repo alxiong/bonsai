@@ -174,13 +174,13 @@ fv/
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)
   Refinement/                -- separate Lake package: requires BonsaiFV by path and the Aeneas library (Refinement/README.md)
     extract.sh               -- regenerates Extracted/ from src/ with Charon and Aeneas; --check for CI
-    Extracted/               -- the generated Lean model of the verifier, of the honest signer (sign::sign_honest) and of the key assembly (sign::with_seeds, sign::prepare_top)
-      FunsExternal.lean      -- hand-written: the BLAKE2 boundary src/primitive.rs, defined by Surface/Blake2.lean
+    Extracted/               -- the generated Lean model of the verifier, of the honest signer (sign::sign_honest) and of key generation (sign::key_gen)
+      FunsExternal.lean      -- hand-written: the boundary src/primitive.rs (BLAKE2 and the wipe of a secret), defined by Surface/Blake2.lean
     Refinement/              -- the statements, the conversions and the proofs, one file per Rust module
       Bytes.lean             -- conversions between Aeneas and Surface byte types
-      Values.lean            -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface/Spec
+      Values.lean            -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf, secretOf: Rust values as values of Surface/Spec
       Statement.lean         -- the statement VerifyRefines, with no proof
-      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes and KeyBuildRefines, with no proof
+      SignerStatement.lean   -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes, KeyBuildRefines, KeyGenRefines, SignerRefines and LeafChunksRefine, with no proof
       Convert.lean           -- relations of positions and hashes; lemmas about Surface/Spec
       Hash.lean  Wots.lean  Fors.lean   -- one lemma per extracted function of src/hash.rs, src/wots.rs, src/fors.rs
       Verify.lean            -- src/verify.rs and the theorem verify_refines
@@ -197,7 +197,9 @@ fv/
       Sign.lean              -- src/sign.rs: sign_found, sign_message, sign_honest; sign_refines (RB-SIGN step 3)
       Encode.lean            -- a byte string that decodes to a signature is its encoding; sign_encodes
       KeyBuild.lean          -- src/sign.rs: with_seeds, prepare_top; key_build_refines
-      Audit.lean             -- #refinement_release: the release check of the seven theorems and the no-axiom check (review-guide.md, CI)
+      LeafChunks.lean        -- src/sign.rs: fill_leaves on the chunks of the threads; leaf_chunks_refine
+      KeyGen.lean            -- src/sign.rs: derive_secrets, key_gen; key_gen_refines and signer_refines
+      Audit.lean             -- #refinement_release: the release check of the ten theorems and the no-axiom check (review-guide.md, CI)
 ```
 
 Lake libraries:
@@ -222,4 +224,4 @@ The specification's functions take the hashes as an argument, as in `Surface.Spe
 
 - `BonsaiProofs` contains no `axiom`.
 - No file contains `sorry`. An open statement is a hypothesis ([roadblocks.md](roadblocks.md#mechanism)).
-- `Refinement/` contains no `axiom`, which `Refinement/Refinement/Audit.lean` checks. Aeneas leaves the BLAKE2 boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean`. These definitions are the trusted statement that the Rust boundary computes them.
+- `Refinement/` contains no `axiom`, which `Refinement/Refinement/Audit.lean` checks. Aeneas leaves the boundary `src/primitive.rs` opaque, and `Refinement/Extracted/FunsExternal.lean` defines its functions by `Surface/Blake2.lean` and, for the wipe of a secret, as the zero array. These definitions are the trusted statement that the Rust boundary computes them.

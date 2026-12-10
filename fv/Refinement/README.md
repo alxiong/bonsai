@@ -18,12 +18,12 @@ fv/Refinement/
     TypesExternal_Template.lean  -- generated: the boundary types as axioms; not built
     FunsExternal_Template.lean   -- generated: the boundary functions as axioms; not built
     TypesExternal.lean           -- hand-written: the boundary types
-    FunsExternal.lean            -- hand-written: the boundary functions, defined by Surface.Blake2
+    FunsExternal.lean            -- hand-written: the boundary functions, defined by Surface.Blake2 and the zero array
   Refinement/
     Bytes.lean                   -- conversions between Aeneas and Surface byte types, with lemmas
-    Values.lean                  -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf: Rust values as values of Surface.Spec
+    Values.lean                  -- node, u32, positionOf, modeOf, seedsOf, secretKeyOf, secretOf: Rust values as values of Surface.Spec
     Statement.lean               -- the statement VerifyRefines, with no proof
-    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes, KeyBuildRefines
+    SignerStatement.lean         -- the statements CounterRefines, DigitSumRefines, SignedNodeRefines, SignRefines, SignEncodes, KeyBuildRefines, KeyGenRefines, SignerRefines, LeafChunksRefine
     Convert.lean                 -- relations of positions and hashes; lemmas about Surface.Spec
     Hash.lean                    -- src/hash.rs: reader, bits, addresses, F, H, T, fold_path, digest
     Wots.lean                    -- src/wots.rs: chains, digits, one-time public key
@@ -42,7 +42,9 @@ fv/Refinement/
     Sign.lean                    -- src/sign.rs: sign_found, sign_message, sign_honest; sign_refines
     Encode.lean                  -- a byte string that decodes to a signature is its encoding; sign_encodes
     KeyBuild.lean                -- src/sign.rs: with_seeds, prepare_top; key_build_refines
-    Audit.lean                   -- the release check of the seven theorems; no axiom in the package
+    LeafChunks.lean              -- src/sign.rs: fill_leaves on the chunks of the threads; leaf_chunks_refine
+    KeyGen.lean                  -- src/sign.rs: derive_secrets, key_gen; key_gen_refines, signer_refines
+    Audit.lean                   -- the release check of the ten theorems; no axiom in the package
 ```
 
 Lake libraries:
@@ -117,26 +119,28 @@ Rust toolchain, then runs, from the crate root:
 charon cargo --preset=aeneas \
   --start-from 'zpq_blake2_160::verify::verify' \
   --start-from 'zpq_blake2_160::sign::sign_honest' \
-  --start-from 'zpq_blake2_160::sign::with_seeds' \
-  --start-from 'zpq_blake2_160::sign::prepare_top' \
+  --start-from 'zpq_blake2_160::sign::key_gen' \
   --opaque 'zpq_blake2_160::primitive' \
+  --opaque 'zpq_blake2_160::sign::{core::ops::drop::Drop<zpq_blake2_160::sign::SigningKey>}' \
   --dest-file bonsai.llbc -- --no-default-features --features sign --lib
 aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted \
   -no-progress-bar -abort-on-error -dest <tmp> bonsai.llbc
 ```
 
-- `--start-from` limits the translation to the call graphs of four roots: the
+- `--start-from` limits the translation to the call graphs of three roots: the
   verifier; `sign::sign_honest`, which writes the signature that
-  `SigningKey::sign` returns; and `sign::with_seeds` and `sign::prepare_top`,
-  with which `SigningKey::build` assembles a key from its derived seeds. The
-  call graph of `sign_honest` holds the randomizer search, `sign_found` with
-  the FORS signature and the three layers, the counter search, `wots_sign`,
-  `tree` and `write_path`. Charon takes free functions as roots, not methods of
-  an `impl`, which is why these functions, `sign_message`, `sign_found`,
-  `fors_sign`, `wots_sign` and `tree` are free functions of `src/sign.rs`.
-  `SigningKey::sign` runs `sign_honest` on a wiped heap buffer and a wiped slot
-  for secrets (`sign_buffered`), and `SigningKey::build` derives the seeds
-  (`derive_secrets`) and wipes its input; these stay outside the extraction.
+  `SigningKey::sign` returns; and `sign::key_gen`, which generates the key of
+  `SigningKey::build` from the 40-byte secret. The call graph of `sign_honest`
+  holds the randomizer search, `sign_found` with the FORS signature and the
+  three layers, the counter search, `wots_sign`, `tree` and `write_path`; that
+  of `key_gen` holds `derive_secrets`, `with_seeds` and `prepare_top`. Charon
+  takes free functions as roots, not methods of an `impl`, which is why these
+  functions, `sign_message`, `sign_found`, `fors_sign`, `wots_sign` and `tree`
+  are free functions of `src/sign.rs`. `SigningKey::sign` runs `sign_honest`
+  on a wiped heap buffer and a wiped slot for secrets (`sign_buffered`), and
+  `SigningKey::build` runs `key_gen` on its input, which `SecretInput` wipes on
+  drop, and on three `Zeroizing` slots; these shells stay outside the
+  extraction.
 - One run translates the verifier and the signer, so the functions they share
   (`hash.rs`, `fors::compress_roots`, `wots::compress_endpoints`) have one Lean
   model, and the lemmas of the verifier proof apply to the signer.
@@ -145,7 +149,11 @@ aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted \
   the verifier's model is the same text as in an extraction without it, up to
   its `Source:` line. Without `std`, `SigningKey::leaves` has no threaded
   branch.
-- `--opaque` keeps the BLAKE2 boundary module (below) without bodies.
+- `--opaque` keeps the boundary module (below) without bodies, and the `Drop`
+  impl of `SigningKey`. `key_gen` holds a key across calls that may unwind, so
+  Charon reaches that impl, whose calls of `zeroize` would be axioms of the
+  template. The model has no drops, no extracted function calls the impl, and
+  `FunsExternal.lean` does not define it.
 - Charon builds the `dev` profile into `target/charon`. The MIR therefore has
   overflow checks, which matches Aeneas's checked arithmetic, and
   `debug_assert!(signature.0.is_empty())` in `verify_sized` becomes a `massert`
@@ -170,7 +178,7 @@ cd fv/Refinement && lake build --wfail
 ```
 
 The build has no warnings. `#print axioms zpq_blake2_160.verify.verify` and
-`#print axioms` of the seven theorems below list `propext`, `Classical.choice`
+`#print axioms` of the ten theorems below list `propext`, `Classical.choice`
 and `Quot.sound`. The package contains no `axiom`, no `sorry`, no
 `native_decide` and no `bv_decide`. `Popcount.lean` decides one claim on the
 256 values of a byte with `decide +kernel`, which is kernel reduction and adds
@@ -189,7 +197,8 @@ or universe parameters, its axioms are among `propext`, `Classical.choice` and
 `Quot.sound`, and no module of `Extracted` or `Refinement` declares an `axiom`.
 On success it logs one info line that lists the axioms and the modules checked.
 It registers `verify_refines`, `counter_refines`, `digit_sum_refines`,
-`signed_node_refines`, `sign_refines`, `sign_encodes` and `key_build_refines`.
+`signed_node_refines`, `sign_refines`, `sign_encodes`, `key_build_refines`,
+`leaf_chunks_refine`, `key_gen_refines` and `signer_refines`.
 
 The CI job `refinement` of `.github/workflows/fv.yml` runs `extract.sh --check`
 with the pinned release bundle and then `lake build --wfail` in this directory.
@@ -403,8 +412,9 @@ that `Signature.decode` reads cover the 7,812 bytes.
 `KeyBuilt` is what `SigningKey::build` establishes: the hashes are
 `Hashes::new` of the public seed, the public key starts with that seed, and
 the field `top` holds the levels of `sign::tree` for the top tree.
-`Refinement/KeyBuild.lean` proves it for the two functions with which `build`
-assembles the key:
+`Refinement/KeyBuild.lean` proves it for the two functions with which
+`sign::key_gen`, the key generation of `build`, assembles the key from the
+derived seeds:
 
 ```lean
 def KeyBuildRefines : Prop :=
@@ -444,6 +454,11 @@ the last 20 bytes of the public key.
 | `sign::sign_message`, `sign_honest` | `sign_run`, `sign_refines`; `encode_of_decode`, `sign_encodes` | `Surface.Spec.Concrete.sign`; `Signature.encode` of its signature |
 | `sign::boxed`, `with_seeds` | `boxed_spec`, `with_seeds_spec` | the seeds, `Hashes::new` of the public seed |
 | `sign::prepare_top` | `prepare_top_spec`, `levels_unique`, `key_build_refines` | `xmssRoot` of tree 0 of layer 2 as `PK.root`; `Surface.Spec.Concrete.keyGen` (`keyGen_run`) |
+| `KEY_LABEL`, `PUBLISHED_PARAMETER_BLOCK`, the mode byte | `key_label`, `published_parameter_block`, `mode_byte` | `keyLabel`, `parameterBlock`, `Mode.byte` |
+| `sign::derive_secret`, `derive_secrets` | `derive_secret_spec`, `derive_secrets_spec` | `Hashes.seed`; `deriveSeeds` |
+| `sign::key_gen` | `nodeAt_split`, `key_gen_refines` | `Surface.Spec.Concrete.keyGen` and the encoding of its public key |
+| `sign::key_gen`, then `sign::sign_honest` | `signer_refines` | `Signature.encode` of `Surface.Spec.Concrete.sign` for the key of `keyGen` |
+| `SigningKey::fill_leaves` on chunks | `fill_leaves_spec`, `flatten_chunksOf`, `getElem!_chunksOf`, `leaf_chunks_refine` | the leaves of one call on all of them |
 
 The loop of `sign_found` is unfolded three times with the equation of `loop`,
 because its statement includes the failing case. Each iteration keeps the
@@ -458,33 +473,111 @@ and `prepare_top` runs `sign::tree` before it writes the root to the public
 key. Both runs return the same levels, because the levels of a tree are
 determined by its nodes (`levels_unique`).
 
-Three facts about a key from `SigningKey::build` and its signatures are not
-theorems:
+`SigningKey::build` calls `sign::key_gen`, which derives the seeds from the
+40-byte secret, wipes the secret and the tag, makes the key with `with_seeds`,
+wipes the seeds and builds the top tree with `prepare_top`.
+`Refinement/KeyGen.lean` proves:
 
-- `derive_secrets` computes `deriveSeeds`. It hashes the parameter block with
-  `blake2::Blake2b512` and derives each seed with the keyed BLAKE2b state of
-  `src/backend.rs` under the 40-byte secret, and it keeps the tags and the
-  seeds in `Zeroizing` buffers. A theorem needs a boundary function of
-  `src/primitive.rs` for BLAKE2b-512 with a 40-byte key that writes the seed
-  into a slot of the caller, with its Lean definition, and `derive_secrets` as
-  a free function that writes both seeds into slots.
-- `SigningKey::build` passes the seeds of `derive_secrets`, its mode and its
-  public seed to `with_seeds`, and the key of `with_seeds` to `prepare_top`.
-  Its closures, the wiped input `SecretInput` and `Zeroizing` do not translate.
-  `SigningKey::sign` passes the key and a zeroed buffer to `sign_honest` and
-  returns the buffer (`sign_buffered`).
-- With the `std` feature, the custody build fills the leaves of the top tree
-  on several threads, each with `fill_leaves` on a chunk of the leaves:
-  for every chunk size, the chunks hold the leaves that one call of
-  `fill_leaves` on all of them writes. The model is the build without `std`,
-  whose `SigningKey::leaves` has the one-thread loop for every number of
-  workers.
+```lean
+def KeyGenRefines : Prop :=
+  ∀ (mode : sign.KeyMode) (secret : Array U8 40#usize) (pk_seed : Array U8 20#usize)
+    (workers : Usize) (tag : Array U8 64#usize) (seed prf : Array U8 20#usize),
+    ∃ key timings,
+      sign.key_gen trace.Untimed.Insts.Zpq_blake2_160TraceLaps mode secret pk_seed workers ()
+          tag seed prf =
+        Result.ok ((key, timings), Array.repeat 40#usize 0#u8, (),
+          Array.repeat 64#usize 0#u8, Array.repeat 20#usize 0#u8,
+          Array.repeat 20#usize 0#u8) ∧
+      KeyBuilt key ∧
+      secretKeyOf key = Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode) ∧
+      ofArray key.public_key =
+        (Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode)).publicKey.encode
+
+theorem key_gen_refines : KeyGenRefines
+
+def SignerRefines : Prop :=
+  ∀ (mode : sign.KeyMode) (secret : Array U8 40#usize) (pk_seed : Array U8 20#usize)
+    (workers : Usize) (tag : Array U8 64#usize) (seed prf : Array U8 20#usize)
+    (message : Slice U8) (timings : trace.SignTrace)
+    (out : Array U8 7812#usize) (slot : Array U8 20#usize),
+    ∃ key keyTimings rest,
+      sign.key_gen trace.Untimed.Insts.Zpq_blake2_160TraceLaps mode secret pk_seed workers ()
+          tag seed prf = Result.ok ((key, keyTimings), rest) ∧
+      match Surface.Spec.Concrete.sign
+          (Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode))
+          (ofSlice message) with
+      | some σ =>
+        ∃ timings' out' slot',
+          sign.sign_honest key message timings out slot = Result.ok (timings', out', slot') ∧
+          ofArray out' = σ.encode
+      | none => sign.sign_honest key message timings out slot = Result.fail Error.assertionFailure
+
+theorem signer_refines : SignerRefines
+```
+
+For every mode, secret, public seed, number of workers and content of the
+slots, `key_gen` returns a key that satisfies `KeyBuilt`, is the key of
+`Surface.Spec.Concrete.keyGen` and holds the encoding `S || PK.root` of its
+public key, which `SigningKey::public_key` returns; the secret and the three
+slots it returns are zero bytes, the definition of `primitive::wipe`. With
+`sign_honest` on that key, the Rust signer writes the encoding of the
+specification's signature for every message, and panics exactly when the
+specification returns `none`. `secretOf` reads a Rust `[u8; 40]` as the
+secret `K`. The derivation hashes `PUBLISHED_PARAMETER_BLOCK`, whose bytes are
+those of `parameterBlock`; a constant assertion of `src/params.rs` compares it
+with the built `PARAMETER_BLOCK`.
+
+With the `std` feature and more than one worker, `SigningKey::leaves` fills the
+leaves on several threads. `Refinement/LeafChunks.lean` proves the statement
+about the extracted `fill_leaves` that the threads need:
+
+```lean
+def chunksOf {α : Type} (size : Nat) (l : List α) : List (List α) :=
+  (List.range ((l.length + size - 1) / size)).map fun i => (l.drop (i * size)).take size
+
+def LeafChunksRefine : Prop :=
+  ∀ (signer : sign.SigningKey) (key : hash.Position)
+    (leaves : Slice (Array U8 20#usize)) (size : Nat),
+    hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes → key.layer.val < 3 →
+    0 < size →
+    ∃ (all : Slice (Array U8 20#usize)) (outs : List (List (Array U8 20#usize))),
+      sign.SigningKey.fill_leaves signer key 0#usize leaves = Result.ok all ∧
+      outs.length = (chunksOf size leaves.val).length ∧
+      outs.flatten = all.val ∧
+      ∀ i < outs.length, ∀ (start : Usize) (chunk : Slice (Array U8 20#usize)),
+        start.val = i * size → chunk.val = (chunksOf size leaves.val)[i]! →
+        ∃ out, sign.SigningKey.fill_leaves signer key start chunk = Result.ok out ∧
+          out.val = outs[i]!
+
+theorem leaf_chunks_refine : LeafChunksRefine
+```
+
+`chunksOf size` is the split of `chunks_mut(size)`. For every chunk size, the
+call on chunk `i` at offset `i * size` returns the leaves `outs[i]`, and these
+chunks together are the leaves that the call on all of them at offset 0
+returns, which is the model's one-thread loop.
+
+Three facts about the shells around the extracted functions are read from
+`src/sign.rs` and are not theorems:
+
+- `SigningKey::build` calls `key_gen` with its mode, its input, its public
+  seed, the number of workers and the clock that its two closures return, and
+  three zeroed `Zeroizing` slots, and returns the result. `SecretInput` and the
+  slots wipe the input and the slots again when `build` returns or unwinds.
+  `SigningKey::from_seed` passes `default_workers` and `Untimed`.
+- `SigningKey::sign` passes the key, the message and a zeroed buffer and slot
+  to `sign_honest` and returns the buffer (`sign_buffered`).
+- With the `std` feature and more than one worker, `SigningKey::leaves` runs
+  `fill_leaves(key, i * chunk_size, chunk)` on a thread of
+  `std::thread::scope` for every chunk `i` of `chunks_mut(chunk_size)`, and the
+  scope returns once every thread has. `chunk_size` is positive because the
+  number of leaves is a power of two.
 
 ## The BLAKE2 boundary
 
 `src/primitive.rs` holds every call into the `blake2` crate on the verifier's
-path, and those of the signer's counter search, derived siblings and
-randomizer search:
+path, those of the signer's counter search, derived siblings, randomizer
+search and seed derivation, and the wipe of a secret:
 
 ```rust
 pub(crate) struct Seeded { short: Blake2sCore<U32>, long: Blake2bCore<U64> }
@@ -513,6 +606,10 @@ impl KeyedPrefix {
     // BLAKE2b-512 with the key, of the seed, the prefix and the suffix.
     pub(crate) fn finish(&self, suffix: &[u8]) -> [u8; 64];
 }
+// BLAKE2b-512 with the 40-byte key, of the label followed by the parts, into `tag`.
+pub(crate) fn keyed_blake2b_512_into(key: &[u8; 2 * N], label: &[u8], parts: &[&[u8]], tag: &mut [u8; 64]);
+// Zero bytes in place of `secret`, through zeroize.
+pub(crate) fn wipe<const L: usize>(secret: &mut [u8; L]);
 ```
 
 `Hashes` holds `pk_seed` and a `Seeded`. F calls `short(&address, &[*value])`,
@@ -525,9 +622,12 @@ counter, so the compression of the prefix runs once per search. A derived
 sibling is `keyed_blake2b_512`, which runs the keyed state of `src/backend.rs`.
 The randomizer search keeps that keyed state after the public seed, the message
 label and the message in a `KeyedPrefix` and calls `finish` for every counter.
-The signer's other BLAKE2 uses, the parameter hash and the seed derivation of
-key generation in `src/sign.rs`, are outside the extracted functions and call
-`blake2` and `src/backend.rs` directly.
+The parameter hash of key generation is `blake2b_512` of
+`PUBLISHED_PARAMETER_BLOCK`. Each seed derivation is `keyed_blake2b_512_into`
+under the 40-byte secret, of the key label followed by the mode and role bytes
+and the parameter hash, which runs the keyed state of `src/backend.rs` and
+writes the tag into a slot of the caller. `key_gen` wipes the secret and its
+slots with `wipe`.
 
 `TypesExternal.lean` and `FunsExternal.lean` (namespace `zpq_blake2_160`)
 define:
@@ -552,10 +652,13 @@ def primitive.KeyedPrefix.new (key seed : Array U8 20#usize) (parts : Slice (Sli
     Result primitive.KeyedPrefix
 def primitive.KeyedPrefix.finish (self : primitive.KeyedPrefix) (suffix : Slice U8) :
     Result (Array U8 64#usize)
+def primitive.keyed_blake2b_512_into (key : Array U8 40#usize) (label : Slice U8)
+    (parts : Slice (Slice U8)) (_tag : Array U8 64#usize) : Result (Array U8 64#usize)
+def primitive.wipe {L : Usize} (_secret : Array U8 L) : Result (Array U8 L)
 ```
 
 with `Array`, `Slice`, `U8`, `Usize` and `Result` from `Aeneas.Std`. Each
-function returns `ok` of a `Surface.Blake2` function:
+BLAKE2 function returns `ok` of a `Surface.Blake2` function:
 
 - `Seeded` is the seed. It stands for the two states after one compression of
   the seed padded with zero bytes to one block, 64 bytes for BLAKE2s and 128
@@ -577,6 +680,13 @@ function returns `ok` of a `Surface.Blake2` function:
 - `KeyedPrefix` is the key and the bytes of the seed and the prefix. `new`
   returns them, and `finish` is `blake2b 64 key` of these bytes followed by the
   suffix.
+- `keyed_blake2b_512_into` is `blake2b 64 key` of the label followed by the
+  concatenated parts, whatever the content of `tag`. The Rust function
+  compresses the key block before the message and asserts that the label is not
+  empty, so the definition fails with `assertionFailure` for an empty label.
+  The derivation's label is the 19-byte key label.
+
+`wipe` returns `ok` of the zero array of its length.
 
 The Rust `short` and `long` continue the seeded state with the address and the
 nodes and finalize. The definitions are the one-shot hash of the padded seed
@@ -608,10 +718,11 @@ following constructs.
 | `[T; N] == &[T]` | `PartialEq<&[U]> for [T; N]` is an axiom | compare two `[T; N]` |
 | a function item passed as an `impl Fn` argument | Aeneas: "Arrow types are not supported yet" | pass a closure, as `wots::smallest_counter` does |
 | `u32::count_ones` | no model in the Aeneas library | `wots::count_ones`, the steps that the compiler recognizes as the population count and compiles to the same code |
-| `zeroize::Zeroizing` and other types of foreign crates | external types and functions become axioms | write each secret into a slot that the caller owns and wipes (`secret_chain`, `fors_secret`) |
+| `zeroize::Zeroizing` and other types of foreign crates | external types and functions become axioms | write each secret into a slot that the caller owns and wipes (`secret_chain`, `fors_secret`, `derive_secrets`); wipe a slot inside an extracted function with the boundary function `primitive::wipe` (`key_gen`) |
+| a value of a type with a `Drop` impl held across a call that may unwind (the key in `key_gen`) | Charon reaches the `Drop` impl, whose calls of `zeroize` become axioms of the template | keep the impl opaque (`extract.sh`); the model has no drops |
 | `Option<&mut dyn FnMut() -> u64>` (the clock of `trace::Stopwatch`) | `dyn` types do not translate | the trait `trace::Laps`; the extracted functions are generic in it |
 | `vec![x]` with one element | the template declares `core::mem::MaybeUninit` as an axiom | `Vec::from([x])` |
-| a constant computed by a `const fn` with a loop | the Lean global is a `loop`, which does not reduce | write the constant out and compare it with the `const fn` in a constant assertion (`DIGIT_BIT_MASKS`) |
+| a constant computed by a `const fn` with a loop | the Lean global is a `loop`, which does not reduce | write the constant out and compare it with the `const fn` in a constant assertion (`DIGIT_BIT_MASKS`, `PUBLISHED_PARAMETER_BLOCK`) |
 | a method of an `impl` as a root of the translation | Charon: "`--start-from` does not support inherent impls" | a free function (`sign::sign_honest`) |
 | a parameter named as a module of the crate, such as `trace: &mut SignTrace` | Lean reads `trace.SignTrace` as a field of the parameter | another name (`timings`) |
 | a cursor `&mut &mut [u8]` advanced with `split_off_mut` | no model | write into `&mut [u8; SIGNATURE_BYTES]` at offsets (`sign_found`) |
@@ -696,17 +807,19 @@ def hash.bits (data : Slice Std.U8) (start : Std.Usize) (count : Std.Usize) :
 - Charon and Aeneas;
 - rustc (`nightly-2026-11-25` for the MIR that Charon reads; the shipped
   binary is built by the release toolchain) and LLVM;
-- the BLAKE2 boundary: `src/primitive.rs` computes the definitions of
+- the boundary: `src/primitive.rs` computes the definitions of
   `Extracted/TypesExternal.lean` and `Extracted/FunsExternal.lean` (backed by
   the RFC 7693 vectors of `Surface/Blake2.lean`, by the crate's tests of the
-  seeded hashes, the keyed prefix and the counter search against one-shot
-  BLAKE2, by the address log of `src/log.rs`, which recomputes every digit hash
-  and derived sibling of the signer, and by the generated verifier accepting
-  the signatures in `vectors/`);
+  seeded hashes, the keyed prefix, the counter search and the seed derivation
+  against one-shot BLAKE2, by the address log of `src/log.rs`, which recomputes
+  every digit hash, derived sibling, parameter hash and seed derivation of the
+  signer, by the derived seeds that `vectors/` records, and by the generated
+  verifier accepting the signatures in `vectors/`; `wipe` is a call of
+  `zeroize`);
 - for the signer theorems, the reading of `src/sign.rs` around the extracted
-  functions ([the full signer](#the-full-signer)): `derive_secrets`, the body
-  of `SigningKey::build` around `with_seeds` and `prepare_top`,
-  `SigningKey::sign` around `sign_honest`, and the threads of the custody
-  build with the `std` feature;
+  functions ([the full signer](#the-full-signer)): `SigningKey::build` around
+  `key_gen`, `SigningKey::sign` around `sign_honest`, and the threads of the
+  custody build with the `std` feature, each of which runs `fill_leaves` on its
+  chunk;
 - the agreement of `Surface/Spec` with `docs/spec.md` (backed by review and the
   Python implementation).
