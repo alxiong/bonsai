@@ -90,4 +90,35 @@ def Complete (mode : Mode) : Prop :=
 /-- Completeness in both key modes. -/
 def Completeness : Prop := ∀ mode : Mode, Complete mode
 
+/-! ## The standard model (T6-B) -/
+
+section StandardModel
+
+open OracleSpec OracleComp
+
+/-- The hash oracles answered by the hash family `H`: the answer at a point is the value of its
+primitive. -/
+def tableOf (H : Hashes Id) : QueryImpl Oracle.hashSpec Id := ⟨fun point => H.query point⟩
+
+/-- The EU-CMA advantage against a fixed hash family `H`, for a key of mode `mode`: the
+probability that the adversary wins the experiment of `Surface/Games.lean` when uniform sampling
+is passed on and every hash query, of key generation, of the signing oracle, of the adversary and
+of the final verification, is answered by `H`. No random oracle is involved: `H` is an arbitrary
+function. -/
+noncomputable def advantageAt (H : Hashes Id) (mode : Mode) (A : Adversary) : ℝ≥0∞ :=
+  Pr{let win ← simulateQ (unifFwdAnswerImpl (tableOf H)) (experiment mode A)}[win = true]
+
+/-- **T6-B, the form of the statement.** For every hash family `H` and every adversary `A`, the
+EU-CMA advantage against `H` is at most `bound H A`.
+
+The content of a theorem of this form is its `bound`. In T6-B it is a sum of advantages against
+the notions of `Surface/Notions.lean`, each for an explicit adversary that is a function of `H`
+and `A`, plus the probability of an exhausted counter search. The statement holds for every
+scheme with `bound = 1`, and with adversaries that are only claimed to exist: a reader checks the
+bound and the definitions of the adversaries in the line that states the theorem. -/
+def StandardModel (mode : Mode) (bound : Hashes Id → Adversary → ℝ≥0∞) : Prop :=
+  ∀ (H : Hashes Id) (A : Adversary), advantageAt H mode A ≤ bound H A
+
+end StandardModel
+
 end Surface.Statements
