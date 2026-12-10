@@ -17,6 +17,10 @@ abbrev Bytes := Array UInt8
 /-- Twenty bytes: a tree node, a seed, a secret or a randomizer (spec section 2). -/
 abbrev Node := Vector UInt8 20
 
+/-- Sixty-four bytes: a BLAKE2b-512 digest. The first digest stage I, the message digest D and
+the parameter hash are of this type. -/
+abbrev Digest512 := Vector UInt8 64
+
 /-- `n` zero bytes. -/
 def zeros (n : Nat) : Bytes := Array.replicate n 0
 
@@ -36,7 +40,7 @@ def be64 (x : UInt64) : Bytes :=
 def concatNodes (nodes : Array Node) : Bytes := nodes.flatMap (·.toArray)
 
 /-- `first20`: the first 20 bytes of a 64-byte digest (spec section 3). -/
-def first20 (digest : Vector UInt8 64) : Node := Vector.ofFn fun i => digest[i]
+def first20 (digest : Digest512) : Node := Vector.ofFn fun i => digest[i]
 
 /-- Bit `i` of `data`, where bit 0 is the most significant bit of byte 0 (spec section 3). Bits
 past the end of `data` are zero. -/

@@ -24,11 +24,11 @@ counting from the least significant bit as zero. -/
 def prunedPositionBits : UInt32 := 0xFE008080
 
 /-- Whether a regular key can sign at position `J`: `(J & 0xFE008080) == 0`. -/
-def isLive (J : UInt32) : Bool := J &&& prunedPositionBits == 0
+def isLive (J : HypertreeIndex) : Bool := J &&& prunedPositionBits == 0
 
 /-- Whether a key of mode `mode` accepts a randomizer candidate with position `J` (spec
 section 5, step 1). Custody accepts every position and regular accepts the live positions. -/
-def acceptsPosition (mode : Mode) (J : UInt32) : Bool :=
+def acceptsPosition (mode : Mode) (J : HypertreeIndex) : Bool :=
   match mode with
   | .regular => isLive J
   | .custody => true

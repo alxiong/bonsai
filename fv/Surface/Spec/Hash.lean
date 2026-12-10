@@ -43,9 +43,9 @@ inductive Point where
 /-- The type of the result at a point: 20 bytes for BLAKE2s and 64 bytes for BLAKE2b. -/
 abbrev Point.Out : Point → Type
   | .blake2s _ => Node
-  | .blake2b _ => Vector UInt8 64
-  | .blake2bKey40 _ _ => Vector UInt8 64
-  | .blake2bKey20 _ _ => Vector UInt8 64
+  | .blake2b _ => Digest512
+  | .blake2bKey40 _ _ => Digest512
+  | .blake2bKey20 _ _ => Digest512
 
 /-- The four hash primitives of the specification, with results in the monad `m`. There is one
 field: `query point` evaluates the primitive of `point` on its key and its input bytes. -/
@@ -83,12 +83,12 @@ inductive Call where
   /-- First digest stage I of the message `M`. -/
   | I (R : Node) (pk : PublicKey) (M : Bytes)
   /-- Digest D, from the first stage `digestI`. -/
-  | D (R : Node) (S : Node) (digestI : Vector UInt8 64)
+  | D (R : Node) (S : Node) (digestI : Digest512)
   /-- Parameter hash. -/
   | paramHash
   /-- Secret seeds, from the secret `K` and the parameter hash `hashP`. The role byte `role` is
   0 for SK.seed and 1 for SK.prf. -/
-  | seed (K : MasterKey) (mode : Mode) (role : UInt8) (hashP : Vector UInt8 64)
+  | seed (K : MasterKey) (mode : Mode) (role : UInt8) (hashP : Digest512)
   /-- Randomizer R, from SK.prf, the message `M` and the counter `c`. -/
   | randomizer (prf : Node) (S : Node) (M : Bytes) (c : UInt32)
   /-- Derived sibling, from SK.prf. -/
@@ -130,34 +130,32 @@ def Hashes.T (H : Hashes m) (S : Node) (A : Address) (X : Array Node) : m Node :
   first20 <$> H.query (Call.T S A X).point
 
 /-- I = BLAKE2b-512(message label || R || public key || M). -/
-def Hashes.I (H : Hashes m) (R : Node) (pk : PublicKey) (M : Bytes) : m (Vector UInt8 64) :=
+def Hashes.I (H : Hashes m) (R : Node) (pk : PublicKey) (M : Bytes) : m Digest512 :=
   H.query (Call.I R pk M).point
 
 /-- D = BLAKE2b-512(digest label || R || S || I || four zero bytes). -/
-def Hashes.D (H : Hashes m) (R S : Node) (digestI : Vector UInt8 64) : m (Vector UInt8 64) :=
+def Hashes.D (H : Hashes m) (R S : Node) (digestI : Digest512) : m Digest512 :=
   H.query (Call.D R S digestI).point
 
 /-- BLAKE2b-512(P). -/
-def Hashes.paramHash (H : Hashes m) : m (Vector UInt8 64) :=
+def Hashes.paramHash (H : Hashes m) : m Digest512 :=
   H.query Call.paramHash.point
 
 /-- first20(BLAKE2b-512(key = K, key label || mode byte || role byte || BLAKE2b-512(P))): the seed
 derivation of spec section 4 with the role byte `role`. The specification uses the role bytes 0
 and 1, through `MasterKey.skSeed` and `MasterKey.skPrf`. -/
-def Hashes.seed (H : Hashes m) (K : MasterKey) (mode : Mode) (role : UInt8)
-    (hashP : Vector UInt8 64) : m Node :=
+def Hashes.seed (H : Hashes m) (K : MasterKey) (mode : Mode) (role : UInt8) (hashP : Digest512) :
+    m Node :=
   first20 <$> H.query (Call.seed K mode role hashP).point
 
 /-- **SK.seed**: the seed derivation from `K` with role byte 0 (spec section 4). Every one-time
 secret and every FORS secret comes from it. -/
-abbrev MasterKey.skSeed (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Vector UInt8 64) :
-    m Node :=
+abbrev MasterKey.skSeed (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Digest512) : m Node :=
   H.seed K mode 0 hashP
 
 /-- **SK.prf**: the seed derivation from `K` with role byte 1 (spec section 4). The randomizer
 and the derived siblings come from it. -/
-abbrev MasterKey.skPrf (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Vector UInt8 64) :
-    m Node :=
+abbrev MasterKey.skPrf (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Digest512) : m Node :=
   H.seed K mode 1 hashP
 
 /-- R = first20(BLAKE2b-512(key = SK.prf, S || message label || M || be32(c))) (spec section 5,

@@ -42,14 +42,14 @@ def smallestCounter {α : Type} (attempt : UInt32 → m (Option α)) : m (Option
 /-- The randomizer candidate of counter `c` and its digest D, if the key accepts the position J
 of D. -/
 def randomizerCandidate (H : Hashes m) (sk : SecretKey) (M : Bytes) (c : UInt32) :
-    m (Option (Node × Vector UInt8 64)) := do
+    m (Option (Node × Digest512)) := do
   let R ← H.randomizer sk.skPrf sk.S M c
   let D ← messageDigest H R sk.publicKey M
   return if acceptsPosition sk.mode (positionJ D) then some (R, D) else none
 
 /-- The first accepted randomizer: its counter, R and D. -/
 def findRandomizer (H : Hashes m) (sk : SecretKey) (M : Bytes) :
-    m (Option (UInt32 × Node × Vector UInt8 64)) :=
+    m (Option (UInt32 × Node × Digest512)) :=
   smallestCounter (randomizerCandidate H sk M)
 
 /-! ## Step 2: FORS -/
@@ -72,7 +72,7 @@ def forsTree (H : Hashes m) (k : Seeds) (p : Position) (t index : Nat) :
 /-- The public key of the FORS instance at `p`, and the eighteen proofs for `indices`: for each
 tree `t`, the secret at absolute index `1024·t + indices[t]` and its ten siblings. The public key
 is T at type 4 of the eighteen roots in order. -/
-def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : Vector Nat 18) :
+def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : ForsIndices) :
     m (Node × Vector ForsProof 18) := do
   let trees ← Vector.ofFnM fun t : Fin 18 => do
     let (root, path) ← forsTree H k p t indices[t]
@@ -130,9 +130,9 @@ structure SignDetail where
   /-- The counter of the accepted randomizer. -/
   randomizerCounter : UInt32
   /-- The eighteen FORS indices of the digest. -/
-  forsIndices : Vector Nat 18
+  forsIndices : ForsIndices
   /-- The position J of the digest. -/
-  J : UInt32
+  J : HypertreeIndex
   /-- The public key of the FORS instance at J, which the one-time key of layer 0 signs. -/
   forsPublicKey : Node
   /-- The roots of the trees on the path, from layer 0. The one-time key of the next layer signs

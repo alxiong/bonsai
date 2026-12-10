@@ -64,9 +64,14 @@ structure Position where
   leaf : UInt32
   deriving DecidableEq, Repr
 
+/-- The index `J` of a leaf among all the leaves of one layer of the hypertree, a 32-bit number
+(spec section 3, "Position"). At layer 0 it is the position that the message digest gives, and at
+layers 1 and 2 it is the tree number of the layer below. -/
+abbrev HypertreeIndex := UInt32
+
 /-- **Position** (spec section 3): at layer `layer` with height `h`, the index `J` names tree
 `J >> h` and leaf `J mod 2^h`. -/
-def position (layer : Fin 3) (J : UInt32) : Position :=
+def position (layer : Fin 3) (J : HypertreeIndex) : Position :=
   { layer
     tree := J >>> (height layer).toUInt32
     leaf := J % (1 <<< (height layer).toUInt32) }

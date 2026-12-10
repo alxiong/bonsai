@@ -87,8 +87,8 @@ def run {α : Type} (stream : Bool) (out : IO.FS.Stream) (op : Op α) : IO α :=
 body of `Spec.signDetail` after the randomizer search (steps 2 and 3 of spec section 5), with `J`
 and `indices` in place of those of the digest. It lets the dump sign at positions that no message
 search reaches, as the Rust test-only `SigningKey::sign_digest` does. -/
-def signAt {m : Type → Type} [Monad m] (H : Hashes m) (sk : SecretKey) (R : Node) (J : UInt32)
-    (indices : Vector Nat 18) : m (Option Signature) := do
+def signAt {m : Type → Type} [Monad m] (H : Hashes m) (sk : SecretKey) (R : Node)
+    (J : HypertreeIndex) (indices : ForsIndices) : m (Option Signature) := do
   let k := sk.toSeeds
   let p0 := position 0 J
   let (V0, fors) ← forsSign H k p0 indices
@@ -123,7 +123,7 @@ def parseVector (n : Nat) (s : String) : Option (Vector UInt8 n) := do
 /-- A signing operation of the command line. -/
 inductive Signing where
   | message (M : Bytes)
-  | at (R : Node) (J : UInt32) (indices : Vector Nat 18)
+  | at (R : Node) (J : HypertreeIndex) (indices : ForsIndices)
 
 /-- Reads `sign:M` or `at:R:J:I`. -/
 def parseOp (s : String) : Option Signing :=
@@ -135,7 +135,7 @@ def parseOp (s : String) : Option Signing :=
     unless J < 2 ^ 32 do none
     let indices ← (I.splitOn ",").mapM (·.toNat?)
     unless indices.all (· < 2 ^ forsHeight) do none
-    if h : indices.toArray.size = 18 then
+    if h : indices.toArray.size = forsTrees then
       some (.at R J.toUInt32 ⟨indices.toArray, h⟩)
     else none
   | _ => none

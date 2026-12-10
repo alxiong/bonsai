@@ -103,7 +103,7 @@ counter in one layer is the honest signature with the counter and the chain valu
 replaced. -/
 
 /-- The positions of the one-time keys on the path of position `J`, from layer 0. -/
-def positions (J : UInt32) : Vector Position 3 :=
+def positions (J : HypertreeIndex) : Vector Position 3 :=
   let p0 := position 0 J
   let p1 := position 1 p0.tree
   #v[p0, p1, position 2 p1.tree]

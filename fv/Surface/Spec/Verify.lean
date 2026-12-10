@@ -43,7 +43,7 @@ def forsRootFromProof (H : Hashes m) (S : Node) (p : Position) (t index : Nat)
   foldPath (forsParent H S p) 0 x leaf proof.path.toList
 
 /-- The FORS public key recovered from the eighteen proofs of a signature. -/
-def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : Vector Nat 18)
+def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : ForsIndices)
     (proofs : Vector ForsProof 18) : m Node := do
   let roots ← Vector.ofFnM fun t : Fin 18 => forsRootFromProof H S p t indices[t] proofs[t]
   forsPublicKey H S p roots
