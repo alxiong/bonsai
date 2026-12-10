@@ -44,6 +44,7 @@ import ROM.B6CDigit
 import ROM.B6CRoles
 import ROM.B6CBlake2
 import ROM.B6CSim
+import ROM.B6CFinal
 
 /-!
 # Audit
@@ -56,11 +57,13 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
   unless all of the following hold:
   - (a) `Statement` is a proposition whose head is one of the release statements
     (`releaseStatements`: `Completeness`, `CustodyBound` and `RegularBound` of the module
-    `Surface.Statements`), applied to closed arguments (no free variables, metavariables or
-    `sorryAx`); `thm` is a theorem whose declared type has the same head constant and is
-    definitionally equal to `Statement` at reducible transparency. The other definitions of
-    `Surface.Statements` are parts of these and are not accepted: `Bound` without `LowerOrder`
-    holds for every scheme with `η = 1`, and with an infinite constant;
+    `Surface.Statements`, and `CustodyBoundC` and `RegularBoundC` of the module
+    `Surface.Compression`, each declared in its module), applied to closed arguments (no free
+    variables, metavariables or `sorryAx`); `thm` is a theorem whose declared type has the same
+    head constant and is definitionally equal to `Statement` at reducible transparency. The
+    other definitions of the two modules are parts of these and are not accepted: `Bound` and
+    `BoundC` without `LowerOrder` hold for every scheme with `η = 1`, and with an infinite
+    constant;
   - (b) `thm` has no hypotheses of its own: it has no universe parameters and its declared type
     is not a `∀` or an implication. The premises of a release statement, such as `SignerHyp`, are
     inside the `Surface.Statements` definition;
@@ -73,7 +76,7 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
   every failed check in one error, which fails the build.
 - The release theorems: `completeness` (both key modes), then the security theorems of the
   direct finish, of the shared-budget finish, and of the shared-budget finish with the query
-  keyed by SK.prf.
+  keyed by SK.prf, and the security theorems of the compression model (B6-C).
 - `#roadmap_report` (`Roadmap/Attr.lean`), at the end. It sees the tags of the modules that this
   file imports.
 -/
@@ -85,14 +88,15 @@ open Lean Elab Command Meta
 /-- The axioms that a release theorem may depend on. -/
 def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- The module whose definitions are the release statements. -/
-def statementsModule : Name := `Surface.Statements
-
-/-- The release statements: the definitions of `Surface.Statements` that a release theorem may
-state. `Bound`, `LowerOrder`, `SecurityLevel` and `Complete` are their parts. -/
-def releaseStatements : List Name :=
-  [``Surface.Statements.Completeness, ``Surface.Statements.CustodyBound,
-    ``Surface.Statements.RegularBound]
+/-- The release statements, each with the module that declares it: the definitions of
+`Surface.Statements` and `Surface.Compression` that a release theorem may state. `Bound`,
+`LowerOrder`, `SecurityLevel`, `Complete`, `BoundC` and `SecurityLevelC` are their parts. -/
+def releaseStatements : List (Name × Name) :=
+  [(``Surface.Statements.Completeness, `Surface.Statements),
+    (``Surface.Statements.CustodyBound, `Surface.Statements),
+    (``Surface.Statements.RegularBound, `Surface.Statements),
+    (``Surface.Compression.CustodyBoundC, `Surface.Compression),
+    (``Surface.Compression.RegularBoundC, `Surface.Compression)]
 
 /-- The module in which `c` is declared, if it is imported. -/
 def moduleOf? (env : Environment) (c : Name) : Option Name := do
@@ -125,12 +129,14 @@ def elabRelease : CommandElab := fun stx => do
     | none =>
       errors := errors.push m!"(a) the statement {stmt} is not an application of a constant"
     | some head =>
-      unless moduleOf? env head == some statementsModule do
+      match releaseStatements.lookup head with
+      | none =>
         errors := errors.push
-          m!"(a) the head {.ofConstName head} of the statement is not declared in {statementsModule}"
-      unless releaseStatements.contains head do
-        errors := errors.push
-          m!"(a) the head {.ofConstName head} of the statement is not one of the release statements {names releaseStatements.toArray}"
+          m!"(a) the head {.ofConstName head} of the statement is not one of the release statements {names (releaseStatements.map (·.1)).toArray}"
+      | some mod =>
+        unless moduleOf? env head == some mod do
+          errors := errors.push
+            m!"(a) the head {.ofConstName head} of the statement is not declared in {mod}"
     if stmt.hasFVar || stmt.hasMVar || stmt.hasSorry then
       errors := errors.push
         m!"(a) the arguments of the statement {stmt} are not closed (free variables, metavariables or sorryAx)"
@@ -339,23 +345,76 @@ the game `game3` with the secrets and derived siblings sampled before the advers
 #print axioms Bonsai.T6B.advantage_le_events
 #print axioms ROM.T7B.experiment_eq_simulateQ
 
-/-! ## B6-C (stretch goal, not a release statement)
+/-! ## B6-C: the compression model
 
-The loss of the digit hash G in the compression model (`fv/plans/stretch-b6.md`): the chaining
-values of the first blocks of G for one public seed collide with probability at most `2^-160`.
-
-The cost relation of the simulator (`ROM/B6CSim.lean`): the simulated adversary of the idealized
-model has the cost and the signing queries of the compression adversary. The release statements
-of the compression model, `Compression.CustodyBoundC` and `Compression.RegularBoundC` at the
-constants of `custody_release_shared_prf` and `regular_release_shared_prf` with the loss
-`ROM.B6C.lossC` added to `η`, follow from the simulation bound `ROM.B6C.Simulates`, which is not
-proven. They have that hypothesis, so they are not release theorems. -/
+The concrete B6 (`fv/plans/stretch-b6.md`): the four hash primitives composed from two ideal
+compression functions (`Surface/Compression.lean`). The simulation bound `ROM.B6C.simulates`
+says that the compression advantage is at most the advantage of the simulated adversary in the
+idealized model plus `ROM.B6C.lossC`, so the release statements of the compression model hold at
+the constants of `custody_release_shared_prf` and `regular_release_shared_prf`, with
+`lossC q qs = C(N_S + 1, 2) / 2^256 + (q_b² + 2 q_b) / 2^512` added to `η`, where
+`N_S = 2^48 + 2^40 + 2^32` and `q_b = q + 2^96 qs + 2^64`. -/
 
 #print axioms ROM.B6C.prEvent_digitCollision_le
 #print axioms ROM.B6C.simAdversary_queryBound
 #print axioms ROM.B6C.prEvent_firstBlocks_collision_le
-#print axioms ROM.B6C.custodyBoundC_of_simulates
-#print axioms ROM.B6C.regularBoundC_of_simulates
+#print axioms ROM.B6C.simulates
+
+open ENNReal NNReal ROM in
+/-- **Security of custody keys in the compression model.** The statement of
+`custody_release_shared_prf` for the compression experiment, with the loss of B6-C added to the
+lower-order term: for a single custody key and every adversary of cost at most `q` compressions,
+including those that verify its output, with at most `qs ≤ 2^28` signing queries on messages of
+fewer than `2^64` bytes, the EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + q qs / 2^512 + (q + qs)² / 2^513`
+  `  + C(N_S + 1, 2) / 2^256 + (q_b² + 2 q_b) / 2^512`,
+
+with `c = 17/8 + 2 / 2^160`, `N_S = 2^48 + 2^40 + 2^32` and `q_b = q + 2^96 qs + 2^64`. -/
+theorem custody_releaseC :
+    Surface.Compression.CustodyBoundC (17 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 +
+        (((2 ^ 48 + 2 ^ 40 + 2 ^ 32 + 1).choose 2 : ℕ) / 2 ^ 256 +
+          ((q + qs * 2 ^ 96 + 2 ^ 64) ^ 2 + 2 * (q + qs * 2 ^ 96 + 2 ^ 64) : ℕ) / 2 ^ 512) := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := B6C.custodyBoundC
+  rw [hE] at h
+  exact h
+
+#release custody_releaseC :
+  Surface.Compression.CustodyBoundC (17 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 +
+      (((2 ^ 48 + 2 ^ 40 + 2 ^ 32 + 1).choose 2 : ℕ) / 2 ^ 256 +
+        ((q + qs * 2 ^ 96 + 2 ^ 64) ^ 2 + 2 * (q + qs * 2 ^ 96 + 2 ^ 64) : ℕ) / 2 ^ 512)
+
+open ENNReal NNReal ROM in
+/-- **Security of regular keys in the compression model.** The statement of
+`regular_release_shared_prf` for the compression experiment, with the loss of B6-C added to the
+lower-order term: for a single regular key and every adversary of cost at most `q` compressions,
+including those that verify its output, with at most `qs ≤ 2^21` signing queries on messages of
+fewer than `2^64` bytes, the EU-CMA advantage is at most
+
+  `c · q / 2^160 + 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`
+  `  + C(N_S + 1, 2) / 2^256 + (q_b² + 2 q_b) / 2^512`,
+
+with `c = 45/16 + 2 / 2^160`, `N_S = 2^48 + 2^40 + 2^32` and `q_b = q + 2^96 qs + 2^64`. -/
+theorem regular_releaseC :
+    Surface.Compression.RegularBoundC (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+      2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+        ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 +
+        (((2 ^ 48 + 2 ^ 40 + 2 ^ 32 + 1).choose 2 : ℕ) / 2 ^ 256 +
+          ((q + qs * 2 ^ 96 + 2 ^ 64) ^ 2 + 2 * (q + qs * 2 ^ 96 + 2 ^ 64) : ℕ) / 2 ^ 512) := by
+  have hE : exhaustionBits = 1496310 := rfl
+  have h := B6C.regularBoundC
+  rw [hE] at h
+  exact h
+
+#release regular_releaseC :
+  Surface.Compression.RegularBoundC (45 / 16 + 2 / 2 ^ 160) 0 fun q qs =>
+    2 / 2 ^ 1496310 + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
+      ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 +
+      (((2 ^ 48 + 2 ^ 40 + 2 ^ 32 + 1).choose 2 : ℕ) / 2 ^ 256 +
+        ((q + qs * 2 ^ 96 + 2 ^ 64) ^ 2 + 2 * (q + qs * 2 ^ 96 + 2 ^ 64) : ℕ) / 2 ^ 512)
 
 /-! ## Roadmap report (advisory) -/
 
