@@ -106,6 +106,8 @@ fv/
     WotsBound.lean           -- T8 and T2 at Bonsai: `wotsC_advantage_le`
     T6B.lean                 -- the standard-model EU-CMA experiment for a hash family `H : Hashes Id`; the games with the signer's hash family as a parameter
     T6BKeys.lean             -- the key hops G−1 to G2 of T6-B: the three PRF adversaries, `game2`, `advantage_le_game2`
+    T6BGame3.lean            -- `game3`: `game2` with the secrets and derived siblings sampled first; `hk`; the support facts and the extraction event of a win
+    T6BSplit.lean            -- the nine events of the later hops on the outcome of `game3`; `advantage_le_events`
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
@@ -178,6 +180,7 @@ fv/
     Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
     Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]
     Num3.lean                -- NUM3: the exhaustion constants of PROB2; the arithmetic of the constants of the direct finish, of the coverage bound of regular keys and of the two assemblies of the shared-budget finish
+    Num3C.lean               -- NUM3 for the compositional finish: the classical constants of the terms of T6-B and their sum
   Audit.lean                 -- #release: release theorems with the check of review-guide.md (CI, check 2); #roadmap_report
   Vectors.lean               -- root of the executable vectors: writes vectors/kat.json; --check compares (CI)
   TraceDump.lean             -- root of the executable tracedump: every hash call of keyGen and sign, for A4 (address-uniqueness.md)

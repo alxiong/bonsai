@@ -15,7 +15,7 @@ T7-B (compositional) substitutes a generic bound for each term:
 | A-PRE-F, A-PREU-H | B5, PRE part | routine classically: $2(q+1)/2^n$ for the image of a uniform input |
 | A-FORS-SK | B5, DSPR part, plus B1 | classical multi-target DSPR bound (RB-B5) |
 
-With all terms at their classical values, $c \approx 2^{4.5}$ (NUM3). The constant is not computed: it is the sum of the constants of B1 to B5, which are not proven.
+With all terms at their classical values, $c = \tfrac{153}{8} + 2^{-160}$, about $2^{4.26}$, for custody keys and $c = \tfrac{81}{4} + 2^{-160}$, about $2^{4.34}$, for regular keys, with $c_0 = 1$ (`Numerics.Num3C`). This is arithmetic on the constants of B1 to B5 as the sources give them; the bounds are not proven. The estimate $2^{4.5}$ of the notes counts $w$ SM-UD terms where T2 has $w - 2$.
 
 ## What is proven
 
@@ -32,6 +32,9 @@ Every statement is in the standard model, for an arbitrary hash family, and has 
 | L7, L6 | T-openPRE, and SM-PRE, from SM-DSPR and three times SM-TCR | `Roadmap.L7.openPreAdvantage_le`, `Roadmap.L6.preAdvantage_le` |
 | The experiment | EU-CMA for a fixed hash family; it is the experiment of `Surface/Games.lean` with the hash oracles answered by a table | `Bonsai.T6B.experiment`, `ROM.T7B.experiment_eq_simulateQ` |
 | G−1 → G2 | the advantage is at most A-PRF-K, A-PRF-SEED and the PRF advantage for SK.prf, plus the probability of `game2` | `Bonsai.T6B.advantage_le_game2` |
+| G2, presampled | `game3` has the distribution of `game2`, with the secrets and the derived siblings sampled before the adversary runs | `Bonsai.T6B.game2_evalDistEq` |
+| The split | a win of `game3` is one of nine events, so the advantage is at most the three PRF terms plus their probabilities | `Bonsai.T6B.advantage_le_events` |
+| The constant | the sum of the classical constants of the terms, $c = \tfrac{153}{8} + 2^{-160}$ (custody) and $c = \tfrac{81}{4} + 2^{-160}$ (regular), with $c_0 = 1$; about 155.74 and 155.66 bits | `Numerics.Num3C`, arithmetic only |
 
 ### The WOTS part
 
@@ -45,20 +48,30 @@ Every statement is in the standard model, for an arbitrary hash family, and has 
 
 `Bonsai/T6B.lean` writes the experiment with the hash family of the honest signer as a parameter, separate from the hash family of the adversary's queries and of the final verification. Each PRF adversary runs the experiment with one class of the signer's hashes routed to the function oracle: `redK` routes BLAKE2b keyed by 40 bytes, `redSeed` routes the calls of F at addresses of type 5 or 6, and `redPrf` routes BLAKE2b keyed by 20 bytes. `Bonsai.Sim` turns each routed family into a change of secret. In `game2` the one-time and FORS secrets are values of a lazily sampled random function of the public seed and the address, and the randomizer candidates and the derived siblings are values of a lazily sampled random function of the input bytes.
 
+### The split
+
+`Bonsai/T6BGame3.lean` defines `game3`: the public seed, the secrets as a uniform function `sec` of the address and the derived siblings as a uniform function `sib` of the sibling address are sampled first, and the randomizer candidates stay lazily sampled. On its support, the public root is the root of the deterministic hash family `hk H S sec sib` with the seeds `seeds0 mode S` (`game3_support`), every signing answer is `sign` of an explicit hash family (`game3_signed`), and a win shows an event of the extraction against `hk` (`game3_event`). `Bonsai/T6BSplit.lean` names the nine events on the outcome; each includes the win:
+
+| Event | Extraction event | Hop | Notion that bounds it |
+| --- | --- | --- | --- |
+| `CoveredEv` | all FORS secrets honest, and the digest covered by the logged digests | G2 → G3 | `itsrAdvantage` |
+| `TreeCollEv` | a collision of H at an honest tree or FORS node | G3 → G3.1 | `tcrAdvantage` for `memberH` |
+| `SiblingEv` | the preimage of a derived sibling | G3 → G3.1 | `preUAdvantage` for `memberH` |
+| `RootsCollEv` | a collision of T at a FORS public key | G3.1 → G3.2 | `tcrAdvantage` for `memberT 18` |
+| `OtsKeyCollEv` | a collision of T at a one-time public key | G3.2 → G3.3 | `tcrAdvantage` for `memberT 53` |
+| `LeafCollEv` | a collision of F at a FORS leaf | G3.3 → G3.4 | `tcrAdvantage` for `memberF` |
+| `WotsEv` | a collision of F in a chain, a digit-hash collision or a hidden chain value | G3.4 → G4 | `(wotsC H).advantage`, then `Bonsai.Collection.wotsC_advantage_le` |
+| `UnrevealedEv` | all FORS secrets honest, and one not revealed | G4 | `openPreAdvantage` for `memberF`, then L7 |
+| `ExhaustedEv` | an honest counter search on the path is exhausted | — | none: a term of the bound |
+
 ## What remains
 
-**T6-B, the hops from `game2`.** A bound on $\Pr[\texttt{game2}\ \text{wins}]$ by explicit adversaries against the remaining notions:
+**T6-B, the reductions of the nine events.** For each event of the table above but the last, an explicit adversary `R(A)` and the statement `Pr{let o ← game3 H mode A}[Ev H mode o] ≤ Adv(R(A))` for the notion of its row. Then T6-B is `advantage_le_events` with these bounds and the bound of `WotsEv` by `wotsC_advantage_le`, and it can be stated in `Surface/Statements.lean`. None of the eight reductions is started. What each needs:
 
-| Hop | Notion | What the reduction does |
-| --- | --- | --- |
-| G2 → G3 | `itsrAdvantage H mode` | answers a signing query with the randomizer of the ITSR oracle; a win whose FORS secrets are all revealed is a covered digest |
-| G3 → G3.1 | `tcrAdvantage` for `memberH`; `preUAdvantage` for `memberH` (regular keys) | registers the honest tree and FORS nodes as targets; the derived siblings are uniform targets |
-| G3.1 → G3.3 | `tcrAdvantage` for `memberT 18` and `memberT 53` | registers the honest public keys as targets |
-| G3.3 → G3.4 | `tcrAdvantage` for `memberF` | registers the honest FORS leaves as targets |
-| G3.4 → G4 | `(wotsC H).advantage`, then `Bonsai.Collection.wotsC_advantage_le` | builds the structure with the signing oracle of the WOTS+C game for every one-time key and names the layer of the forged one-time signature |
-| G4 | `openPreAdvantage` for `memberF`, then L7 | plants every FORS secret as a target and opens the ones that signatures reveal |
-| — | the exhausted search | not a notion: the probability that an honest counter search on the path of the forgery finds no counter, for a hash that is not a random oracle, stays a term of the bound |
+- **ITSR.** The ITSR oracle draws fresh randomizers for every query, and `game3` answers a repeated message with the randomizer it found before; the reduction answers a repeated message from its own record. The randomizer candidates of `game3` are the first 20 bytes of lazily sampled 64-byte values, and the ITSR oracle draws 20-byte values (`Bonsai.T6B.first20_uniform`).
+- **The collision classes and the sibling preimage.** In the first stage, without the public seed, the reduction computes the honest structure of all positions with its own tables `sec` and `sib`, through the collection oracle and, for the attacked role, the challenge oracle. The honest structure is computed by the functions of the specification under the public seed, so the reduction needs a hash family that evaluates the roles through the oracles and a congruence that the result is `Bonsai.Honest.* (hk H S sec sib)`: `Bonsai.Sim` requires the same public seed on both sides and needs a form with the roles related across the hidden seed. In the second stage it runs the adversary under `S` and searches its targets for the collision of the extraction event.
+- **The WOTS+C hop.** The reduction asks the signing oracle of the WOTS+C game for every one-time key, with the node that the key signs (OTS1), and builds the trees from the returned public keys. The game draws the one-time secrets uniformly, as `game3` does.
+- **The FORS secrets.** The reduction plants every FORS secret as a target of T-openPRE and opens the secrets that the signing answers reveal.
+- **Target counts.** The notions have no cap on the number of targets; the count of each reduction's challenge queries from `Roadmap.Counts` is a separate statement.
 
-Each reduction computes the honest structure of all positions in its first stage, without the public seed, through the challenge and collection oracles, and each needs the count of its challenge queries from `Roadmap.Counts`. The event split of a winning run is `Bonsai.extraction` under the hash family in which the secrets are the values of the random functions. The one-time signature events of `Bonsai.XmssEvent` (`digitCollision`, `chainCollision`, `hiddenChainValue`) are replaced by one event, a forgery of the WOTS+C game.
-
-**T7-B.** B1, B2, B4 and B5 for the experiments of `Surface/Notions.lean` with the hash a sampled table, B3 for `itsr`, the transfer from the lazily sampled oracle of `Surface/Games.lean` to an average over tables (`ROM.T7B.experiment_eq_simulateQ` is its first step), and the constant (NUM3). None is started.
+**T7-B.** None of B1, B2, B4 and B5 is started, and they cannot be stated against the notions as they are. Each notion of `Surface/Notions.lean` is an experiment for one fixed hash family `H : Hashes Id`, and its experiment evaluates `H` as a function: the second stage of a reduction computes hashes without queries, so no query count bounds it. A generic bound needs either the notions and the reductions written over a hash oracle (a hash family in a monad with queries, so that the second stage's hash evaluations are counted and answered by VCVio's lazily sampled oracle), or a probability measure on hash families (an infinite product over the countable type `Point`) with a transfer from the lazily sampled oracle of `Surface/Games.lean` to it. Both change `Surface/Notions.lean`. `ROM.T7B.experiment_eq_simulateQ` relates the experiments for one table. The constant that T7-B would give is computed (`Numerics.Num3C`), with the classical generic constant of each term taken from the sources: B4 and the multi-target DSPR of B5 have no proven classical constant in them (RB-B4, RB-B5).
