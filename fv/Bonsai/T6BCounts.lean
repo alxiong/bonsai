@@ -34,10 +34,12 @@ The statements `length_targets_leafColl_run` and so on are the same bounds for t
 every outcome of the first stage of the reduction under the oracles of SM-TCR at the public seed
 `S`, started from the empty records, the list of targets has at most that length.
 
-The first stage of `redSibling` (SM-PRE with uniform targets) asks one target at every address:
-in every outcome the addresses of the targets are `allAddresses` and there is no collection query
-(`targets_sibling_run`). Their number is the number of addresses, `7 · 2^168`
-(`length_allAddresses`, `length_targets_sibling_run`), and not `Roadmap.Counts.qSib`.
+The first stage of `redSibling` (SM-PRE with uniform targets) asks one target at every address of
+`sibAddrs mode`: in every outcome the addresses of the targets are that list and there is no
+collection query (`targets_sibling_run`). For a regular key these are the derived siblings of the
+built trees, the elements of `sibSet`, at most `Roadmap.Counts.qSib = 7 + 2^9 + 2^16`
+(`card_sibSet`); for a custody key there are none. So in every outcome there are at most `qSib`
+targets (`length_targets_sibling_run`).
 -/
 
 open OracleSpec OracleComp
@@ -354,29 +356,21 @@ theorem length_targets_treeColl_run (H : Hashes Id) (mode : Mode) (A : Adversary
 
 /-! ## The first stage of the sibling reduction -/
 
-/-- There are `7 · 2^168` addresses: a layer byte, a 64-bit tree number, one of seven types and
-three 32-bit words. -/
-theorem card_address : Nat.card Address = 7 * 2 ^ 168 := by
-  rw [Nat.card_congr addressEquiv]
-  simp only [Nat.card_prod]
-  have h8 : Nat.card UInt8 = 2 ^ 8 := by
-    rw [Nat.card_eq_fintype_card, ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt8]
-  have h32 : Nat.card UInt32 = 2 ^ 32 := by
-    rw [Nat.card_eq_fintype_card, ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt32]
-  have h64 : Nat.card UInt64 = 2 ^ 64 := by
-    rw [Nat.card_eq_fintype_card, ← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt64]
-  have hty : Nat.card AddrType = 7 := by
-    rw [Nat.card_eq_fintype_card, ← FinEnum.card_eq_fintypeCard]
-    rfl
-  rw [h8, h32, h64, hty]
+/-- There are at most `q_sib = 7 + 2^9 + 2^16` derived siblings of built trees. -/
+theorem card_sibSet : sibSet.card ≤ Roadmap.Counts.qSib := by
+  rw [Roadmap.Counts.qSib_eq]
+  unfold sibSet
+  refine (Finset.card_union_le _ _).trans (Nat.add_le_add ((Finset.card_union_le _ _).trans
+    (Nat.add_le_add Finset.card_image_le Finset.card_image_le)) Finset.card_image_le) |>.trans ?_
+  rw [Nat.card_Ico, Finset.card_range, Finset.card_product, Finset.card_range, Finset.card_range]
   norm_num
 
-/-- The list of every address has `7 · 2^168` entries. -/
-theorem length_allAddresses : allAddresses.length = 7 * 2 ^ 168 := by
-  rw [← card_address, Nat.card_eq_fintype_card, ← Finset.card_univ,
-    ← List.toFinset_card_of_nodup allAddresses_nodup]
-  refine congrArg Finset.card (Finset.ext fun A => ?_)
-  simp only [List.mem_toFinset, mem_allAddresses, Finset.mem_univ]
+/-- The list of the targets of the sibling reduction has at most `q_sib` entries, and none for a
+custody key. -/
+theorem length_sibAddrs_le (mode : Mode) : (sibAddrs mode).length ≤ Roadmap.Counts.qSib := by
+  cases mode with
+  | custody => exact Nat.zero_le _
+  | regular => exact (Finset.length_toList _).le.trans card_sibSet
 
 /-- One uniform draw per entry of a list gives a list of the same length. -/
 theorem length_of_mem_support_mapM (l : List Address) (ys : List Node)
@@ -393,20 +387,20 @@ theorem length_of_mem_support_mapM (l : List Address) (ys : List Node)
     obtain ⟨y, ys', hys', rfl⟩ := h
     rw [List.length_cons, List.length_cons, ih ys' hys']
 
-/-- **The targets of the sibling reduction are at every address.** In every outcome of the first
-stage of `redSibling` under the oracles of SM-PRE with uniform targets at the public seed `S`,
-started from the empty records, the addresses of the targets are `allAddresses`, in order, and
-there is no collection query. -/
+/-- **The targets of the sibling reduction are at the derived siblings of the built trees.** In
+every outcome of the first stage of `redSibling` under the oracles of SM-PRE with uniform targets
+at the public seed `S`, started from the empty records, the addresses of the targets are
+`sibAddrs mode`, in order, and there is no collection query. -/
 theorem targets_sibling_run (H : Hashes Id) (mode : Mode) (A : Adversary) (S : Node)
     (o : (Address → Node) × List (Address × Node) × List Tweak)
     (ho : o ∈ support ((simulateQ (stageOracles (preUChallenge (memberH H)) (collection H) S)
       (redSibling H mode A).choose).run ([], []))) :
-    o.2.1.map Prod.fst = allAddresses ∧ o.2.2 = [] := by
+    o.2.1.map Prod.fst = sibAddrs mode ∧ o.2.2 = [] := by
   have hc : (simulateQ (stageOracles (preUChallenge (memberH H)) (collection H) S)
       (redSibling H mode A).choose).run ([], []) = (do
         let sec ← ($ᵗ (Address → Node) : ProbComp _)
-        let ys ← allAddresses.mapM fun _ => ($ᵗ Node : ProbComp Node)
-        pure (sec, (allAddresses.zip ys, []))) := run_sibChoose H S
+        let ys ← (sibAddrs mode).mapM fun _ => ($ᵗ Node : ProbComp Node)
+        pure (sec, ((sibAddrs mode).zip ys, []))) := run_sibChoose H mode S
   rw [hc] at ho
   simp only [MonadAttach.support_bind, support_uniformSample, Set.mem_univ, Set.iUnion_true,
     MonadAttach.support_pure] at ho
@@ -416,13 +410,15 @@ theorem targets_sibling_run (H : Hashes Id) (mode : Mode) (A : Adversary) (S : N
   obtain rfl := Set.mem_singleton_iff.mp ho
   exact ⟨List.map_fst_zip (le_of_eq (length_of_mem_support_mapM _ ys hys).symm), rfl⟩
 
-/-- **The sibling reduction asks `7 · 2^168` targets**, one per address, in every outcome of its
-first stage. This is the number of addresses and not `Roadmap.Counts.qSib = 7 + 2^9 + 2^16`. -/
+/-- **The sibling reduction asks at most `q_sib` targets**, `7 + 2^9 + 2^16`, in every outcome of
+its first stage: one per derived sibling of a built tree of a regular key, and none for a custody
+key. -/
 theorem length_targets_sibling_run (H : Hashes Id) (mode : Mode) (A : Adversary) (S : Node)
     (o : (Address → Node) × List (Address × Node) × List Tweak)
     (ho : o ∈ support ((simulateQ (stageOracles (preUChallenge (memberH H)) (collection H) S)
       (redSibling H mode A).choose).run ([], []))) :
-    o.2.1.length = 7 * 2 ^ 168 := by
-  rw [← length_allAddresses, ← (targets_sibling_run H mode A S o ho).1, List.length_map]
+    o.2.1.length ≤ Roadmap.Counts.qSib := by
+  rw [← List.length_map (f := Prod.fst), (targets_sibling_run H mode A S o ho).1]
+  exact length_sibAddrs_le mode
 
 end Bonsai.T6B.Counts

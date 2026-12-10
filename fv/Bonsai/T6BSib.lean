@@ -12,8 +12,11 @@ An explicit adversary and the bound
 Plan: `fv/plans/proof-compositional.md` (what remains: the sibling preimage).
 
 **The adversary** (`redSibling`). Its first stage samples the table `sec` of `game3` and asks the
-challenge oracle of SM-PRE with uniform targets once at every address (`allAddresses`), in a
-fixed order; it makes no collection query. Its second stage receives the public seed and the
+challenge oracle of SM-PRE with uniform targets once at every address of `sibAddrs mode`, in a
+fixed order; it makes no collection query. For a regular key these are the addresses of the
+derived siblings of the trees that the key builds (`IsSibAddr`, `sibSet`): the seven siblings of
+the top tree, and one sibling in each of the `2^9` built trees of layer 1 and the `2^16` built
+trees of layer 0. A custody key has no derived siblings, and the list is empty. Its second stage receives the public seed and the
 targets, samples a uniform table `g` and sets the table of the derived siblings to the targets
 in the first 20 bytes and `g` in the last 44 (`fillSib`), runs the adversary of `game3` against
 the signer `hashes3 H S sec sib`, and searches the forged calls of H of the signature for one
@@ -29,7 +32,11 @@ outcome (`targetsOf`).
 
 **The win** (`winSib_of_sibling`). A preimage of a derived sibling is a forged call of H at the
 address of the sibling, whose digest is the first 20 bytes of the table at that address: the
-target there.
+target there. The event holds only for a regular key, and the leaves of the path in the layers
+above the sibling are in the live slice, so its address is in `sibSet` (`mem_sibSet`).
+
+**Custody keys** (`preUAdvantage_sibling_custody`). With no target the adversary never wins: its
+advantage is 0.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -239,6 +246,95 @@ end Sib
 
 open Sib
 
+/-- **The address of a derived sibling of a built tree.** The node at height `h`, from the live
+height to the top, and index 1 of the tree at layer `ℓ` on the path of a position `J` whose
+leaves in the layers above are in the live slice. -/
+def IsSibAddr (A : Address) : Prop :=
+  ∃ (J : UInt32) (ℓ : Fin 3) (h : ℕ),
+    (∀ ℓ' : Fin 3, ℓ < ℓ' → (pathPos J ℓ').leaf.toNat < 2 ^ liveHeight ℓ') ∧
+      liveHeight ℓ ≤ h ∧ h < height ℓ ∧ A = (pathPos J ℓ).treeNode h 1
+
+/-- The addresses of the derived siblings of the built trees, as the image of ranges: the
+heights 9 to 15 of the top tree, the trees below `2^9` of layer 1, and the trees of layer 0
+whose number has its bits 0 to 7 below `2^7` and its bits 8 to 23 below `2^9`, each at height
+7. -/
+@[irreducible] noncomputable def sibSet : Finset Address :=
+  (Finset.Ico 9 16).image (fun h => (⟨2, 0, 0⟩ : Position).treeNode h 1) ∪
+    (Finset.range (2 ^ 9)).image (fun t => (⟨1, t.toUInt32, 0⟩ : Position).treeNode 7 1) ∪
+    (Finset.range (2 ^ 9) ×ˢ Finset.range (2 ^ 7)).image
+      (fun x => (⟨0, (x.1 * 2 ^ 8 + x.2).toUInt32, 0⟩ : Position).treeNode 7 1)
+
+/-- The address of a node of a tree depends on the layer and the tree of the position only. -/
+theorem treeNode_congr {p q : Position} (hl : p.layer = q.layer) (ht : p.tree = q.tree)
+    (h i : ℕ) : p.treeNode h i = q.treeNode h i := by
+  obtain ⟨pl, pt, pf⟩ := p
+  obtain ⟨ql, qt, qf⟩ := q
+  dsimp only at hl ht
+  subst hl ht
+  rfl
+
+/-- **Every derived sibling of a built tree is in `sibSet`.** -/
+theorem mem_sibSet {A : Address} (hA : IsSibAddr A) : A ∈ sibSet := by
+  obtain ⟨J, ℓ, h, hlive, hlo, hhi, rfl⟩ := hA
+  have hJ := J.toNat_lt
+  unfold sibSet
+  simp only [Finset.mem_union, Finset.mem_image]
+  revert ℓ
+  refine forall_fin3.mpr ⟨fun hlive hlo hhi => ?_, fun hlive hlo hhi => ?_, fun _ hlo hhi => ?_⟩
+  · have h7 : h = 7 := by
+      have : liveHeight 0 = 7 := rfl
+      have : height 0 = 8 := rfl
+      omega
+    have h1 := hlive 1 (by decide)
+    have h2 := hlive 2 (by decide)
+    rw [pathPos_one_leaf_toNat] at h1
+    rw [pathPos_two_leaf_toNat] at h2
+    have hl1 : liveHeight 1 = 7 := rfl
+    have hl2 : liveHeight 2 = 9 := rfl
+    rw [hl1] at h1
+    rw [hl2] at h2
+    refine Or.inr ⟨(J.toNat / 2 ^ 16, J.toNat / 2 ^ 8 % 2 ^ 8), ?_, ?_⟩
+    · rw [Finset.mem_product, Finset.mem_range, Finset.mem_range]
+      exact ⟨h2, h1⟩
+    · rw [h7]
+      refine treeNode_congr (by simp) (UInt32.toNat_inj.mp ?_) 7 1
+      rw [pathPos_zero_tree_toNat, UInt32.toNat_ofNat']
+      omega
+  · have h7 : h = 7 := by
+      have : liveHeight 1 = 7 := rfl
+      have : height 1 = 8 := rfl
+      omega
+    have h2 := hlive 2 (by decide)
+    rw [pathPos_two_leaf_toNat] at h2
+    have hl2 : liveHeight 2 = 9 := rfl
+    rw [hl2] at h2
+    refine Or.inl (Or.inr ⟨J.toNat / 2 ^ 16, ?_, ?_⟩)
+    · rw [Finset.mem_range]
+      exact h2
+    · rw [h7]
+      refine treeNode_congr (by simp) (UInt32.toNat_inj.mp ?_) 7 1
+      rw [pathPos_one_tree_toNat, UInt32.toNat_ofNat']
+      omega
+  · have hl : liveHeight 2 = 9 := rfl
+    have hh : height 2 = 16 := rfl
+    refine Or.inl (Or.inl ⟨h, ?_, treeNode_congr (by simp) (pathPos_two_tree J).symm h 1⟩)
+    rw [Finset.mem_Ico]
+    omega
+
+/-- The addresses of the targets of the first stage: the derived siblings of the built trees for
+a regular key, and none for a custody key. -/
+noncomputable def sibAddrs : Mode → List Address
+  | .custody => []
+  | .regular => sibSet.toList
+
+theorem sibAddrs_nodup (mode : Mode) : (sibAddrs mode).Nodup := by
+  cases mode with
+  | custody => exact List.nodup_nil
+  | regular => exact Finset.nodup_toList _
+
+theorem mem_sibAddrs {A : Address} (hA : IsSibAddr A) : A ∈ sibAddrs .regular :=
+  Finset.mem_toList.mpr (mem_sibSet hA)
+
 /-- A list of every address, pairwise distinct, exists. -/
 theorem exists_allAddresses : ∃ l : List Address, l.Nodup ∧ ∀ A, A ∈ l :=
   ⟨FinEnum.toList Address, FinEnum.nodup_toList, FinEnum.mem_toList⟩
@@ -252,10 +348,11 @@ theorem allAddresses_nodup : allAddresses.Nodup := (Classical.choose_spec exists
 theorem mem_allAddresses (A : Address) : A ∈ allAddresses :=
   (Classical.choose_spec exists_allAddresses).2 A
 
-/-- **The first stage**: the table of the secrets, and a challenge at every address. -/
-noncomputable def sibChoose : OracleComp PreSpec (Address → Node) := do
+/-- **The first stage**: the table of the secrets, and a challenge at every address of
+`sibAddrs mode`. -/
+noncomputable def sibChoose (mode : Mode) : OracleComp PreSpec (Address → Node) := do
   let sec ← ($ᵗ (Address → Node) : OracleComp PreSpec _)
-  let _ ← allAddresses.mapM sibQ
+  let _ ← (sibAddrs mode).mapM sibQ
   return sec
 
 /-- The first candidate call of H whose digest under the public seed `S` is the target at its
@@ -295,18 +392,18 @@ siblings. -/
 noncomputable def redSibling (H : Hashes Id) (mode : Mode) (A : Adversary) :
     PreAdversary Node Surface.Notions.Query Address (Node × Node) Node where
   State := Address → Node
-  choose := sibChoose
+  choose := sibChoose mode
   forge := sibForge H mode A
 
 /-! ## SM-PRE with uniform targets against the adversary -/
 
-/-- The run of the first stage: the table of the secrets is uniform, every address has a uniform
-target, and there is no collection query. -/
-theorem run_sibChoose (H : Hashes Id) (S : Node) :
-    (simulateQ (implU H S) sibChoose).run ([], []) = (do
+/-- The run of the first stage: the table of the secrets is uniform, every address of
+`sibAddrs mode` has a uniform target, and there is no collection query. -/
+theorem run_sibChoose (H : Hashes Id) (mode : Mode) (S : Node) :
+    (simulateQ (implU H S) (sibChoose mode)).run ([], []) = (do
       let sec ← ($ᵗ (Address → Node) : ProbComp _)
-      let ys ← allAddresses.mapM fun _ => ($ᵗ Node : ProbComp Node)
-      pure (sec, (allAddresses.zip ys, []))) := by
+      let ys ← (sibAddrs mode).mapM fun _ => ($ᵗ Node : ProbComp Node)
+      pure (sec, ((sibAddrs mode).zip ys, []))) := by
   simp only [sibChoose, simulateQ_bind, StateT.run_bind, run_unifU, bind_map_left, run_mapM,
     simulateQ_pure, StateT.run_pure, List.nil_append]
 
@@ -329,41 +426,41 @@ noncomputable def sibRun (H : Hashes Id) (mode : Mode) (A : Adversary) (S : Node
 
 /-- The search of the second stage on the outcome `o`, with the targets read back from its table
 of the derived siblings. -/
-noncomputable def sibOut (H : Hashes Id) (o : Outcome3) : ℕ × (Node × Node) :=
-  (extractSib H o.S o.sec o.sib (targetsOf allAddresses o.sib) o.run).getD
-    ((targetsOf allAddresses o.sib).length, default)
+noncomputable def sibOut (H : Hashes Id) (mode : Mode) (o : Outcome3) : ℕ × (Node × Node) :=
+  (extractSib H o.S o.sec o.sib (targetsOf (sibAddrs mode) o.sib) o.run).getD
+    ((targetsOf (sibAddrs mode) o.sib).length, default)
 
 /-- Whether the adversary wins SM-PRE with uniform targets when the public seed, the tables and the
 run of the adversary of `game3` are those of the outcome `o`. -/
-noncomputable def winSib (H : Hashes Id) (o : Outcome3) : Bool :=
-  winP H o.S (targetsOf allAddresses o.sib) (sibOut H o)
+noncomputable def winSib (H : Hashes Id) (mode : Mode) (o : Outcome3) : Bool :=
+  winP H o.S (targetsOf (sibAddrs mode) o.sib) (sibOut H mode o)
 
 /-- **SM-PRE with uniform targets against the adversary has the distribution of a function of
 `game3`.** -/
 theorem smPreU_evalDistEq (H : Hashes Id) (mode : Mode) (A : Adversary) :
-    smPreU (collection H) (memberH H) (redSibling H mode A) =ᵈ winSib H <$> game3 H mode A := by
+    smPreU (collection H) (memberH H) (redSibling H mode A) =ᵈ winSib H mode <$> game3 H mode A := by
   unfold smPreU game3
   rw [map_bind]
   refine EvalDistEq.bind_right _ fun S => ?_
   have hc : (simulateQ (stageOracles (preUChallenge (memberH H)) (collection H) S)
       (redSibling H mode A).choose).run ([], []) = (do
         let sec ← ($ᵗ (Address → Node) : ProbComp _)
-        let ys ← allAddresses.mapM fun _ => ($ᵗ Node : ProbComp Node)
-        pure (sec, (allAddresses.zip ys, []))) :=
-    run_sibChoose H S
+        let ys ← (sibAddrs mode).mapM fun _ => ($ᵗ Node : ProbComp Node)
+        pure (sec, ((sibAddrs mode).zip ys, []))) :=
+    run_sibChoose H mode S
   rw [hc]
   simp only [bind_assoc, pure_bind, map_bind]
   refine EvalDistEq.bind_right _ fun sec => ?_
   have hf : (redSibling H mode A).forge = sibForge H mode A := rfl
   simp only [hf, sibForge, bind_assoc, bind_map_left]
-  refine EvalDistEq.trans ?_ ((fillSib_evalDistEq allAddresses allAddresses_nodup
+  refine EvalDistEq.trans ?_ ((fillSib_evalDistEq (sibAddrs mode) (sibAddrs_nodup mode)
     (sibRun H mode A S sec)).trans ?_)
   · refine EvalDistEq.bind_right _ fun ys => EvalDistEq.bind_right _ fun g => ?_
     unfold sibRun winP
     refine EvalDistEq.bind_right _ fun a => ?_
-    generalize (extractSib H S sec (fillSib (allAddresses.zip ys) g) (allAddresses.zip ys)
-      a.1).getD ((allAddresses.zip ys).length, default) = jx
-    generalize (allAddresses.zip ys)[jx.1]? = d
+    generalize (extractSib H S sec (fillSib ((sibAddrs mode).zip ys) g) ((sibAddrs mode).zip ys)
+      a.1).getD (((sibAddrs mode).zip ys).length, default) = jx
+    generalize ((sibAddrs mode).zip ys)[jx.1]? = d
     cases d <;> exact EvalDistEq.rfl
   refine EvalDistEq.bind_right _ fun g => ?_
   unfold sibRun
@@ -415,22 +512,29 @@ theorem hk_siblingAt (H : Hashes Id) (S : Node) (sec : Address → Node)
 
 /-- The first stage of the adversary is valid: its targets are at pairwise distinct addresses and
 it makes no collection query. -/
-theorem valid_targetsOf (H : Hashes Id) (g : Address → Vector UInt8 64) :
-    Valid ((targetsOf allAddresses g).map fun t => (memberH H).tweak t.1) [] = true := by
+theorem valid_targetsOf (H : Hashes Id) (mode : Mode) (g : Address → Vector UInt8 64) :
+    Valid ((targetsOf (sibAddrs mode) g).map fun t => (memberH H).tweak t.1) [] = true := by
   unfold Valid
   refine decide_eq_true ⟨?_, fun _ _ h => by cases h⟩
   rw [targetsOf, List.map_map]
-  refine allAddresses_nodup.map fun A B e => ?_
+  refine (sibAddrs_nodup mode).map fun A B e => ?_
   simp only [Function.comp_apply, memberH, Prod.mk.injEq, true_and] at e
   exact e
 
 /-- **A preimage of a derived sibling is a win.** On every outcome of `game3` where the sibling
 event holds, the adversary wins SM-PRE with uniform targets. -/
 theorem winSib_of_sibling (H : Hashes Id) (mode : Mode) (o : Outcome3)
-    (h : SiblingEv H mode o) : winSib H o = true := by
+    (h : SiblingEv H mode o) : winSib H mode o = true := by
   obtain ⟨-, σ, hσ, hres⟩ := h
   cases hres with
-  | siblingPreimage ℓ j _ _ _ index preimage =>
+  | siblingPreimage ℓ j regular above below index preimage live =>
+    have hmode : mode = .regular := regular
+    subst hmode
+    have hsib : IsSibAddr ((pathPos (positionJ (o.digest H σ)) ℓ).treeNode (j + 1) 1) :=
+      ⟨_, ℓ, j + 1, fun ℓ' hℓ' => by
+        have hl := live ℓ' hℓ'
+        unfold Live at hl
+        rwa [pathPos_layer] at hl, by rwa [pathPos_layer] at above, below, rfl⟩
     have hfc := ForgedCall.tree (H := o.hk H) (S := o.S) (J := positionJ (o.digest H σ))
       (indices := forsIndices (o.digest H σ)) (σ := σ) ℓ j
     rw [index] at hfc
@@ -448,22 +552,22 @@ theorem winSib_of_sibling (H : Hashes Id) (mode : Mode) (o : Outcome3)
       rw [hk_roleH, derivedSibling, hk_siblingAt] at e
       exact e
     have hsome := findSib_isSome (forgedCall_mem hfc)
-      (List.mem_map.mpr ⟨_, mem_allAddresses _, by rw [hval]⟩ :
-        (_, _) ∈ targetsOf allAddresses o.sib)
+      (List.mem_map.mpr ⟨_, mem_sibAddrs hsib, by rw [hval]⟩ :
+        (_, _) ∈ targetsOf (sibAddrs .regular) o.sib)
     obtain ⟨⟨j', L', R'⟩, hfind⟩ := Option.isSome_iff_exists.mp hsome
-    have hext : extractSib H o.S o.sec o.sib (targetsOf allAddresses o.sib) o.run =
+    have hext : extractSib H o.S o.sec o.sib (targetsOf (sibAddrs .regular) o.sib) o.run =
         some (j', (L', R')) := by
       unfold extractSib
       rw [hσ]
       exact hfind
     obtain ⟨a, y, hget, hy⟩ := findSib_spec hfind
-    have hget' : (targetsOf allAddresses o.sib)[j']? = some (a, y) := hget
+    have hget' : (targetsOf (sibAddrs .regular) o.sib)[j']? = some (a, y) := hget
     unfold winSib sibOut winP
     rw [hext]
     simp only [Option.getD_some]
     rw [hget']
     simp only [Bool.and_eq_true, decide_eq_true_eq]
-    exact ⟨hy, valid_targetsOf H o.sib⟩
+    exact ⟨hy, valid_targetsOf H .regular o.sib⟩
 
 /-- **G3 → G3.1, the preimages of the derived siblings** (A-PREU-H). -/
 theorem prEvent_sibling_le (H : Hashes Id) (mode : Mode) (A : Adversary) :
@@ -472,5 +576,17 @@ theorem prEvent_sibling_le (H : Hashes Id) (mode : Mode) (A : Adversary) :
   unfold preUAdvantage
   rw [(smPreU_evalDistEq H mode A).prEvent_eq, prEvent_map]
   exact prEvent_mono_of_support _ _ _ fun o _ h => winSib_of_sibling H mode o h
+
+/-- **A custody key: the term A-PREU-H is 0.** The first stage of `redSibling` for a custody key
+asks no target, so the adversary never wins SM-PRE with uniform targets. -/
+theorem preUAdvantage_sibling_custody (H : Hashes Id) (A : Adversary) :
+    preUAdvantage (collection H) (memberH H) (redSibling H .custody A) = 0 := by
+  unfold preUAdvantage
+  rw [(smPreU_evalDistEq H .custody A).prEvent_eq, prEvent_map]
+  refine (prEvent_eq_zero_iff _ _).mpr fun o _ h => ?_
+  have e : winSib H .custody o = false := by
+    unfold winSib winP
+    simp [sibAddrs, targetsOf]
+  simp [e] at h
 
 end Bonsai.T6B

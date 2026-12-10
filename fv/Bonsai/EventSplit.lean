@@ -43,7 +43,8 @@ instance : Fintype ResidualKind where
 in the layer `ℓ`, for the node that verification makes the layer sign. -/
 inductive ResidualEvent (H : Hashes Id) (k : Seeds) (J : UInt32) (indices : Vector ℕ 18)
     (σ : Signature) : ResidualKind → Prop
-  /-- H preimage of a derived sibling (regular keys). -/
+  /-- H preimage of a derived sibling (regular keys). The leaves of the path in the layers above
+  are in the built slice (`live`), so the tree of the sibling is a tree that the key builds. -/
   | siblingPreimage (ℓ : Fin 3) (j : Fin (height ℓ)) (regular : k.mode = .regular)
     (above : liveHeight (pathPos J ℓ).layer ≤ j + 1) (below : j + 1 < height ℓ)
     (index : (pathPos J ℓ).leaf.toNat / 2 ^ (j.val + 1) = 1)
@@ -52,7 +53,8 @@ inductive ResidualEvent (H : Hashes Id) (k : Seeds) (J : UInt32) (indices : Vect
           (sigLayer σ ℓ) j).1
         (Forged.treeChildren H k.S (pathPos J ℓ) (Forged.signed H k.S J indices σ ℓ)
           (sigLayer σ ℓ) j).2 =
-      derivedSibling H k.S k.skPrf (pathPos J ℓ) (j + 1)) :
+      derivedSibling H k.S k.skPrf (pathPos J ℓ) (j + 1))
+    (live : ∀ ℓ' : Fin 3, ℓ < ℓ' → Live k (pathPos J ℓ')) :
     ResidualEvent H k J indices σ .siblingPreimage
   /-- The honest counter search of a one-time key on the path is exhausted. -/
   | searchExhausted (ℓ : Fin 3) (live : Live k (pathPos J ℓ))
@@ -100,7 +102,7 @@ theorem Event.collision_or_residual {H : Hashes Id} {k : Seeds} {J : UInt32}
     | treeCollision j slice honest collision =>
       exact .inl ⟨_, _, collision, .tree ℓ j j.isLt slice, .tree ℓ j⟩
     | siblingPreimage j regular above' below index preimage =>
-      exact .inr ⟨_, .siblingPreimage ℓ j regular above' below index preimage⟩
+      exact .inr ⟨_, .siblingPreimage ℓ j regular above' below index preimage above⟩
     | otsKeyCollision live collision => exact .inl ⟨_, _, collision, .otsKey ℓ live, .otsKey ℓ⟩
     | searchExhausted live exhausted => exact .inr ⟨_, .searchExhausted ℓ live exhausted⟩
     | digitCollision live c d counter collision =>

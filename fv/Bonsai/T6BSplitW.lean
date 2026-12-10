@@ -68,7 +68,7 @@ theorem eventW_cases {H : Hashes Id} {k : Seeds} {J : UInt32} {indices : Vector 
     | treeCollision j slice honest collision =>
       exact .inl ⟨_, _, collision, .tree ℓ j j.isLt slice, .tree ℓ j, _, _, _, _, rfl⟩
     | siblingPreimage j regular above' below index preimage =>
-      exact .inr (.inl (.siblingPreimage ℓ j regular above' below index preimage))
+      exact .inr (.inl (.siblingPreimage ℓ j regular above' below index preimage above))
     | otsKeyCollision live collision =>
       exact .inr (.inr (.inr (.inl
         ⟨_, _, collision, .otsKey ℓ live, .otsKey ℓ, _, _, _, rfl, rfl⟩)))
