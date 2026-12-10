@@ -2,9 +2,10 @@
 --   charon cargo --preset=aeneas \
 --     --start-from 'zpq_blake2_160::verify::verify' \
 --     --start-from 'zpq_blake2_160::sign::sign_honest' \
---     --start-from 'zpq_blake2_160::sign::with_seeds' \
---     --start-from 'zpq_blake2_160::sign::prepare_top' \
---     --opaque 'zpq_blake2_160::primitive' --dest-file bonsai.llbc \
+--     --start-from 'zpq_blake2_160::sign::key_gen' \
+--     --opaque 'zpq_blake2_160::primitive' \
+--     --opaque 'zpq_blake2_160::sign::{core::ops::drop::Drop<zpq_blake2_160::sign::SigningKey>}' \
+--     --dest-file bonsai.llbc \
 --     -- --no-default-features --features sign --lib
 --   aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted -no-progress-bar -abort-on-error -dest . bonsai.llbc
 -- Do not edit; rerun extract.sh.
@@ -707,6 +708,40 @@ def params.PRUNED_NODE_LABEL : Slice Std.U8 :=
       45#u8, 110#u8, 111#u8, 100#u8, 101#u8, 47#u8, 118#u8, 49#u8
       ])
 
+/-- [zpq_blake2_160::params::KEY_LABEL]
+    Source: 'src/params.rs', lines 82:0-82:59 -/
+@[global_simps, irreducible]
+def params.KEY_LABEL : Slice Std.U8 :=
+  Array.to_slice
+    (Array.make 19#usize [
+      90#u8, 80#u8, 81#u8, 45#u8, 66#u8, 50#u8, 83#u8, 66#u8, 45#u8, 49#u8,
+      54#u8, 48#u8, 47#u8, 107#u8, 101#u8, 121#u8, 47#u8, 118#u8, 49#u8
+      ])
+
+/-- [zpq_blake2_160::params::PUBLISHED_PARAMETER_BLOCK]
+    Source: 'src/params.rs', lines 159:0-180:33 -/
+@[global_simps, irreducible]
+def params.PUBLISHED_PARAMETER_BLOCK : Array Std.U8 182#usize :=
+  Array.make 182#usize [
+    0#u8, 0#u8, 0#u8, 20#u8, 0#u8, 0#u8, 0#u8, 18#u8, 0#u8, 0#u8, 0#u8, 10#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 3#u8, 0#u8, 0#u8, 0#u8, 8#u8,
+    0#u8, 0#u8, 0#u8, 7#u8, 0#u8, 0#u8, 0#u8, 8#u8, 0#u8, 0#u8, 0#u8, 7#u8,
+    0#u8, 0#u8, 0#u8, 16#u8, 0#u8, 0#u8, 0#u8, 9#u8, 0#u8, 0#u8, 0#u8, 3#u8,
+    0#u8, 0#u8, 0#u8, 53#u8, 0#u8, 0#u8, 0#u8, 232#u8, 0#u8, 0#u8, 0#u8, 1#u8,
+    0#u8, 0#u8, 0#u8, 4#u8, 0#u8, 0#u8, 0#u8, 20#u8, 90#u8, 80#u8, 81#u8,
+    45#u8, 66#u8, 50#u8, 83#u8, 66#u8, 45#u8, 49#u8, 54#u8, 48#u8, 47#u8,
+    70#u8, 79#u8, 82#u8, 83#u8, 47#u8, 118#u8, 49#u8, 0#u8, 0#u8, 0#u8, 20#u8,
+    90#u8, 80#u8, 81#u8, 45#u8, 66#u8, 50#u8, 83#u8, 66#u8, 45#u8, 49#u8,
+    54#u8, 48#u8, 47#u8, 68#u8, 71#u8, 83#u8, 84#u8, 47#u8, 118#u8, 49#u8,
+    0#u8, 0#u8, 0#u8, 20#u8, 90#u8, 80#u8, 81#u8, 45#u8, 66#u8, 50#u8, 83#u8,
+    66#u8, 45#u8, 49#u8, 54#u8, 48#u8, 47#u8, 87#u8, 79#u8, 84#u8, 83#u8,
+    47#u8, 118#u8, 49#u8, 0#u8, 0#u8, 0#u8, 27#u8, 90#u8, 80#u8, 81#u8, 45#u8,
+    66#u8, 50#u8, 83#u8, 66#u8, 45#u8, 49#u8, 54#u8, 48#u8, 47#u8, 112#u8,
+    114#u8, 117#u8, 110#u8, 101#u8, 100#u8, 45#u8, 110#u8, 111#u8, 100#u8,
+    101#u8, 47#u8, 118#u8, 49#u8, 0#u8, 0#u8, 0#u8, 11#u8, 66#u8, 76#u8, 65#u8,
+    75#u8, 69#u8, 50#u8, 115#u8, 45#u8, 50#u8, 53#u8, 54#u8
+    ]
+
 /-- [zpq_blake2_160::sign::TOP_LAYER]
     Source: 'src/sign.rs', lines 23:0-23:43 -/
 @[global_simps, irreducible]
@@ -721,6 +756,45 @@ def sign.TOP_LAYER : Result Std.Usize := do
 def sign.FORS_BYTES : Result Std.Usize := do
   let i ← params.FORS_PROOF_BYTES
   params.FORS_TREES * i
+
+/-- [zpq_blake2_160::sign::derive_secret]:
+    Source: 'src/sign.rs', lines 60:0-78:1 -/
+def sign.derive_secret
+  (key : Array Std.U8 40#usize) (mode : sign.KeyMode) (role : Std.U8)
+  (parameters : Array Std.U8 64#usize) (tag : Array Std.U8 64#usize)
+  (secret : Array Std.U8 20#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 20#usize))
+  := do
+  let mode1 := read_discriminant mode
+  let i ← lift (UScalar.cast .U8 mode1)
+  let s ← lift (Array.to_slice (Array.make 2#usize [ i, role ]))
+  let s1 ← lift (Array.to_slice parameters)
+  let s2 ← lift (Array.to_slice (Array.make 2#usize [ s, s1 ]))
+  let tag1 ← primitive.keyed_blake2b_512_into key params.KEY_LABEL s2 tag
+  let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut secret)
+  let s4 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) tag1
+      { «end» := params.N }
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  let secret1 := to_slice_mut_back s5
+  ok (tag1, secret1)
+
+/-- [zpq_blake2_160::sign::derive_secrets]:
+    Source: 'src/sign.rs', lines 40:0-56:1 -/
+def sign.derive_secrets
+  (key : Array Std.U8 40#usize) (mode : sign.KeyMode)
+  (tag : Array Std.U8 64#usize) (seed : Array Std.U8 20#usize)
+  (prf : Array Std.U8 20#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 20#usize) × (Array Std.U8
+    20#usize))
+  := do
+  let s ← lift (Array.to_slice params.PUBLISHED_PARAMETER_BLOCK)
+  let s1 ← lift (Array.to_slice (Array.make 1#usize [ s ]))
+  let parameters ← primitive.blake2b_512 s1
+  let (tag1, seed1) ← sign.derive_secret key mode 0#u8 parameters tag seed
+  let (tag2, prf1) ← sign.derive_secret key mode 1#u8 parameters tag1 prf
+  ok (tag2, seed1, prf1)
 
 /-- [zpq_blake2_160::sign::{zpq_blake2_160::sign::SigningKey}::randomizer_prefix]:
     Source: 'src/sign.rs', lines 297:4-303:5 -/
@@ -1581,44 +1655,6 @@ def sign.tree
   let (i, stopwatch3) ← traceLapsInst.lap stopwatch2
   ok ((levels1, { leaves_ns, merkle_ns, pruned_ns := i }), stopwatch3)
 
-/-- [zpq_blake2_160::sign::boxed]:
-    Source: 'src/sign.rs', lines 729:0-733:1 -/
-def sign.boxed
-  (secret : Array Std.U8 20#usize) : Result (Array Std.U8 20#usize) := do
-  let a := Array.repeat 20#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
-  let s1 ← lift (Array.to_slice secret)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  ok (to_slice_mut_back s2)
-
-/-- [zpq_blake2_160::sign::with_seeds]:
-    Source: 'src/sign.rs', lines 547:0-558:1 -/
-def sign.with_seeds
-  (mode : sign.KeyMode) (seed : Array Std.U8 20#usize)
-  (prf : Array Std.U8 20#usize) (pk_seed : Array Std.U8 20#usize) :
-  Result sign.SigningKey
-  := do
-  let public_key := Array.repeat 40#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) public_key
-      { «end» := params.N }
-  let s1 ← lift (Array.to_slice pk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let h ← hash.Hashes.new pk_seed
-  let a ← sign.boxed seed
-  let a1 ← sign.boxed prf
-  let public_key1 := index_mut_back s2
-  ok
-    {
-      mode,
-      sk_seed := a,
-      sk_prf := a1,
-      public_key := public_key1,
-      hashes := h,
-      top := (alloc.vec.Vec.new (alloc.vec.Vec (Array Std.U8 20#usize)))
-    }
-
 /-- [zpq_blake2_160::sign::root]:
     Source: 'src/sign.rs', lines 779:0-781:1 -/
 def sign.root
@@ -1661,6 +1697,66 @@ def sign.prepare_top
   let a1 := index_mut_back s2
   ok (timings, { key with mode := km, public_key := a1, top := levels },
     stopwatch1)
+
+/-- [zpq_blake2_160::sign::boxed]:
+    Source: 'src/sign.rs', lines 729:0-733:1 -/
+def sign.boxed
+  (secret : Array Std.U8 20#usize) : Result (Array Std.U8 20#usize) := do
+  let a := Array.repeat 20#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let s1 ← lift (Array.to_slice secret)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  ok (to_slice_mut_back s2)
+
+/-- [zpq_blake2_160::sign::with_seeds]:
+    Source: 'src/sign.rs', lines 547:0-558:1 -/
+def sign.with_seeds
+  (mode : sign.KeyMode) (seed : Array Std.U8 20#usize)
+  (prf : Array Std.U8 20#usize) (pk_seed : Array Std.U8 20#usize) :
+  Result sign.SigningKey
+  := do
+  let public_key := Array.repeat 40#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) public_key
+      { «end» := params.N }
+  let s1 ← lift (Array.to_slice pk_seed)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let h ← hash.Hashes.new pk_seed
+  let a ← sign.boxed seed
+  let a1 ← sign.boxed prf
+  let public_key1 := index_mut_back s2
+  ok
+    {
+      mode,
+      sk_seed := a,
+      sk_prf := a1,
+      public_key := public_key1,
+      hashes := h,
+      top := (alloc.vec.Vec.new (alloc.vec.Vec (Array Std.U8 20#usize)))
+    }
+
+/-- [zpq_blake2_160::sign::key_gen]:
+    Source: 'src/sign.rs', lines 524:0-543:1 -/
+def sign.key_gen
+  {T0 : Type _} (traceLapsInst : trace.Laps T0) (mode : sign.KeyMode)
+  (secret : Array Std.U8 40#usize) (pk_seed : Array Std.U8 20#usize)
+  (workers : Std.Usize) (stopwatch : T0) (tag : Array Std.U8 64#usize)
+  (seed : Array Std.U8 20#usize) (prf : Array Std.U8 20#usize) :
+  Result ((sign.SigningKey × trace.KeygenTrace) × (Array Std.U8 40#usize) ×
+    T0 × (Array Std.U8 64#usize) × (Array Std.U8 20#usize) × (Array Std.U8
+    20#usize))
+  := do
+  let (tag1, seed1, prf1) ← sign.derive_secrets secret mode tag seed prf
+  let secret1 ← primitive.wipe secret
+  let tag2 ← primitive.wipe tag1
+  let (secrets_ns, stopwatch1) ← traceLapsInst.lap stopwatch
+  let key ← sign.with_seeds mode seed1 prf1 pk_seed
+  let seed2 ← primitive.wipe seed1
+  let prf2 ← primitive.wipe prf1
+  let (top, key1, stopwatch2) ←
+    sign.prepare_top traceLapsInst key workers stopwatch1
+  ok ((key1, { secrets_ns, top }), secret1, stopwatch2, tag2, seed2, prf2)
 
 /-- [zpq_blake2_160::trace::{impl zpq_blake2_160::trace::Laps for zpq_blake2_160::trace::Untimed}::lap]:
     Source: 'src/trace.rs', lines 239:4-241:5 -/

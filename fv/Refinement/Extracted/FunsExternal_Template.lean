@@ -2,9 +2,10 @@
 --   charon cargo --preset=aeneas \
 --     --start-from 'zpq_blake2_160::verify::verify' \
 --     --start-from 'zpq_blake2_160::sign::sign_honest' \
---     --start-from 'zpq_blake2_160::sign::with_seeds' \
---     --start-from 'zpq_blake2_160::sign::prepare_top' \
---     --opaque 'zpq_blake2_160::primitive' --dest-file bonsai.llbc \
+--     --start-from 'zpq_blake2_160::sign::key_gen' \
+--     --opaque 'zpq_blake2_160::primitive' \
+--     --opaque 'zpq_blake2_160::sign::{core::ops::drop::Drop<zpq_blake2_160::sign::SigningKey>}' \
+--     --dest-file bonsai.llbc \
 --     -- --no-default-features --features sign --lib
 --   aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted -no-progress-bar -abort-on-error -dest . bonsai.llbc
 -- Do not edit; rerun extract.sh.
@@ -85,4 +86,22 @@ axiom primitive.KeyedPrefix.new
     Source: 'src/primitive.rs', lines 127:4-133:5 -/
 axiom primitive.KeyedPrefix.finish
   : primitive.KeyedPrefix → Slice Std.U8 → Result (Array Std.U8 64#usize)
+
+/-- [zpq_blake2_160::primitive::keyed_blake2b_512_into]:
+    Source: 'src/primitive.rs', lines 140:0-151:1 -/
+axiom primitive.keyed_blake2b_512_into
+  :
+  Array Std.U8 40#usize → Slice Std.U8 → Slice (Slice Std.U8) → Array
+    Std.U8 64#usize → Result (Array Std.U8 64#usize)
+
+/-- [zpq_blake2_160::primitive::wipe]:
+    Source: 'src/primitive.rs', lines 155:0-157:1 -/
+axiom primitive.wipe
+  {L : Std.Usize} : Array Std.U8 L → Result (Array Std.U8 L)
+
+/-- [zpq_blake2_160::sign::{impl core::ops::drop::Drop for zpq_blake2_160::sign::SigningKey}::drop]:
+    Source: 'src/sign.rs', lines 736:4-739:5
+    Visibility: public -/
+axiom sign.SigningKey.Insts.CoreOpsDropDrop.drop
+  : sign.SigningKey → Result sign.SigningKey
 

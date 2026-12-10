@@ -1,6 +1,6 @@
--- Hand-written: the external functions of the BLAKE2 boundary `src/primitive.rs`, which
--- extract.sh leaves opaque. FunsExternal_Template.lean has the declarations they replace. See
--- ../README.md.
+-- Hand-written: the external functions of the boundary `src/primitive.rs` (BLAKE2 and the wipe
+-- of a secret), which extract.sh leaves opaque. FunsExternal_Template.lean has the declarations they
+-- replace. See ../README.md.
 import Aeneas
 import Extracted.Types
 import Surface.Blake2
@@ -31,6 +31,18 @@ starts with the 20-byte seed.
 A `KeyedPrefix` value stands for the keyed BLAKE2b-512 state after the seed and a prefix: `new`
 absorbs them and `finish` continues a copy of the state with a suffix and finalizes. The
 definition of `finish` is keyed BLAKE2b-512 of the seed, the prefix and the suffix.
+
+`keyed_blake2b_512_into` is BLAKE2b-512 with a 40-byte key, of a label followed by parts, which
+the Rust function writes into the caller's `tag`. It compresses the key block before the message,
+which is keyed BLAKE2b because the message starts with the label, and it asserts that the label is
+not empty: the definition fails with an assertion for an empty label. The output does not depend
+on the content of `tag`.
+
+`wipe` overwrites a byte array with zero bytes, with writes that the compiler keeps (`zeroize`).
+The definition is the zero array.
+
+The `Drop` impl of `SigningKey` is also opaque in the extraction (`extract.sh`), and no extracted
+function calls it, so this file does not define it.
 -/
 
 namespace zpq_blake2_160
@@ -100,5 +112,19 @@ with the key, of the seed and the prefix followed by `suffix`. -/
 def primitive.KeyedPrefix.finish (self : primitive.KeyedPrefix) (suffix : Slice U8) :
     Result (Aeneas.Std.Array U8 64#usize) :=
   .ok (toArray (blake2b 64 (ofArray self.1) (ofList self.2 ++ ofSlice suffix)) (by simp))
+
+/-- [zpq_blake2_160::primitive::keyed_blake2b_512_into]: BLAKE2b-512 with the 40-byte `key`, of
+`label` followed by the concatenation of `parts`, written to `tag`. The Rust function asserts that
+`label` is not empty. -/
+def primitive.keyed_blake2b_512_into (key : Aeneas.Std.Array U8 40#usize) (label : Slice U8)
+    (parts : Slice (Slice U8)) (_tag : Aeneas.Std.Array U8 64#usize) :
+    Result (Aeneas.Std.Array U8 64#usize) :=
+  if label.length = 0 then .fail .assertionFailure
+  else .ok (toArray (blake2b 64 (ofArray key) (ofSlice label ++ ofSlices parts.val)) (by simp))
+
+/-- [zpq_blake2_160::primitive::wipe]: zero bytes in place of `secret`. -/
+def primitive.wipe {L : Usize} (_secret : Aeneas.Std.Array U8 L) :
+    Result (Aeneas.Std.Array U8 L) :=
+  .ok (Aeneas.Std.Array.repeat L 0#u8)
 
 end zpq_blake2_160

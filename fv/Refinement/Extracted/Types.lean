@@ -2,9 +2,10 @@
 --   charon cargo --preset=aeneas \
 --     --start-from 'zpq_blake2_160::verify::verify' \
 --     --start-from 'zpq_blake2_160::sign::sign_honest' \
---     --start-from 'zpq_blake2_160::sign::with_seeds' \
---     --start-from 'zpq_blake2_160::sign::prepare_top' \
---     --opaque 'zpq_blake2_160::primitive' --dest-file bonsai.llbc \
+--     --start-from 'zpq_blake2_160::sign::key_gen' \
+--     --opaque 'zpq_blake2_160::primitive' \
+--     --opaque 'zpq_blake2_160::sign::{core::ops::drop::Drop<zpq_blake2_160::sign::SigningKey>}' \
+--     --dest-file bonsai.llbc \
 --     -- --no-default-features --features sign --lib
 --   aeneas -backend lean -split-files -use-lean-modules false -subdir Extracted -no-progress-bar -abort-on-error -dest . bonsai.llbc
 -- Do not edit; rerun extract.sh.
@@ -112,6 +113,13 @@ structure trace.TreeTrace where
     Source: 'src/sign.rs', lines 499:59-499:85 -/
 @[reducible]
 def sign.tree.closure (T0 : Type _) := hash.Position
+
+/-- [zpq_blake2_160::trace::KeygenTrace]
+    Source: 'src/trace.rs', lines 157:0-162:1
+    Visibility: public -/
+structure trace.KeygenTrace where
+  secrets_ns : Std.U64
+  top : trace.TreeTrace
 
 /-- [zpq_blake2_160::trace::Untimed]
     Source: 'src/trace.rs', lines 235:0-235:26 -/
