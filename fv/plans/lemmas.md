@@ -38,7 +38,7 @@ T1, T2, T8, L6, L7, T6 and T6-B, as in [compositional finish (optional)](proof-c
 | L6 | SM-PRE at most SM-DSPR plus three times SM-TCR. | `Roadmap.L6.preAdvantage_le` | proven |
 | T6, T6-B | The game sequence with the reductions of every hop: the advantage is at most the sum of the advantages of explicit adversaries against the notions, plus the exhaustion term. | `Bonsai.T6B.advantage_le`, with `advantage_le_game2` (the key hops), `advantage_le_eventsW` (the split) and the eight bounds of the events; `ROM.T6B.standardModel` | proven for Bonsai; the parametric T6 of `Roadmap/T6.lean` is not written |
 
-The count lemmas of `Roadmap.Counts` are not yet connected to the reductions: the notions have no cap on the number of targets, and the number of challenge queries of each reduction is not stated.
+The notions have no cap on the number of targets; the count lemmas of `Roadmap.Counts` bound the targets of each reduction of T6-B against a notion with targets, in every outcome of its first stage, and the queries of the PRF adversary for K and of the ITSR adversary ([target counts](proof-compositional.md#target-counts)). `Roadmap.Wots.length_le_of_isQueryBoundP` and the bounds `Counter.isQueryBoundP_stcrRed`, `Counter.isQueryBoundP_wotsRed`, `Scheme.isQueryBoundP_udRed`, `Scheme.isQueryBoundP_tcrRed` and `Scheme.isQueryBoundP_preRed` (`Roadmap/WotsCounts.lean`) carry a bound on the signing queries of an adversary of T8 or T2 to the targets of its reductions. The function queries of the PRF adversaries for SK.seed and SK.prf are not bounded.
 
 ## Probability lemmas (Bonsai)
 

@@ -57,6 +57,7 @@ fv/
     T2.lean                  -- T2: `Scheme.advantage_le`
     T8.lean                  -- the WOTS+C layer (`Counter`, `Counter.Lawful`), its game, and the adversaries against S-TCR(Prop) and WOTS-TW
     T8Proof.lean             -- T8: `Counter.advantage_le`
+    WotsCounts.lean          -- the challenge queries of the reductions of T8 and T2, per signing query of the adversary
     L6.lean                  -- L6: SM-PRE from SM-DSPR and SM-TCR, the case of L7 without opening
     L7.lean                  -- L7: T-openPRE from SM-DSPR and SM-TCR: `openPreAdvantage_le`
     T6.lean                  -- planned, header only: T6 (compositional finish)
@@ -122,7 +123,9 @@ fv/
     T6BFors.lean, T6BForsSign.lean, T6BForsWin.lean -- the T-openPRE adversary `redOpen`; `prEvent_unrevealed_le'` and its bound through L7
     T6BAssembly.lean         -- the bounds of the events added: `advantage_le_of`
     T6BMain.lean             -- T6-B: `bound`, `advantage_le`, with the table of hops, terms and adversaries
-    T6BCountsScope.lean, T6BCounts.lean, T6BCountsOpen.lean -- the targets of the SM-TCR and T-openPRE adversaries are at most q4 to q8
+    T6BCountsScope.lean, T6BCounts.lean, T6BCountsOpen.lean -- the targets of the SM-TCR, T-openPRE and SM-PRE-with-uniform-targets adversaries are at most q4 to q8 and q_sib
+    T6BCountsWots.lean       -- the WOTS+C term: q_G instances and S-TCR targets, q2 SM-UD and SM-PRE targets, q3 SM-TCR targets
+    T6BQueries.lean          -- the PRF adversary for K makes at most qK queries, the ITSR adversary at most qs
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations

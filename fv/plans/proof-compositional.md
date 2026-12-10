@@ -2,7 +2,7 @@
 
 Part of the [formal verification plan](../PLAN.md). Read with: [proof-direct.md](proof-direct.md), [assumptions.md](assumptions.md), `fv/sphincs-roadmap.typ`.
 
-T6-B is T6 with the departures of [Bonsai departures](review-guide.md#bonsai-departures). Its statement is the sum of the right-hand column of the table in [the game sequence](proof-direct.md#the-game-sequence), as a per-adversary inequality in the standard model: for every hash family $H$ and every forger $\mathcal A$, explicit adversaries $\mathcal B_i = R_i(\mathcal A)$ satisfy $\mathrm{Adv}_H(\mathcal A) \le \sum_i \mathrm{Adv}_{i,H}(\mathcal B_i) + \Pr[\text{exhaustion}]$, with the challenge queries of each $\mathcal B_i$ bounded by its count. T6-B is proven in this form (`Bonsai.T6B.advantage_le`); the counts are proven for five of the adversaries ([what remains](#what-remains)). The adversaries must be explicit: for a fixed hash family, an adversary that is only claimed to exist can have advantage 1.
+T6-B is T6 with the departures of [Bonsai departures](review-guide.md#bonsai-departures). Its statement is the sum of the right-hand column of the table in [the game sequence](proof-direct.md#the-game-sequence), as a per-adversary inequality in the standard model: for every hash family $H$ and every forger $\mathcal A$, explicit adversaries $\mathcal B_i = R_i(\mathcal A)$ satisfy $\mathrm{Adv}_H(\mathcal A) \le \sum_i \mathrm{Adv}_{i,H}(\mathcal B_i) + \Pr[\text{exhaustion}]$, with the challenge queries of each $\mathcal B_i$ bounded by its count. T6-B is proven in this form (`Bonsai.T6B.advantage_le`), and the targets of every adversary against a notion with targets are at most its count ([target counts](#target-counts)). The adversaries must be explicit: for a fixed hash family, an adversary that is only claimed to exist can have advantage 1.
 
 T7-B (compositional) substitutes a generic bound for each term:
 
@@ -36,7 +36,7 @@ Every statement is in the standard model, for an arbitrary hash family, and has 
 | The split | a win of `game3` is one of nine events; with a full WOTS+C forgery as the one-time signature event and one exhaustion term, `Bonsai.T6B.prEvent_game3_le_exhausted` | `Bonsai.T6B.advantage_le_events`, `advantage_le_eventsW` |
 | The eight reductions | each event but the exhausted search is bounded by the advantage of an explicit adversary against its notion ([the reductions](#the-reductions)) | `prEvent_covered_le`, `prEvent_treeColl_le`, `prEvent_sibling_le`, `prEvent_rootsColl_le`, `prEvent_otsKeyColl_le`, `prEvent_leafColl_le`, `prEvent_wotsForge_le`, `prEvent_unrevealed_le'` |
 | **T6-B** | for every hash family, key mode and adversary, the advantage is at most `Bonsai.T6B.bound` | `Bonsai.T6B.advantage_le`; as `Surface.Statements.StandardModel`: `ROM.T6B.standardModel`, `t6b_custody` and `t6b_regular` in `Audit.lean` |
-| Target counts | the targets of the SM-TCR adversaries are at most $q_4$, $q_5$, $q_6$, $q_7$ and those of the T-openPRE adversary at most $q_8$ | `Bonsai.T6B.Counts.length_targets_treeColl_run` and its four companions |
+| Target counts | the targets of each adversary against a notion with targets are at most its count of Table 2; the PRF adversary for K makes at most $q_K = 2$ function queries and the ITSR adversary at most $q_s$ ITSR queries | [target counts](#target-counts) |
 | The constant | the sum of the classical constants of the terms, $c = \tfrac{153}{8} + 2^{-160}$ (custody) and $c = \tfrac{81}{4} + 2^{-160}$ (regular), with $c_0 = 1$; about 155.74 and 155.66 bits | `Numerics.Num3C`, arithmetic only |
 
 ### The WOTS part
@@ -77,20 +77,45 @@ Each adversary has a first stage without the public seed and a second stage that
 | --- | --- | --- | --- |
 | `CoveredEv` | `redItsr` | no stages: it answers a signing query with the randomizer of its ITSR oracle, kept by message, and the rest of `sign` | `Bonsai/T6BItsr.lean` |
 | `TreeCollEv`, `RootsCollEv`, `OtsKeyCollEv`, `LeafCollEv` | `redTreeColl`, `redRootsColl`, `redOtsKeyColl`, `redLeafColl`, all `plantRed` of a member | the honest structure of all positions with a placeholder seed, each call read back from its bytes: a call of the member is a challenge, asked once, and every other call of F, G, H or T a collection query | `Bonsai/SeedSim.lean`, `StageRun.lean`, `T6BPlant.lean`, `T6BColl.lean` |
-| `SiblingEv` | `redSibling` | a uniform target at every address; the targets are the first 20 bytes of the table of derived siblings | `Bonsai/T6BSib.lean` |
-| `WotsForgeEv` | `redWots` | three passes over all positions, layer 0 first: the signing oracle of the WOTS+C game at each position, for the node that the key signs, with H, T and the FORS leaves through the collection oracle | `Bonsai/T6BWots*.lean` |
+| `SiblingEv` | `redSibling` | a uniform target at each derived sibling of a built tree (`sibAddrs mode`: $q_{\text{sib}}$ addresses for a regular key, none for a custody key); the targets are the first 20 bytes of the table of derived siblings | `Bonsai/T6BSib.lean` |
+| `WotsForgeEv` | `redWots` | three passes over the one-time keys of the hypertree, layer 0 first: the signing oracle of the WOTS+C game at each key, for the node that the key signs, with H, T and the FORS leaves through the collection oracle | `Bonsai/T6BWots*.lean` |
 | `UnrevealedEv` | `redOpen` | a challenge at every FORS leaf address; the second stage signs in two passes and opens the eighteen targets of a digest only when signing succeeds | `Bonsai/T6BFors*.lean` |
 
 `Bonsai.SeedSim` is the congruence of the honest computations across two public seeds. The reduction to the WOTS+C game is exact on the keys without an exhausted counter search, because the signing oracle of the game gives no public key when its search fails; this is why the bound has the exhaustion term `Bonsai.T6B.exhaustion H mode`, the probability over the public seed and the tables that some one-time key at a leaf of a built slice has an exhausted search. It does not depend on the adversary (`prEvent_anyExhausted`).
 
+### Target counts
+
+In every outcome of its first stage, each adversary of the bound against a notion with targets asks at most as many targets as its count of Table 2 at Bonsai's parameters ([review-guide.md](review-guide.md#target-counts)), in both key modes. The statements are in `Bonsai.T6B.Counts`.
+
+| Term | Adversary | Count | Lean |
+| --- | --- | --- | --- |
+| A-TCR-H, A-TCR-T18, A-TCR-T53, A-TCR-F at the FORS leaves | `redTreeColl`, `redRootsColl`, `redOtsKeyColl`, `redLeafColl` | $q_4$, $q_5$, $q_6$, $q_7$ | `length_targets_treeColl_run` and its three companions |
+| A-FORS-SK (T-openPRE) | `redOpen` | $q_8$ | `length_targets_open_run` |
+| A-PREU-H | `redSibling` | $q_{\text{sib}} = 7 + 2^9 + 2^{16}$; none for a custody key | `length_targets_sibling_run` |
+| the game of WOTS+C | `redWots` | $q_G$ instances | `length_signed_wots_run` |
+| A-STCR-G | `stcrRed` of `redWots` | $q_G$ | `length_targets_stcr_run` |
+| A-UD-F, A-PRE-F | `udRed k` and `preRed` of `wotsRed` of `redWots` | $q_2$ | `length_targets_ud_run`, `length_targets_pre_run` |
+| A-TCR-F in the chains | `tcrRed` of `wotsRed` of `redWots` | $q_3$ | `length_targets_tcr_run` |
+
+- **The one-time keys.** The first stage of `redWots` asks the signing oracle at the keys of the hypertree only (`Counts.InHypertree`: the tree below $2^{24}$, $2^{16}$ or 1 by layer and the leaf below $2^{\text{height}}$), each at most once through its memo, so it makes at most $q_G = 2^{32} + 2^{24} + 2^{16}$ signing queries on every path (`isQueryBoundP_redWots`). The forgeries that the extraction produces are at positions of a path, which are keys of the hypertree, and signing reads the chain ends of keys only, so the reduction is exact as before. For a regular key the passes also ask the keys outside the built slices. The honest structure of a regular key reads only the keys whose leaf and the leaves above it are in the built slices, $2^{23} + 2^{16} + 2^9$ of them; the count $q_G$ of Table 2 holds without that restriction, in both modes.
+- **T8 and T2** (`Roadmap/WotsCounts.lean`). `stcrRed` answers a signing query with one challenge of S-TCR(Prop), `wotsRed` with at most one signing query of WOTS-TW, `udRed k` and `preRed` with at most one challenge per chain, and `tcrRed` with at most $\mathit{steps} = 7$ challenges per chain. A first stage with at most $d$ signing queries on every path (VCVio's `IsQueryBoundP`) gives at most $d$, $d$, $53 d$, $53 d$ and $53 \cdot 7 \cdot d$ challenge queries, and each challenge oracle records one target per query (`length_le_of_isQueryBoundP`).
+- **The derived siblings.** A preimage of a derived sibling is at the sibling of a tree whose leaves in the layers above are in the live slice: the residual event `siblingPreimage` keeps that liveness. These addresses (`IsSibAddr`, `sibSet`) are the seven siblings of the top tree and one in each of the $2^9$ built trees of layer 1 and the $2^{16}$ built trees of layer 0. For a custody key the first stage asks no target, so the term A-PREU-H is 0 (`Bonsai.T6B.preUAdvantage_sibling_custody`); the bound keeps it for both modes.
+
+**Query counts.** Uniform sampling is not counted.
+
+| Adversary | Queries | Count | Lean |
+| --- | --- | --- | --- |
+| `redK` | function queries of A-PRF-K | $q_K = 2$: the derivations of SK.seed and SK.prf | `Bonsai.T6B.isQueryBoundP_redK` |
+| `redItsr` | ITSR queries | $q_s$ for an adversary with at most $q_s$ signing queries: one randomizer per message, kept | `Bonsai.T6B.isQueryBoundP_redItsr`; for `Surface.Games.Adversary.QueryBound`, `ROM.T6B.isQueryBoundP_redItsr` |
+| `redSeed` | function queries of A-PRF-SEED | not stated | — |
+| `redPrf` | function queries of the PRF of SK.prf | not stated | — |
+
+- The ITSR game of the standard model has no oracle for D: `redItsr` evaluates D itself. These evaluations are not queries of the notion and are not counted.
+- The function queries of `redSeed` are the signer's derivations of one-time and FORS secrets at the public seed. Key generation and every signing query recompute the secrets of the trees they read, so the number of queries counted with repetition grows with the number of signing queries; their inputs are secrets of the hypertree, at most $q_1$ distinct ones.
+- The function queries of `redPrf` are the randomizer candidates and the derived siblings. A custody key accepts the first candidate: one per signing query. A regular key draws candidates until the position of the digest is live, at most $2^{32}$ per signing query (the fuel of the search) and about 512 in expectation; the derived siblings are at most $q_{\text{sib}}$ distinct inputs, recomputed by key generation and by every signing query.
+
 ## What remains
 
-**Target counts.** Three counts are not those of Table 2, and the others are not stated:
-
-- `redWots` asks its signing oracle at every position, $3 \cdot 2^{64}$ instances, not at the $q_G < 2^{33}$ one-time keys of the hypertree; the targets of the S-TCR(Prop), SM-UD, SM-TCR and SM-PRE adversaries of the WOTS+C term grow with it ($q_G$, $q_2$, $q_3$).
-- `redSibling` asks a target at every address, $7 \cdot 2^{168}$ targets (`length_targets_sibling_run`), not $q_{\text{sib}}$.
-- The numbers of queries of `redItsr` ($q_s$) and of the three PRF adversaries ($q_K$, $q_1$, the randomizer candidates) are not stated; they depend on the queries of the adversary.
-
-A variant of `redWots` and of `redSibling` restricted to the positions and the sibling addresses of the hypertree would have the counts of Table 2. The advantages in T6-B do not depend on the counts; the counts matter where a bound on a notion depends on the number of targets.
+**Query counts.** The function queries of `redSeed` and `redPrf` are not bounded in Lean ([target counts](#target-counts)). A bound by the number of distinct inputs ($q_1$, and $q_{\text{sib}}$ plus the candidates) needs a statement that every routed call of key generation and of signing is at a secret or a sibling of the hypertree; a bound with repetition needs the number of routed calls of one signature.
 
 **T7-B is deferred.** Classically it would restate the direct finish with a worse constant: about 155.7 bits ($c \approx 19.1$ and $20.3$, `Numerics.Num3C`) against the 158.91 and 158.51 bits of the proven shared-budget finish. T6-B is the part with lasting value: it has the shape of the literature, and a quantum statement takes the generic bounds as hypotheses. B1, B2, B4 and B5 are not started. They cannot be stated against the notions as they are: each notion of `Surface/Notions.lean` is an experiment for one fixed hash family `H : Hashes Id` and evaluates `H` as a function, so no query count bounds a second stage. A generic bound needs either the notions and the reductions written over a hash oracle, or a probability measure on hash families (an infinite product over the countable type `Point`) with a transfer from the lazily sampled oracle of `Surface/Games.lean`; both change `Surface/Notions.lean`, and the first is recorded as an option in [open-items.md](open-items.md). `ROM.T7B.experiment_eq_simulateQ` relates the experiments for one table. B4 and the multi-target DSPR of B5 have no proven classical constant in the sources (RB-B4, RB-B5).
