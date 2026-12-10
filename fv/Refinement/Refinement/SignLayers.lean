@@ -447,6 +447,7 @@ theorem xmssSig_read_of_take_eq (l l' : List U8) (n : Nat) (layer : Fin 3)
   · apply Vector.ext
     intro j hj
     rw [Vector.getElem_ofFn, Vector.getElem_ofFn]
+    have hj' : j < 53 := hj
     exact nodeAt_of_take_eq l l' n _ h (by simp only [counterBytes, nodeBytes]; omega)
   · apply Vector.ext
     intro j hj

@@ -1,4 +1,5 @@
 import Surface.Spec.Hash
+import Surface.Spec.Merkle
 
 /-!
 # Signature layout
@@ -9,6 +10,17 @@ Plan: spec section 7; spec section 1.1 (the public key).
 
 `Signature.encode` writes the fields in order. `Signature.decode` reads each field at its offset
 in the table of spec section 7 and accepts exactly the byte strings of 7,812 bytes.
+
+The sizes of the fields are the parameters of `Params.lean`: `forsTrees` proofs with `forsHeight`
+siblings each, and `chains` chain values and `height layer` siblings in each layer.
+
+This file holds the definitions. That decoding inverts encoding is proven in `Bonsai/Codec.lean`,
+in the namespace `Bonsai.SpecLemmas`:
+
+- `Signature.decode_encode`: `Signature.decode sig.encode = some sig`;
+- `PublicKey.decode_encode`: `PublicKey.decode pk.encode = some pk`;
+- `Signature.size_encode` and `PublicKey.size_encode`: the encodings have `signatureBytes` and
+  `publicKeyBytes` bytes.
 -/
 
 namespace Surface.Spec
@@ -16,28 +28,28 @@ namespace Surface.Spec
 /-- One FORS proof, 220 bytes: the revealed secret, then its ten siblings from leaf to root. -/
 structure ForsProof where
   secret : Node
-  path : Vector Node 10
+  path : AuthPath forsHeight
   deriving DecidableEq
 
 /-- The part of a signature for one layer with trees of height `h`: the four-byte counter, the 53
 chain values, then the authentication path of `h` siblings from leaf to root. -/
 structure XmssSig (h : Nat) where
   counter : UInt32
-  chains : Vector Node 53
-  path : Vector Node h
+  chains : Vector Node chains
+  path : AuthPath h
   deriving DecidableEq
 
 /-- A signature: the randomizer R, eighteen FORS proofs, then the three layers from the bottom. -/
 structure Signature where
   R : Node
-  fors : Vector ForsProof 18
+  fors : Vector ForsProof forsTrees
   layer0 : XmssSig (height 0)
   layer1 : XmssSig (height 1)
   layer2 : XmssSig (height 2)
   deriving DecidableEq
 
 /-- The one-time counters of a signature, from layer 0. -/
-def Signature.counters (sig : Signature) : Vector UInt32 3 :=
+def Signature.counters (sig : Signature) : Vector UInt32 numLayers :=
   #v[sig.layer0.counter, sig.layer1.counter, sig.layer2.counter]
 
 /-! ## Encoding -/
@@ -68,7 +80,7 @@ def ForsProof.read (data : Bytes) (offset : Nat) : ForsProof :=
 
 /-- The fields of layer `layer` in the signature bytes `data`: the counter and the chain values
 from `offsetOts layer`, and the path from `offsetPath layer`. -/
-def XmssSig.read (data : Bytes) (layer : Fin 3) : XmssSig (height layer) :=
+def XmssSig.read (data : Bytes) (layer : Fin numLayers) : XmssSig (height layer) :=
   { counter := be32At data (offsetOts layer)
     chains := Vector.ofFn fun i => nodeAt data (offsetOts layer + counterBytes + nodeBytes * i)
     path := Vector.ofFn fun j => nodeAt data (offsetPath layer + nodeBytes * j) }

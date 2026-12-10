@@ -62,7 +62,7 @@ def forsSecret (H : Hashes m) (k : Seeds) (p : Position) (x : Nat) : m Node :=
 /-- The root of FORS tree `t` of the FORS instance at `p`, and the ten siblings, from leaf to
 root, of its leaf `index`. -/
 def forsTree (H : Hashes m) (k : Seeds) (p : Position) (t index : Nat) :
-    m (Node × Vector Node 10) :=
+    m (Node × AuthPath forsHeight) :=
   subtree
     (leafAt := fun x => do forsLeaf H k.S p x (← forsSecret H k p x))
     (hashParent := forsParent H k.S p)
@@ -73,8 +73,8 @@ def forsTree (H : Hashes m) (k : Seeds) (p : Position) (t index : Nat) :
 tree `t`, the secret at absolute index `1024·t + indices[t]` and its ten siblings. The public key
 is T at type 4 of the eighteen roots in order. -/
 def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : ForsIndices) :
-    m (Node × Vector ForsProof 18) := do
-  let trees ← Vector.ofFnM fun t : Fin 18 => do
+    m (Node × Vector ForsProof forsTrees) := do
+  let trees ← Vector.ofFnM fun t : Fin forsTrees => do
     let (root, path) ← forsTree H k p t indices[t]
     let secret ← forsSecret H k p (2 ^ forsHeight * t + indices[t])
     return (root, ({ secret, path } : ForsProof))
@@ -86,22 +86,22 @@ def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : ForsIndices) :
 /-- The digits that the counter `c` gives for the node `V` under the one-time key at `p`, if the
 digit hash has a zero leading bit and digit sum 232. -/
 def otsAttempt (H : Hashes m) (S : Node) (p : Position) (V : Node) (c : UInt32) :
-    m (Option (Vector Nat 53)) := do
+    m (Option (Vector Nat chains)) := do
   let G ← digitHash H S p V c
   return if qualifies G then some (digits G) else none
 
 /-- The smallest qualifying counter of the one-time key at `p` for the node `V`, with its
 digits (spec section 5, "One counter per one-time key"). -/
 def otsCounter (H : Hashes m) (S : Node) (p : Position) (V : Node) :
-    m (Option (UInt32 × Vector Nat 53)) :=
+    m (Option (UInt32 × Vector Nat chains)) :=
   smallestCounter (otsAttempt H S p V)
 
 /-- The one-time signature of the node `V` under the key at `p`: the smallest qualifying counter,
 and each chain secret advanced by its digit. -/
 def otsSign (H : Hashes m) (k : Seeds) (p : Position) (V : Node) :
-    m (Option (UInt32 × Vector Node 53)) := do
+    m (Option (UInt32 × Vector Node chains)) := do
   let some (counter, digits) ← otsCounter H k.S p V | return none
-  let values ← Vector.ofFnM fun i : Fin 53 => otsChainValue H k p i digits[i]
+  let values ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i digits[i]
   return some (counter, values)
 
 /-- One layer of a signature: the one-time signature of `V` under the key at `p` and the
@@ -119,7 +119,7 @@ the layer of `p`. The node is computed by `forsSign` and `xmssTree`, the functio
 uses, with every FORS index and the leaf set to zero. -/
 def signedNode (H : Hashes m) (k : Seeds) (p : Position) : m Node :=
   match p.layer with
-  | 0 => (·.1) <$> forsSign H k p (Vector.replicate 18 0)
+  | 0 => (·.1) <$> forsSign H k p (Vector.replicate forsTrees 0)
   | 1 => xmssRoot H k 0 (p.tree <<< (height 1).toUInt32 ||| p.leaf)
   | 2 => xmssRoot H k 1 (p.tree <<< (height 2).toUInt32 ||| p.leaf)
 
@@ -137,7 +137,7 @@ structure SignDetail where
   forsPublicKey : Node
   /-- The roots of the trees on the path, from layer 0. The one-time key of the next layer signs
   each of the first two, and the last is `PK.root`. -/
-  layerRoots : Vector Node 3
+  layerRoots : Vector Node numLayers
   signature : Signature
 
 /-- Signs the message `M` (spec section 5), keeping the intermediate values. `none` if the

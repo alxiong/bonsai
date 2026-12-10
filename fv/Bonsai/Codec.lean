@@ -188,18 +188,18 @@ theorem size_concatNodes (nodes : Array Node) : (concatNodes nodes).size = 20 * 
 
 /-- A FORS proof is 220 bytes. -/
 theorem ForsProof.size_encode (proof : ForsProof) : proof.encode.size = forsProofBytes := by
-  simp [ForsProof.encode, size_concatNodes, Sizes.forsProofBytes_val]
+  simp [ForsProof.encode, size_concatNodes, Sizes.forsProofBytes_val, forsHeight]
 
 /-- A layer with trees of height `h` is `1,064 + 20·h` bytes. -/
 theorem XmssSig.size_encode {h : Nat} (layer : XmssSig h) :
     layer.encode.size = otsBytes + 20 * h := by
-  simp [XmssSig.encode, size_concatNodes, size_be32, Sizes.otsBytes_val]
+  simp [XmssSig.encode, size_concatNodes, size_be32, Sizes.otsBytes_val, chains]
   omega
 
 /-- A signature is 7,812 bytes. -/
 theorem Signature.size_encode (sig : Signature) : sig.encode.size = signatureBytes := by
   simp [Signature.encode, XmssSig.size_encode, size_flatMap_uniform _ _ ForsProof.size_encode,
-    Sizes.otsBytes_val, Sizes.forsProofBytes_val, Sizes.signatureBytes_val, height]
+    Sizes.otsBytes_val, Sizes.forsProofBytes_val, Sizes.signatureBytes_val, height, forsTrees]
 
 /-- A public key is 40 bytes. -/
 theorem PublicKey.size_encode (pk : PublicKey) : pk.encode.size = publicKeyBytes := by
@@ -243,7 +243,7 @@ theorem XmssSig.readsAt_path {h : Nat} (layer : XmssSig h) (j : Nat) (hj : j < h
   have h := ((readsAt_self (concatNodes layer.path.toArray)).append_right
     (be32 layer.counter ++ concatNodes layer.chains.toArray)).trans
     (readsAt_concatNodes layer.path.toArray j (by simpa using hj)) rfl
-  simpa [XmssSig.encode, size_be32, size_concatNodes, Sizes.otsBytes_val] using h
+  simpa [XmssSig.encode, size_be32, size_concatNodes, Sizes.otsBytes_val, chains] using h
 
 /-- The randomizer is at offset 0 of a signature. -/
 theorem Signature.readsAt_R (sig : Signature) : ReadsAt sig.encode offsetR sig.R.toArray :=
@@ -266,7 +266,7 @@ theorem Signature.readsAt_layer0 (sig : Signature) :
     (sig.R.toArray ++ sig.fors.toArray.flatMap ForsProof.encode)).append_left
     sig.layer1.encode).append_left sig.layer2.encode
   simpa [Signature.encode, size_flatMap_uniform _ _ ForsProof.size_encode,
-    Sizes.forsProofBytes_val, Sizes.offsetOts_val] using h
+    Sizes.forsProofBytes_val, Sizes.offsetOts_val, forsTrees] using h
 
 /-- Layer 1 is at offset 5,204 of a signature. -/
 theorem Signature.readsAt_layer1 (sig : Signature) :
@@ -276,7 +276,7 @@ theorem Signature.readsAt_layer1 (sig : Signature) :
     sig.layer2.encode
   simpa [Signature.encode, size_flatMap_uniform _ _ ForsProof.size_encode,
     Sizes.forsProofBytes_val, XmssSig.size_encode, Sizes.otsBytes_val, height,
-    Sizes.offsetOts_val] using h
+    Sizes.offsetOts_val, forsTrees] using h
 
 /-- Layer 2 is at offset 6,428 of a signature. -/
 theorem Signature.readsAt_layer2 (sig : Signature) :
@@ -286,7 +286,7 @@ theorem Signature.readsAt_layer2 (sig : Signature) :
       ++ sig.layer1.encode)
   simpa [Signature.encode, size_flatMap_uniform _ _ ForsProof.size_encode,
     Sizes.forsProofBytes_val, XmssSig.size_encode, Sizes.otsBytes_val, height,
-    Sizes.offsetOts_val] using h
+    Sizes.offsetOts_val, forsTrees] using h
 
 /-! ## Decoding an encoding -/
 

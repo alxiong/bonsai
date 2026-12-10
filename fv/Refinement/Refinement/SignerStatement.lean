@@ -141,7 +141,7 @@ def SignedNodeRefines : Prop :=
         sign.tree laps signer key workers stopwatch = Result.ok ((levels, trace), stopwatch') ∧
         rootOf levels = some root ∧
         node root = (signedNode Hashes.blake2 (seedsOf signer)
-          (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
+          (position ⟨key.layer.val + 1, by show _ < 3; omega⟩ (u32 key.tree))).run)
 
 /-! ## The full signer -/
 

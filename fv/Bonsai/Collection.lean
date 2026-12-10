@@ -78,6 +78,7 @@ theorem address_layer_tree {p p' : Position} {ty ty' : AddrType} {a b c a' b' c'
   constructor
   · have h1 := congrArg UInt8.toNat hl
     simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat'] at h1
+    have hn : numLayers = 3 := rfl
     apply Fin.ext
     omega
   · have h1 := congrArg UInt64.toNat ht

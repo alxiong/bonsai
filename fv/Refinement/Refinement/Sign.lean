@@ -166,6 +166,7 @@ theorem sign_found_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sig
     refine ⟨hR, ?_, hr0, hr1, hr2⟩
     apply Vector.ext
     intro t ht
+    have ht18 : t < 18 := ht
     obtain ⟨hsec, hsib⟩ := hproofs t ht
     have hidx : (forsIndices D)[t] = digest.fors_leaves.val[t]!.val := by
       rw [hdig.1 t ht, forsIndices, Vector.getElem_ofFn]
@@ -178,6 +179,7 @@ theorem sign_found_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRel sig
       rfl
     · apply Vector.ext
       intro j hj
+      have hj10 : j < 10 := hj
       rw [Vector.getElem_ofFn, forsTree_path k _ t _ j hlt hj, hidx]
       show nodeAt (ofList out'.val) (20 + 220 * t + 20 * (1 + j)) = _
       rw [Nat.add_assoc, hF _ (by omega)]

@@ -57,7 +57,7 @@ def otsChainValue (H : Hashes m) (k : Seeds) (p : Position) (index step : Nat) :
 /-- The public key of the one-time key at `p`, a leaf of the hypertree: each of the 53 secrets
 advanced through seven chain steps, and the chain ends hashed in order with T at type 1. -/
 def otsLeaf (H : Hashes m) (k : Seeds) (p : Position) : m Node := do
-  let ends ← Vector.ofFnM fun i : Fin 53 => otsChainValue H k p i chainSteps
+  let ends ← Vector.ofFnM fun i : Fin chains => otsChainValue H k p i chainSteps
   otsPublicKey H k.S p ends
 
 /-! ## Trees (item 3) -/
@@ -78,7 +78,7 @@ def xmssTree (H : Hashes m) (k : Seeds) (p : Position) : m (Node × AuthPath (he
     (height p.layer)
 
 /-- The root of tree `tree` of layer `layer`. -/
-def xmssRoot (H : Hashes m) (k : Seeds) (layer : Fin 3) (tree : UInt32) : m Node :=
+def xmssRoot (H : Hashes m) (k : Seeds) (layer : Fin numLayers) (tree : UInt32) : m Node :=
   (·.1) <$> xmssTree H k { layer, tree, leaf := 0 }
 
 /-! ## Key generation -/

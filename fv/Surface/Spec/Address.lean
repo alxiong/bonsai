@@ -59,7 +59,7 @@ def Address.encode (A : Address) : Bytes :=
 /-- One leaf of one tree of the hypertree: the place of a one-time key and, at layer 0, of a FORS
 instance. -/
 structure Position where
-  layer : Fin 3
+  layer : Fin numLayers
   tree : UInt32
   leaf : UInt32
   deriving DecidableEq, Repr
@@ -71,7 +71,7 @@ abbrev HypertreeIndex := UInt32
 
 /-- **Position** (spec section 3): at layer `layer` with height `h`, the index `J` names tree
 `J >> h` and leaf `J mod 2^h`. -/
-def position (layer : Fin 3) (J : HypertreeIndex) : Position :=
+def position (layer : Fin numLayers) (J : HypertreeIndex) : Position :=
   { layer
     tree := J >>> (height layer).toUInt32
     leaf := J % (1 <<< (height layer).toUInt32) }

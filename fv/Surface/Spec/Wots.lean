@@ -27,7 +27,7 @@ def isLeadingBitZero (G : Node) : Bool := bits G.toArray 0 leadingZeroBits == 0
 def digit (G : Node) (i : Nat) : Nat := bits G.toArray (leadingZeroBits + digitBits * i) digitBits
 
 /-- The 53 digits of G: bits [1, 160) in order, three bits each. -/
-def digits (G : Node) : Vector Nat 53 := Vector.ofFn fun i => digit G i
+def digits (G : Node) : Vector Nat chains := Vector.ofFn fun i => digit G i
 
 /-- The two conditions on a digit hash: the leading bit is zero and the digits sum to 232. -/
 def qualifies (G : Node) : Bool := isLeadingBitZero G && (digits G).sum == digitSum
@@ -78,7 +78,7 @@ chain 3     secret --F--> value --F--> value --F--> end 3 --+
 
 `ends[i]` is the end of chain `i`. One call of T, at the address of type 1 with words
 (leaf, 0, 0), hashes the ends in the order of their chains. -/
-def otsPublicKey (H : Hashes m) (S : Node) (p : Position) (ends : Vector Node 53) : m Node :=
+def otsPublicKey (H : Hashes m) (S : Node) (p : Position) (ends : Vector Node chains) : m Node :=
   H.T S p.otsPublicKey ends.toArray
 
 end Surface.Spec

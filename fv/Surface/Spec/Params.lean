@@ -31,14 +31,14 @@ abbrev grindBits : Nat := 0
 abbrev numLayers : Nat := 3
 
 /-- Height of the XMSS trees at each layer. Layer 0 is the bottom layer and layer 2 the top. -/
-abbrev height : Fin 3 → Nat
+abbrev height : Fin numLayers → Nat
   | 0 => 8
   | 1 => 8
   | 2 => 16
 
 /-- Height of the subtree that a regular key builds in each tree of a layer: 128, 128 and 512
 leaves. -/
-abbrev liveHeight : Fin 3 → Nat
+abbrev liveHeight : Fin numLayers → Nat
   | 0 => 7
   | 1 => 7
   | 2 => 9
@@ -139,7 +139,7 @@ def otsBytes : Nat := counterBytes + chains * nodeBytes
 
 /-- Bytes of the part of a signature for one layer, a one-time signature and one sibling for each
 level of the tree: 1,224 bytes in layers 0 and 1, and 1,384 bytes in layer 2. -/
-def layerBytes (layer : Fin 3) : Nat := otsBytes + height layer * nodeBytes
+def layerBytes (layer : Fin numLayers) : Nat := otsBytes + height layer * nodeBytes
 
 /-- Bytes of a signature, `20 + 18 × 220 + 3 × 1,064 + 32 × 20`: 7,812 bytes. The parts are the
 randomizer R, the FORS proofs, the one-time signatures and the 32 siblings of the three
@@ -157,13 +157,13 @@ def offsetFors : Nat := offsetR + nodeBytes
 /-- Offset of the counter of each layer in a signature: 3,980, 5,204 and 6,428. Layer 0 follows
 the FORS proofs, and each later layer follows the layer below it. The 53 chain values follow the
 counter. -/
-def offsetOts : Fin 3 → Nat
+def offsetOts : Fin numLayers → Nat
   | 0 => offsetFors + forsTrees * forsProofBytes
   | 1 => offsetFors + forsTrees * forsProofBytes + layerBytes 0
   | 2 => offsetFors + forsTrees * forsProofBytes + layerBytes 0 + layerBytes 1
 
 /-- Offset of the authentication path of each layer in a signature: 5,044, 6,268 and 7,492. The
 path follows the one-time signature of its layer. -/
-def offsetPath (layer : Fin 3) : Nat := offsetOts layer + otsBytes
+def offsetPath (layer : Fin numLayers) : Nat := offsetOts layer + otsBytes
 
 end Surface.Spec

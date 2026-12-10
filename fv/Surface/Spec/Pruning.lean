@@ -35,14 +35,14 @@ def acceptsPosition (mode : Mode) (J : HypertreeIndex) : Bool :=
 
 /-- Height of the subtree that a key of mode `mode` builds in each tree of a layer: the live
 height for regular and the full height for custody. -/
-def builtHeight (mode : Mode) (layer : Fin 3) : Nat :=
+def builtHeight (mode : Mode) (layer : Fin numLayers) : Nat :=
   match mode with
   | .regular => liveHeight layer
   | .custody => height layer
 
 /-- Whether leaf `leaf` of a tree at layer `layer` is in the slice that a regular key builds:
 leaves 0 to 127 in layers 0 and 1, and leaves 0 to 511 in layer 2. -/
-def inLiveSlice (layer : Fin 3) (leaf : UInt32) : Bool := leaf.toNat < 2 ^ liveHeight layer
+def inLiveSlice (layer : Fin numLayers) (leaf : UInt32) : Bool := leaf.toNat < 2 ^ liveHeight layer
 
 /-! ## Derived siblings -/
 

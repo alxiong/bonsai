@@ -451,7 +451,7 @@ theorem logs_forsSign (p : Position) (indices : Vector ℕ 18)
     rintro ⟨root, path⟩ hroot
     have hx : 2 ^ forsHeight * t.val + indices[t] < 18 * 2 ^ forsHeight := by
       have hi := hidx t
-      have := t.isLt
+      have : t.val < 18 := t.isLt
       have f : forsHeight = 10 := rfl
       rw [f] at hi ⊢
       omega

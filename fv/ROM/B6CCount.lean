@@ -414,7 +414,7 @@ theorem forsTree_within {k : Seeds} (hR : Roles P k.S) (p : Position) (t index :
 /-- The FORS public key from its roots is one query. -/
 theorem forsPublicKey_within {S : Node} (hR : Roles P S) (p : Position) (roots : Vector Node 18) :
     Within P 1 (forsPublicKey orc S p roots) :=
-  Within.map _ (Within.query (hR.T _ _ (by simp)))
+  Within.map _ (Within.query (hR.T _ _ (by simp [forsTrees])))
 
 /-- The FORS signature makes `18 · 2^10 · 3 + 1` queries. -/
 theorem forsSign_within {k : Seeds} (hR : Roles P k.S) (p : Position) (indices : Vector ℕ 18) :

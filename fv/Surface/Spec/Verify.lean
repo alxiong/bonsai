@@ -31,7 +31,8 @@ def forsParent (H : Hashes m) (S : Node) (p : Position) (h i : Nat) (L R : Node)
   H.H S (p.forsNode h i) L R
 
 /-- The public key of the FORS instance at `p`, from its eighteen roots in order: T at type 4. -/
-def forsPublicKey (H : Hashes m) (S : Node) (p : Position) (roots : Vector Node 18) : m Node :=
+def forsPublicKey (H : Hashes m) (S : Node) (p : Position) (roots : Vector Node forsTrees) :
+    m Node :=
   H.T S p.forsRoots roots.toArray
 
 /-- The root of FORS tree `t` recovered from a proof for index `index`. The secret is the leaf
@@ -44,8 +45,8 @@ def forsRootFromProof (H : Hashes m) (S : Node) (p : Position) (t index : Nat)
 
 /-- The FORS public key recovered from the eighteen proofs of a signature. -/
 def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : ForsIndices)
-    (proofs : Vector ForsProof 18) : m Node := do
-  let roots ← Vector.ofFnM fun t : Fin 18 => forsRootFromProof H S p t indices[t] proofs[t]
+    (proofs : Vector ForsProof forsTrees) : m Node := do
+  let roots ← Vector.ofFnM fun t : Fin forsTrees => forsRootFromProof H S p t indices[t] proofs[t]
   forsPublicKey H S p roots
 
 /-! ## XMSS (spec section 6, step 4) -/
@@ -58,10 +59,10 @@ def treeParent (H : Hashes m) (S : Node) (p : Position) (h i : Nat) (L R : Node)
 sign the node `V`, or `none` unless the leading bit of G is zero and the digits sum to 232. Each
 chain value advances from its digit through step 7. -/
 def otsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (V : Node) (counter : UInt32)
-    (values : Vector Node 53) : m (Option Node) := do
+    (values : Vector Node chains) : m (Option Node) := do
   let G ← digitHash H S p V counter
   if qualifies G then
-    let ends ← Vector.ofFnM fun i : Fin 53 => chain H S p i values[i] (digit G i) chainSteps
+    let ends ← Vector.ofFnM fun i : Fin chains => chain H S p i values[i] (digit G i) chainSteps
     some <$> otsPublicKey H S p ends
   else
     return none

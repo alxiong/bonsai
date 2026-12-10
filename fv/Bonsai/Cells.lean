@@ -64,7 +64,7 @@ variable (H : Hashes m) (C : Cells m)
 
 /-- `Surface.Spec.otsLeaf` over cells: the 53 chain ends are read, and hashed with T. -/
 def otsLeaf (S : Node) (p : Position) : m Node := do
-  let ends ← Vector.ofFnM fun i : Fin 53 => C.chainValue p i chainSteps
+  let ends ← Vector.ofFnM fun i : Fin chains => C.chainValue p i chainSteps
   otsPublicKey H S p ends
 
 /-- `Surface.Spec.xmssTree` over cells. -/
@@ -82,13 +82,13 @@ def xmssRoot (k : Seeds) (layer : Fin 3) (tree : UInt32) : m Node :=
   (·.1) <$> xmssTree H C k { layer, tree, leaf := 0 }
 
 /-- `Surface.Spec.forsTree` over cells: the leaves are read. -/
-def forsTree (k : Seeds) (p : Position) (t index : ℕ) : m (Node × Vector Node 10) :=
+def forsTree (k : Seeds) (p : Position) (t index : ℕ) : m (Node × AuthPath forsHeight) :=
   subtree (leafAt := C.forsLeaf p) (hashParent := forsParent H k.S p) (x := index) forsHeight t
 
 /-- `Surface.Spec.forsSign` over cells: the leaves and the eighteen opened secrets are read. -/
-def forsSign (k : Seeds) (p : Position) (indices : Vector ℕ 18) :
-    m (Node × Vector ForsProof 18) := do
-  let trees ← Vector.ofFnM fun t : Fin 18 => do
+def forsSign (k : Seeds) (p : Position) (indices : ForsIndices) :
+    m (Node × Vector ForsProof forsTrees) := do
+  let trees ← Vector.ofFnM fun t : Fin forsTrees => do
     let (root, path) ← forsTree H C k p t indices[t]
     let secret ← C.forsSecret p (2 ^ forsHeight * t + indices[t])
     return (root, ({ secret, path } : ForsProof))
@@ -97,9 +97,9 @@ def forsSign (k : Seeds) (p : Position) (indices : Vector ℕ 18) :
 
 /-- `Surface.Spec.otsSign` over cells: after the counter search, each chain is read at its
 digit. -/
-def otsSign (k : Seeds) (p : Position) (V : Node) : m (Option (UInt32 × Vector Node 53)) := do
+def otsSign (k : Seeds) (p : Position) (V : Node) : m (Option (UInt32 × Vector Node chains)) := do
   let some (counter, digits) ← otsCounter H k.S p V | return none
-  let values ← Vector.ofFnM fun i : Fin 53 => C.chainValue p i digits[i]
+  let values ← Vector.ofFnM fun i : Fin chains => C.chainValue p i digits[i]
   return some (counter, values)
 
 /-- `Surface.Spec.xmssSign` over cells. -/
@@ -112,7 +112,7 @@ def xmssSign (k : Seeds) (p : Position) (V : Node) :
 /-- `Surface.Spec.signedNode` over cells. -/
 def signedNode (k : Seeds) (p : Position) : m Node :=
   match p.layer with
-  | 0 => (·.1) <$> forsSign H C k p (Vector.replicate 18 0)
+  | 0 => (·.1) <$> forsSign H C k p (Vector.replicate forsTrees 0)
   | 1 => xmssRoot H C k 0 (p.tree <<< (height 1).toUInt32 ||| p.leaf)
   | 2 => xmssRoot H C k 1 (p.tree <<< (height 2).toUInt32 ||| p.leaf)
 
@@ -121,7 +121,7 @@ def structureAt (k : Seeds) (J : UInt32) : m Unit := do
   let p0 := position 0 J
   let p1 := position 1 p0.tree
   let p2 := position 2 p1.tree
-  let _ ← forsSign H C k p0 (Vector.replicate 18 0)
+  let _ ← forsSign H C k p0 (Vector.replicate forsTrees 0)
   let _ ← xmssTree H C k p0
   let V0 ← signedNode H C k p0
   let _ ← otsCounter H k.S p0 V0
@@ -202,7 +202,7 @@ theorem xmssRoot_ofHashes (layer : Fin 3) (tree : UInt32) :
 theorem forsTree_ofHashes (p : Position) (t index : ℕ) :
     forsTree H (ofHashes H k) k p t index = Surface.Spec.forsTree H k p t index := rfl
 
-theorem forsSign_ofHashes (p : Position) (indices : Vector ℕ 18) :
+theorem forsSign_ofHashes (p : Position) (indices : ForsIndices) :
     forsSign H (ofHashes H k) k p indices = Surface.Spec.forsSign H k p indices := rfl
 
 theorem otsSign_ofHashes (p : Position) (V : Node) :
