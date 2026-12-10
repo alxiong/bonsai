@@ -14,6 +14,8 @@ import Roadmap.T8Proof
 import Roadmap.L6
 import Bonsai.Collection
 import Bonsai.WotsBound
+import Bonsai.T6BKeys
+import ROM.T7B
 import Bonsai.Enc
 import Bonsai.Ots
 import Bonsai.L1_wotsC
@@ -318,13 +320,20 @@ theorem regular_release_shared_prf :
 The parts of T6-B that are proven (`fv/plans/proof-compositional.md`): T2 for `d` instances of
 WOTS-TW, T8 for WOTS+C, L7 and L6, all for an arbitrary collection of tweakable hash functions,
 and T8 with T2 at Bonsai for every hash family `H : Hashes Id`. They bound advantages by
-advantages against the notions of `Surface/Notions.lean`; no random oracle appears. -/
+advantages against the notions of `Surface/Notions.lean`; no random oracle appears.
+
+The key hops of T6-B (`Bonsai/T6BKeys.lean`): the advantage of the standard-model experiment
+`Bonsai.T6B.experiment H` is at most three PRF advantages plus the probability of the game with
+lazily sampled secrets, `Bonsai.T6B.game2 H`. `ROM.T7B.experiment_eq_simulateQ`: that experiment
+is the experiment of `Surface/Games.lean` with the hash oracles answered by a table. -/
 
 #print axioms Roadmap.Wots.Scheme.advantage_le
 #print axioms Roadmap.Wots.Counter.advantage_le
 #print axioms Roadmap.L7.openPreAdvantage_le
 #print axioms Roadmap.L6.preAdvantage_le
 #print axioms Bonsai.Collection.wotsC_advantage_le
+#print axioms Bonsai.T6B.advantage_le_game2
+#print axioms ROM.T7B.experiment_eq_simulateQ
 
 /-! ## B6-C (stretch goal, not a release statement)
 
