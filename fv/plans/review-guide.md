@@ -32,7 +32,7 @@ The anchors guide review. CI gates on the theorem statements and their premises 
 | T1, T2 | WOTS-TW, one and $d$ instances | WOTS+C through T8; uniform secrets, as in [BDGHMS23], with $w - 2$ SM-UD terms | `Roadmap.T1` (the extraction for one instance), `Roadmap.WotsGames` (games and reductions), `Roadmap.T2Hybrid`, `Roadmap.T2Final`, `Roadmap.T2` | compositional |
 | T8 | WOTS+C adds one S-TCR(+C) term | digit hash G | `Roadmap.T8` (definitions), `Roadmap.T8Proof`; at Bonsai `Bonsai.Collection`, `Bonsai.WotsBound` | compositional |
 | L6, L7 | PRE from SPR and DSPR; FORS secrets | L7 is stated for T-openPRE of a member of a collection, and L6 is its case without opening | `Roadmap.L6`, `Roadmap.L7` | compositional |
-| T6 | SPHINCS+ EU-CMA | T6-B | `Roadmap.T6`, `Bonsai.T6B` | compositional |
+| T6 | SPHINCS+ EU-CMA | T6-B: the bound of `Bonsai/T6BMain.lean`, with G−1 for the key derivation, one PRF term for SK.prf, A-PREU-H, A-STCR-G, six SM-UD terms, and the exhaustion term | `Bonsai.T6B*` (`advantage_le`), `ROM.T6B`; `Roadmap.T6` is a header | compositional |
 | B1 to B5 | generic bounds | at $n = 160$; B1 also for S-TCR(+C) | `ROM.B1`, `ROM.B2`, `ROM.B4`, `ROM.B5`; B3 is `ROM.CoverageBound` and `ROM.CoverageRegularBound` | compositional; B3 also direct |
 | B6 | THF from the hash | idealized: the declaration `Surface/Oracle.lean`; B6-C: the compression model `Surface/Compression.lean` and the simulation bound ([stretch-b6.md](stretch-b6.md)) | `Surface.Oracle`, `Surface.Compression`, `ROM.B6C.simulates` | all |
 | T7 | security level | the bound of each finish | `ROM.Assembly`, `ROM.SharedAssembly`, `ROM.SharedPrfAssembly`, `ROM.T7B` | — |

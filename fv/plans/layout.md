@@ -40,7 +40,7 @@ fv/
     Notions.lean             -- D4 to D14 as standard-model experiments and advantages; Bonsai's collection with the tweak (role, address), its members, the keyed functions and ITSR: the rows of assumptions.md
     Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles
     SignerHyp.lean           -- assumptions.md
-    Statements.lean          -- release statements and the other headline statements, as `def … : Prop`
+    Statements.lean          -- release statements and the other headline statements, as `def … : Prop`; `StandardModel`, the form of T6-B, with `advantageAt`
   Roadmap/                   -- standard-model proofs, parametric; must not import Oracle or ROM/
     Attr.lean                -- the attribute @[roadmap "ID"] and #roadmap_report; imports only Lean
     Counts.lean              -- COUNTS: the target counts of Table 2 (review-guide.md)
@@ -108,6 +108,21 @@ fv/
     T6BKeys.lean             -- the key hops G−1 to G2 of T6-B: the three PRF adversaries, `game2`, `advantage_le_game2`
     T6BGame3.lean            -- `game3`: `game2` with the secrets and derived siblings sampled first; `hk`; the support facts and the extraction event of a win
     T6BSplit.lean            -- the nine events of the later hops on the outcome of `game3`; `advantage_le_events`
+    ExtractionW.lean         -- the extraction with a full forgery against a one-time key: `WotsForgery`, `xmss_soundW`, `extractionW`
+    T6BSplitW.lean           -- the split with `WotsForgeEv` and one exhaustion term `AnyExhaustedEv`: `prEvent_game3_le_exhausted`
+    T6BExhaust.lean          -- the exhaustion term `exhaustion H mode`, independent of the adversary
+    T6BItsr.lean             -- the ITSR adversary `redItsr`; `prEvent_covered_le`
+    SeedSim.lean             -- congruence of the honest computations across two public seeds: `SeedSim`
+    StageRun.lean            -- a natural computation over an observing family and over two families that agree under an invariant
+    T6BPlant.lean            -- the first stage of the collision reductions: the honest structure through the oracles of SM-TCR, with a placeholder seed
+    T6BColl.lean             -- the SM-TCR adversaries `plantRed` of H, T and F; `prEvent_treeColl_le` and its three companions
+    T6BSib.lean              -- the adversary `redSibling` against SM-PRE with uniform targets; `prEvent_sibling_le`
+    T6BWotsRed.lean          -- the adversary `redWots` against d instances of WOTS+C
+    T6BWotsLazy.lean, T6BWotsStage.lean, T6BWotsCongr.lean, T6BWotsHonest.lean, T6BWotsSign.lean, T6BWots.lean -- its first stage, the coupling with `game3` and `prEvent_wotsForge_le`
+    T6BFors.lean, T6BForsSign.lean, T6BForsWin.lean -- the T-openPRE adversary `redOpen`; `prEvent_unrevealed_le'` and its bound through L7
+    T6BAssembly.lean         -- the bounds of the events added: `advantage_le_of`
+    T6BMain.lean             -- T6-B: `bound`, `advantage_le`, with the table of hops, terms and adversaries
+    T6BCountsScope.lean, T6BCounts.lean, T6BCountsOpen.lean -- the targets of the SM-TCR and T-openPRE adversaries are at most q4 to q8
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
@@ -167,7 +182,8 @@ fv/
     B2.lean                  -- planned, header only: B2 (compositional finish)
     B4.lean                  -- planned, header only: B4 (compositional finish)
     B5.lean                  -- planned, header only: B5 (compositional finish)
-    T7B.lean                 -- the standard-model experiment is `Surface.Games.experiment` under a table: `experiment_eq_simulateQ`; T7-B is not started
+    T6B.lean                 -- T6-B in the form `Surface.Statements.StandardModel`: `standardModel`
+    T7B.lean                 -- the standard-model experiment is `Surface.Games.experiment` under a table: `experiment_eq_simulateQ`; T7-B is deferred
     B6C.lean                 -- B6-C, the stretch goal (stretch-b6.md)
     -- B6-C, the stretch goal (stretch-b6.md)
     B6CBlocks.lean           -- blocks determine the message: `LEWord`, `block_congr`, `eq_of_blocks_eq`
