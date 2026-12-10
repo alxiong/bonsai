@@ -30,6 +30,14 @@ with the primitives `Hashes.blake2`.
 - `LeafChunksRefine`: the chunks that the threads of a custody build fill with
   `SigningKey::fill_leaves` hold the leaves that one call on all of them writes.
   `Refinement/LeafChunks.lean` proves it as `leaf_chunks_refine`.
+- `KeyGenRefines`: `sign::key_gen`, which generates the key of `SigningKey::build` from the
+  40-byte secret, returns a key that satisfies `KeyBuilt`, is the key of the specification's
+  `keyGen` and has its public key, and leaves every secret slot it is given zeroed.
+  `Refinement/KeyGen.lean` proves it as `key_gen_refines`.
+- `SignerRefines`: the signer from the secret to the signature. For every secret, public seed,
+  mode and message, `sign::sign_honest` on the key of `sign::key_gen` writes the encoding of the
+  specification's signature by the key of `keyGen`. `Refinement/KeyGen.lean` proves it as
+  `signer_refines`.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
 `node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
@@ -199,8 +207,8 @@ def SignEncodes : Prop :=
 of the specification, for every mode, every pair of seeds, every public seed and every number of
 workers.
 
-`SigningKey::build` in `src/sign.rs` derives SK.seed and SK.prf from the 40-byte secret
-(`derive_secrets`), and then calls two functions:
+`sign::key_gen` in `src/sign.rs`, which `SigningKey::build` calls, derives SK.seed and SK.prf
+from the 40-byte secret (`derive_secrets`), and then calls two functions:
 `zpq_blake2_160.sign.with_seeds` is the Lean model of `sign::with_seeds`, which makes a key with
 the mode, the two seeds, the hashes of the public seed and no top tree, and
 `zpq_blake2_160.sign.prepare_top` is the model of `sign::prepare_top`, which builds the top tree,
@@ -213,9 +221,8 @@ keeps its levels and writes its root to the public key. The clock is `Untimed`, 
   mode, this key is the key of `Surface.Spec.Concrete.keyGen` for `K`, the public seed and the
   mode: the same seeds, and `PK.root` in the last 20 bytes of its public key.
 
-The statement takes the seeds as given. That `derive_secrets` computes `deriveSeeds` is not part
-of it: `derive_secrets` calls BLAKE2 outside the boundary `src/primitive.rs` and is not
-extracted. The model of `prepare_top` is the build without the `std` feature, in which
+The statement takes the seeds as given; `KeyGenRefines` adds that `derive_secrets` computes
+`deriveSeeds`. The model of `prepare_top` is the build without the `std` feature, in which
 `sign::tree` fills the leaves on one thread for every number of workers. -/
 def KeyBuildRefines : Prop :=
   ∀ (mode : sign.KeyMode) (seed prf pk_seed : Aeneas.Std.Array U8 20#usize) (workers : Usize)
@@ -227,6 +234,76 @@ def KeyBuildRefines : Prop :=
         Result.ok (timings, key, ()) ∧
       KeyBuilt key ∧
       secretKeyOf key = Surface.Spec.Concrete.keyGen K (node pk_seed) (modeOf mode)
+
+/-! ## Key generation from the 40-byte secret -/
+
+/-- The key that `SigningKey::build` generates from a 40-byte secret is built, is the key of the
+specification's `keyGen` and has its public key, for every secret, public seed, mode and number
+of workers; and every secret slot that it is given holds zero bytes when it returns.
+
+`zpq_blake2_160.sign.key_gen` is the Lean model of `sign::key_gen` in `src/sign.rs`, which
+`SigningKey::build` calls with the secret it wipes on drop and with three zeroed slots that wipe
+on drop. It derives SK.seed and SK.prf into the slots `seed` and `prf` through the slot `tag`
+(`derive_secrets`), wipes `secret` and `tag`, makes the key (`with_seeds`), wipes `seed` and `prf`,
+and builds the top tree (`prepare_top`). The clock is `Untimed`, as in `SigningKey::from_seed`.
+`secretOf secret` is the 40-byte secret `K`.
+
+- The function returns, without a panic, an overflow or divergence, for every content of the
+  slots.
+- The key satisfies `KeyBuilt`, the premise of `SignRefines` and `SignEncodes`.
+- `secretKeyOf` of the key is `Surface.Spec.Concrete.keyGen` of `K`, the public seed and the
+  mode: SK.seed and SK.prf of `deriveSeeds`, and `PK.root`.
+- The 40 bytes of the key's public key, which `SigningKey::public_key` returns, are the encoding
+  `S || PK.root` of the public key of that key.
+- The secret and the three slots hold zero bytes: `primitive::wipe` writes zero bytes.
+
+The model of `prepare_top` is the build without the `std` feature, which fills the leaves of the
+top tree on one thread for every number of workers; `LeafChunksRefine` relates the threads of the
+build with `std` to it. -/
+def KeyGenRefines : Prop :=
+  ∀ (mode : sign.KeyMode) (secret : Aeneas.Std.Array U8 40#usize)
+    (pk_seed : Aeneas.Std.Array U8 20#usize) (workers : Usize)
+    (tag : Aeneas.Std.Array U8 64#usize) (seed prf : Aeneas.Std.Array U8 20#usize),
+    ∃ key timings,
+      sign.key_gen trace.Untimed.Insts.Zpq_blake2_160TraceLaps mode secret pk_seed workers ()
+          tag seed prf =
+        Result.ok ((key, timings), Aeneas.Std.Array.repeat 40#usize 0#u8, (),
+          Aeneas.Std.Array.repeat 64#usize 0#u8, Aeneas.Std.Array.repeat 20#usize 0#u8,
+          Aeneas.Std.Array.repeat 20#usize 0#u8) ∧
+      KeyBuilt key ∧
+      secretKeyOf key = Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode) ∧
+      ofArray key.public_key =
+        (Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode)).publicKey.encode
+
+/-- The Rust signer computes the signature of the specification, from the 40-byte secret to the
+signature bytes: for every secret, public seed, mode, number of workers and message, and every
+content of the slots and buffers.
+
+`sign::key_gen` generates the key of `SigningKey::build` (`KeyGenRefines`), and
+`sign::sign_honest` writes the signature that `SigningKey::sign` returns (`SignRefines`).
+
+- If `Surface.Spec.Concrete.sign` returns the signature `σ` for the key of
+  `Surface.Spec.Concrete.keyGen` and the message, the Rust function returns, and the 7,812 bytes
+  it wrote are `Signature.encode σ`.
+- If the specification returns `none`, because the randomizer search or a one-time counter
+  search is exhausted, the Rust function panics: the model is a failed assertion. -/
+def SignerRefines : Prop :=
+  ∀ (mode : sign.KeyMode) (secret : Aeneas.Std.Array U8 40#usize)
+    (pk_seed : Aeneas.Std.Array U8 20#usize) (workers : Usize)
+    (tag : Aeneas.Std.Array U8 64#usize) (seed prf : Aeneas.Std.Array U8 20#usize)
+    (message : Aeneas.Std.Slice U8) (timings : trace.SignTrace)
+    (out : Aeneas.Std.Array U8 7812#usize) (slot : Aeneas.Std.Array U8 20#usize),
+    ∃ key keyTimings rest,
+      sign.key_gen trace.Untimed.Insts.Zpq_blake2_160TraceLaps mode secret pk_seed workers ()
+          tag seed prf = Result.ok ((key, keyTimings), rest) ∧
+      match Surface.Spec.Concrete.sign
+          (Surface.Spec.Concrete.keyGen (secretOf secret) (node pk_seed) (modeOf mode))
+          (ofSlice message) with
+      | some σ =>
+        ∃ timings' out' slot',
+          sign.sign_honest key message timings out slot = Result.ok (timings', out', slot') ∧
+          ofArray out' = σ.encode
+      | none => sign.sign_honest key message timings out slot = Result.fail Error.assertionFailure
 
 /-! ## The leaves of the top tree on several threads -/
 

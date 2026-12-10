@@ -14,7 +14,8 @@ refinement (`Refinement/SignerStatement.lean`):
 - `modeOf`: a Rust `KeyMode` as a `Mode`;
 - `seedsOf`: the mode, the public seed and the two secret seeds of a Rust `SigningKey` as
   `Seeds`;
-- `secretKeyOf`: a Rust `SigningKey` as a `SecretKey`.
+- `secretKeyOf`: a Rust `SigningKey` as a `SecretKey`;
+- `secretOf`: a Rust `[u8; 40]` as the 40-byte secret `K` of key generation.
 
 The proofs use the same definitions.
 -/
@@ -54,5 +55,8 @@ def seedsOf (signer : sign.SigningKey) : Seeds :=
 last 20 bytes of its public key. -/
 def secretKeyOf (signer : sign.SigningKey) : SecretKey :=
   { toSeeds := seedsOf signer, root := nodeAt (ofArray signer.public_key) 20 }
+
+/-- A Rust `[u8; 40]` as the 40-byte secret `K` of key generation: the same bytes. -/
+def secretOf (a : Aeneas.Std.Array U8 40#usize) : Vector UInt8 40 := ⟨ofArray a, size_ofArray a⟩
 
 end Refinement
