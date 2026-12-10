@@ -52,6 +52,13 @@ structure Signature where
 def Signature.counters (sig : Signature) : Vector UInt32 numLayers :=
   #v[sig.layer0.counter, sig.layer1.counter, sig.layer2.counter]
 
+/-- The siblings of a signature that a regular key derives, in wire order: one at height 7 in
+layer 0, one at height 7 in layer 1, and seven at heights 9 to 15 in layer 2. -/
+def Signature.omittedSiblings (sig : Signature) : Array Node :=
+  sig.layer0.path.toArray.extract (liveHeight 0) (height 0)
+    ++ sig.layer1.path.toArray.extract (liveHeight 1) (height 1)
+    ++ sig.layer2.path.toArray.extract (liveHeight 2) (height 2)
+
 /-! ## Encoding -/
 
 /-- The 220 bytes of a FORS proof. -/

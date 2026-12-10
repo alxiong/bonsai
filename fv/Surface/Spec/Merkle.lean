@@ -3,21 +3,28 @@ import Surface.Spec.Bytes
 /-!
 # Merkle trees
 
-The two computations of a tree root: from all the leaves, together with the authentication path of
+The computations of a tree root: from all the leaves, together with the authentication path of
 one leaf (the signer), and from one leaf and its authentication path (the verifier). FORS trees
 and XMSS trees both use them.
 
+- `subtree` is the signer's computation on a tree with all its leaves.
+- `prunedSubtree` is the signer's computation on a tree of a regular key, which has only its
+  leftmost leaves and takes the right siblings above them as given.
+- `rootFromPath` is the verifier's computation.
+
 Plan: spec section 3 (H: the left child first, and a node with an even index is a left child),
-spec section 5 (steps 2 and 3), spec section 6 (steps 3 and 4).
+spec section 4 (item 3), spec section 5 (steps 2 and 3), spec section 6 (steps 3 and 4).
 
 ## Where the hashes come from
 
-Neither function names a hash. Both take the tree's hashes as arguments:
+No function of this file names a hash. Each takes the tree's hashes as arguments:
 
 - `leafAt i` is the leaf with index `i`;
 - `hashParent h i L R` is the node at height `h` and index `i`, from its left child `L` and its
   right child `R`. The children of the node at height `h + 1` and index `i` are the nodes at
-  height `h` with indices `2i` and `2i + 1`.
+  height `h` with indices `2i` and `2i + 1`;
+- `siblingAt h`, which only `prunedSubtree` takes, is the node at height `h` and index 1 of a
+  tree whose leaves below that node are not built.
 
 FORS and XMSS supply the same hash, `Hashes.H`, as `hashParent`, each with its own address, and
 each has its own leaves:
@@ -25,11 +32,12 @@ each has its own leaves:
 - FORS: `hashParent` is `forsParent`, H at type 3 with words (hypertree leaf, `h`, `i`), and
   `leafAt i` is `forsLeaf` of the FORS secret at `i`, F at type 3 and height 0;
 - XMSS: `hashParent` is `treeParent`, H at type 2 with words (0, `h`, `i`), and `leafAt i` is
-  `otsLeaf`, the one-time public key at leaf `i`, T at type 1.
+  `otsLeaf`, the one-time public key at leaf `i`, T at type 1. `siblingAt` is `derivedSibling`,
+  the sibling that a regular key derives from SK.prf.
 
-The signer passes both arguments to `subtree` (`forsTree`, and `xmssTree` through
-`prunedSubtree`). The verifier has one leaf, so it passes only `hashParent`, to `rootFromPath`
-(`forsRootFromProof`, `xmssRootFromSig`).
+The signer passes `leafAt` and `hashParent` to `subtree` (`forsTree`), and all three arguments to
+`prunedSubtree` (`xmssTree`). The verifier has one leaf, so it passes only `hashParent`, to
+`rootFromPath` (`forsRootFromProof`, `xmssRootFromSig`).
 
 ## The two computations on one tree
 
@@ -90,6 +98,23 @@ def subtree (leafAt : Nat → m Node) (hashParent : Nat → Nat → Node → Nod
     let (right, pathRight) ← subtree leafAt hashParent x h (2 * i + 1)
     let node ← hashParent (h + 1) i left right
     return (node, if x / 2 ^ h % 2 = 0 then pathLeft.push right else pathRight.push left)
+
+/-- The leftmost node at height `h` of a tree whose leaves are built only below the leftmost node
+at height `built`, and the authentication path of the built leaf selected by `x`.
+
+Up to height `built` this is `subtree`. At each height `h` from `built`, `siblingAt h` is the
+right sibling, the node at height `h` and index 1, and `hashParent (h + 1) 0` combines the
+accumulated left node with it (spec section 4, item 3). The path ends with these siblings. -/
+def prunedSubtree (leafAt : Nat → m Node) (hashParent : Nat → Nat → Node → Node → m Node)
+    (siblingAt : Nat → m Node) (built x : Nat) : (h : Nat) → m (Node × AuthPath h)
+  | 0 => subtree leafAt hashParent x 0 0
+  | h + 1 =>
+    if h + 1 ≤ built then subtree leafAt hashParent x (h + 1) 0
+    else do
+      let (left, path) ← prunedSubtree leafAt hashParent siblingAt built x h
+      let right ← siblingAt h
+      let node ← hashParent (h + 1) 0 left right
+      return (node, path.push right)
 
 /-- The node reached from `node` at height `height` and index `index` through the siblings
 `path`, lowest first. At each step the low bit of the index orders the node and its sibling: a
