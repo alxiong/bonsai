@@ -27,39 +27,30 @@ variable {m : Type → Type}
 
 /-! ## The four primitives -/
 
-/-- The four hash primitives of the specification, with results in the monad `m`. -/
-structure Hashes (m : Type → Type) where
-  /-- Unkeyed BLAKE2s-256, truncated to the first 20 bytes of the digest. -/
-  blake2s : Bytes → m Node
-  /-- Unkeyed BLAKE2b-512. -/
-  blake2b : Bytes → m (Vector UInt8 64)
-  /-- BLAKE2b-512 with a 40-byte key. -/
-  blake2bKey40 : Vector UInt8 40 → Bytes → m (Vector UInt8 64)
-  /-- BLAKE2b-512 with a 20-byte key. -/
-  blake2bKey20 : Node → Bytes → m (Vector UInt8 64)
-
 /-- One evaluation of a primitive: the primitive, the key where it has one, and the exact input
 bytes. -/
 inductive Point where
+  /-- Unkeyed BLAKE2s-256, truncated to the first 20 bytes of the digest. -/
   | blake2s (input : Bytes)
+  /-- Unkeyed BLAKE2b-512. -/
   | blake2b (input : Bytes)
+  /-- BLAKE2b-512 with a 40-byte key. -/
   | blake2bKey40 (key : Vector UInt8 40) (input : Bytes)
-  | blake2bKey20 (key : Node) (input : Bytes)
+  /-- BLAKE2b-512 with a 20-byte key. -/
+  | blake2bKey20 (key : Vector UInt8 20) (input : Bytes)
   deriving DecidableEq
 
-/-- The type of the result at a point. -/
-def Point.Out : Point → Type
+/-- The type of the result at a point: 20 bytes for BLAKE2s and 64 bytes for BLAKE2b. -/
+abbrev Point.Out : Point → Type
   | .blake2s _ => Node
   | .blake2b _ => Vector UInt8 64
   | .blake2bKey40 _ _ => Vector UInt8 64
   | .blake2bKey20 _ _ => Vector UInt8 64
 
-/-- Evaluates the primitive of a point. -/
-def Hashes.query (H : Hashes m) : (point : Point) → m point.Out
-  | .blake2s input => H.blake2s input
-  | .blake2b input => H.blake2b input
-  | .blake2bKey40 key input => H.blake2bKey40 key input
-  | .blake2bKey20 key input => H.blake2bKey20 key input
+/-- The four hash primitives of the specification, with results in the monad `m`. There is one
+field: `query point` evaluates the primitive of `point` on its key and its input bytes. -/
+structure Hashes (m : Type → Type) where
+  query : (point : Point) → m point.Out
 
 /-! ## The table of calls (spec section 3, "Separate inputs for separate roles") -/
 
@@ -176,11 +167,12 @@ def Hashes.sibling (H : Hashes m) (prf S : Node) (A : Address) : m Node :=
 /-- The four primitives as RFC 7693 BLAKE2 with default parameters (spec section 3): a 32-byte
 BLAKE2s digest cut to its first 20 bytes, and a 64-byte BLAKE2b digest, unkeyed or keyed. -/
 def Hashes.blake2 : Hashes Id where
-  blake2s input :=
-    let digest := Blake2.blake2s 32 #[] input
-    pure (Vector.ofFn fun i : Fin 20 => digest[i])
-  blake2b input := pure (Blake2.blake2b 64 #[] input)
-  blake2bKey40 key input := pure (Blake2.blake2b 64 key.toArray input)
-  blake2bKey20 key input := pure (Blake2.blake2b 64 key.toArray input)
+  query
+    | .blake2s input =>
+      let digest := Blake2.blake2s 32 #[] input
+      pure (Vector.ofFn fun i : Fin 20 => digest[i])
+    | .blake2b input => pure (Blake2.blake2b 64 #[] input)
+    | .blake2bKey40 key input => pure (Blake2.blake2b 64 key.toArray input)
+    | .blake2bKey20 key input => pure (Blake2.blake2b 64 key.toArray input)
 
 end Surface.Spec

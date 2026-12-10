@@ -120,7 +120,7 @@ theorem F_compression [HasQuery compSpec m] (S : Node) (A : Address) (X : Node) 
       let y ← compressS ⟨h, block (A.encode ++ X.toArray) 0, counter 106, true⟩
       pure (first20s y)) := by
   have hr : (A.encode ++ X.toArray).size = 42 := by simp
-  show Hashes.compression.blake2s (S.toArray ++ zeros 44 ++ A.encode ++ X.toArray) = _
+  show Hashes.compression.query (.blake2s (S.toArray ++ zeros 44 ++ A.encode ++ X.toArray)) = _
   rw [show S.toArray ++ zeros 44 ++ A.encode ++ X.toArray = seedInput S ++ (A.encode ++ X.toArray)
     by simp [seedInput, Array.append_assoc]]
   simp only [Hashes.compression]
@@ -137,7 +137,8 @@ theorem H_compression [HasQuery compSpec m] (S : Node) (A : Address) (L R : Node
       let y ← compressS ⟨h, block (A.encode ++ L.toArray ++ R.toArray) 0, counter 126, true⟩
       pure (first20s y)) := by
   have hr : (A.encode ++ L.toArray ++ R.toArray).size = 62 := by simp
-  show Hashes.compression.blake2s (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray) = _
+  show Hashes.compression.query
+    (.blake2s (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray)) = _
   rw [show S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray =
       seedInput S ++ (A.encode ++ L.toArray ++ R.toArray) by simp [seedInput, Array.append_assoc]]
   simp only [Hashes.compression]
@@ -160,7 +161,8 @@ theorem G_compression [HasQuery compSpec m] (S : Node) (A : Address) (V : Node) 
       let h ← compressS (digitQuery S A V)
       let y ← compressS ⟨h, block (digitRest V c) 0, counter 86, true⟩
       pure (first20s y)) := by
-  show Hashes.compression.blake2s (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c) = _
+  show Hashes.compression.query
+    (.blake2s (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c)) = _
   rw [digitInput_eq]
   simp only [Hashes.compression]
   rw [hashWith_prefix _ _ (digitPrefix_size S A V) (by simp),
@@ -198,8 +200,8 @@ theorem T_compression [HasQuery compSpec m] (S : Node) (A : Address) (X : Array 
       let y ← compressBlocksWith compressB h 128 (128 + (A.encode ++ concatNodes X).size)
         (blocks #[] (A.encode ++ concatNodes X))
       pure (digest 64 y)) := by
-  show first20 <$> Hashes.compression.blake2b
-    (S.toArray ++ zeros 108 ++ A.encode ++ concatNodes X) = _
+  show first20 <$> Hashes.compression.query
+    (.blake2b (S.toArray ++ zeros 108 ++ A.encode ++ concatNodes X)) = _
   rw [show S.toArray ++ zeros 108 ++ A.encode ++ concatNodes X =
       seedInputT S ++ (A.encode ++ concatNodes X) by simp [seedInputT, Array.append_assoc]]
   simp only [Hashes.compression]

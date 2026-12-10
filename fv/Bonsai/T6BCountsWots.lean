@@ -197,16 +197,17 @@ def signK (p : Position) (hp : InHypertree p) (V : Node) : KQ Ans :=
 
 /-- The hash family of the first stage, in `KQ`. -/
 def hqK (H : Hashes Id) (sib : Address → Vector UInt8 64) : Hashes KQ where
-  blake2s input :=
-    match readH input with
-    | some x => collK (.H x.1 x.2.1 x.2.2)
-    | none => pure zeroNode
-  blake2b input :=
-    match readT input with
-    | some x => Plant.extend <$> collK (.T x.1 x.2)
-    | none => pure (Plant.extend zeroNode)
-  blake2bKey40 _ _ := pure (Plant.extend zeroNode)
-  blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
+  query
+    | .blake2s input =>
+      match readH input with
+      | some x => collK (.H x.1 x.2.1 x.2.2)
+      | none => pure zeroNode
+    | .blake2b input =>
+      match readT input with
+      | some x => Plant.extend <$> collK (.T x.1 x.2)
+      | none => pure (Plant.extend zeroNode)
+    | .blake2bKey40 _ _ => pure (Plant.extend zeroNode)
+    | .blake2bKey20 key input => pure (Plant.localK20 H zeroNode sib key input)
 
 /-- The cells of pass `n`, in `KQ`. -/
 def peekK (sec : Address → Node) (n : ℕ) : Cells KQ where
@@ -219,11 +220,11 @@ def peekK (sec : Address → Node) (n : ℕ) : Cells KQ where
 theorem hqK_val (H : Hashes Id) (sib : Address → Vector UInt8 64) :
     (hqK H sib).map KQ.val = hq H sib := by
   simp only [Hashes.map, hqK, hq]
-  congr 1
-  · funext input
-    cases readH input <;> rfl
-  · funext input
-    cases readT input <;> rfl
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point with
+  | blake2s input => dsimp only; cases readH input <;> rfl
+  | blake2b input => dsimp only; cases readT input <;> rfl
+  | _ => rfl
 
 theorem peekK_val (sec : Address → Node) (n : ℕ) : (peekK sec n).map KQ.val = peekCells sec n := by
   simp only [Cells.map, peekK, peekCells]

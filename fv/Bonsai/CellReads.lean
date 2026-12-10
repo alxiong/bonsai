@@ -51,10 +51,7 @@ inductive CellRead where
 
 /-- The hash family `H` in a state monad, with no effect on the state. -/
 def liftHashes {σ : Type} (H : Hashes Id) : Hashes (StateT σ Id) where
-  blake2s input := pure (H.blake2s input).run
-  blake2b input := pure (H.blake2b input).run
-  blake2bKey40 key input := pure (H.blake2bKey40 key input).run
-  blake2bKey20 key input := pure (H.blake2bKey20 key input).run
+  query point := pure (H.query point).run
 
 /-- The cells `C` with every read appended to a log. -/
 def Cells.logging (C : Cells Id) : Cells (StateT (Array CellRead) Id) where

@@ -492,7 +492,8 @@ theorem dominated_faith_real (S s : Node) :
             have hd := labMerge_draw (S := S) hE hA hcl u hu.2
             have hst : faithMerge S s ((main, lab.cacheQuery A u, u₀),
                 qlogStep o (.blake2s (fBytes S A X)) ql) =
-                ((labMerge S s main lab).cacheQuery (.blake2s (fBytes S A X)) (toOut _ u),
+                ((labMerge S s main lab).cacheQuery (.blake2s (fBytes S A X))
+                    (toOut (fBytes S A X) u),
                   qlogStep o (.blake2s (fBytes S A X)) ql) := by
               simp only [faithMerge, hd]
             have h1 := hu.1

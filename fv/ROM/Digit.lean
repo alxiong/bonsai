@@ -183,18 +183,21 @@ theorem targetHit_of_residualWin
       exact ⟨g, hg⟩
     -- under a table that agrees with that cache, it is the node of the cached answer
     have hG : ∀ {f : QueryImpl hashSpec Id}, y.2.cache.AgreesWithFn f →
-        ((Hashes.ofTable f).G z.1.sk.S (pathPos J ℓ).digitHash V c).run = nodeTag _ g :=
+        ((Hashes.ofTable f).G z.1.sk.S (pathPos J ℓ).digitHash V c).run =
+          nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g :=
       fun hf => by rw [ofTable_G, hf hg]
     have htgt : digitTarget (Hashes.ofTable (tableOf y.2.cache)) z.1.sk.toSeeds
-        (z.1.sk.S, (pathPos J ℓ).digitHash) = some (nodeTag _ g) := by
+        (z.1.sk.S, (pathPos J ℓ).digitHash) =
+          some (nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g) := by
       rw [digitTarget_apply, hrf₁, Option.map_some, hVf₁]
       exact congrArg some (hG hf₁)
     have hGz : ((Hashes.ofTable (tableOf z.2.cache)).G z.1.sk.S (pathPos J ℓ).digitHash
         (Honest.signedNode (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.toSeeds (pathPos J ℓ))
-        c).run = nodeTag _ g := by
+        c).run = nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g := by
       rw [hVf]
       exact hG hf'
-    have hqual : qualifies (nodeTag _ g) = true := by
+    have hqual : qualifies (nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g) =
+        true := by
       rw [← hGz]
       exact ((Bonsai.Ots.otsCounter_eq_some _ _ _ _ _ _).mp counter).1
     obtain ⟨ne, eq⟩ := collision_digit collision rfl rfl
@@ -203,8 +206,14 @@ theorem targetHit_of_residualWin
       obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp hcached
       have heq : ((Hashes.ofTable (tableOf z.2.cache)).G z.1.sk.S (pathPos J ℓ).digitHash
           (Forged.signed (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S J indices σ ℓ)
-          (sigLayer σ ℓ).counter).run = nodeTag _ g := (congrArg Id.run eq).trans hGz
-      have hu' : nodeTag _ u = nodeTag _ g := by rw [← heq, ofTable_G, hf hu]
+          (sigLayer σ ℓ).counter).run =
+            nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g :=
+        (congrArg Id.run eq).trans hGz
+      have hu' : nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash
+          (Forged.signed (Hashes.ofTable (tableOf z.2.cache)) z.1.sk.S J indices σ ℓ)
+          (sigLayer σ ℓ).counter).point u =
+          nodeTag (Call.G z.1.sk.S (pathPos J ℓ).digitHash V c).point g := by
+        rw [← heq, ofTable_G, hf hu]
       obtain ⟨o, ho, hfresh⟩ := logged_after_prefix hy hz hcached
       cases hoh : o.honest with
       | false =>

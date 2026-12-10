@@ -78,7 +78,7 @@ variable {n : Type → Type} [Monad n] [LawfulMonad n] (G : QueryImpl cellSpec n
 
 theorem cHashes_map : cHashes.map (simulateQ' G) = hashesOf G := by
   simp only [Hashes.map, cHashes, hashesOf, Hashes.ofImpl]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;> exact simulateQ_spec_query G (.inl _)
+  exact congrArg Hashes.mk (funext fun _ => simulateQ_spec_query G (.inl _))
 
 theorem cCells_map : cCells.map (simulateQ' G) = cellsOf G := by
   simp only [Cells.map, cCells, cellsOf]
@@ -556,9 +556,9 @@ theorem simulateQ_noPost_bodyH (mode : Mode) (A : Adversary) (Kl : Vector UInt8 
       (ownedHashes o).map (simulateQ' noPost) = ownedHashes o := by
     intro o ho
     simp only [Hashes.map, ownedHashes, Hashes.ofImpl, hashPart]
-    congr 1 <;> (repeat (refine funext fun _ => ?_)) <;>
-      exact (simulateQ_spec_query noPost (.inr (o, _))).trans (by
-        simp only [noPost, ho, ↓reduceIte]; rfl)
+    refine congrArg Hashes.mk (funext fun _ => ?_)
+    exact (simulateQ_spec_query noPost (.inr (o, _))).trans (by
+      simp only [noPost, ho, ↓reduceIte]; rfl)
   have hkg : simulateQ noPost (keyGenTail (ownedHashes .keyGen) mode S s prf) =
       keyGenTail (ownedHashes .keyGen) mode S s prf := by
     rw [← simulateQ'_apply, (natural_keyGenTail mode S s prf).map_eq, hmap _ (by decide)]

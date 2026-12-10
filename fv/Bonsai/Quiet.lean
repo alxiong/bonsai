@@ -32,22 +32,13 @@ open Surface.Spec
 
 /-- The logging family of `H`, except that an evaluation at a point with `skip` is not logged. -/
 def quietLogging (skip : Point → Bool) (H : Hashes Id) : Hashes (StateT (Array Query) Id) where
-  blake2s input :=
-    if skip (.blake2s input) = true then pure (H.blake2s input).run else H.logging.blake2s input
-  blake2b input :=
-    if skip (.blake2b input) = true then pure (H.blake2b input).run else H.logging.blake2b input
-  blake2bKey40 key input :=
-    if skip (.blake2bKey40 key input) = true then pure (H.blake2bKey40 key input).run
-    else H.logging.blake2bKey40 key input
-  blake2bKey20 key input :=
-    if skip (.blake2bKey20 key input) = true then pure (H.blake2bKey20 key input).run
-    else H.logging.blake2bKey20 key input
+  query point := if skip point = true then pure (H.query point).run else H.logging.query point
 
 /-- At a point without `skip`, the quiet family is the logging family. -/
 theorem quietLogging_query {skip : Point → Bool} (H : Hashes Id) {point : Point}
     (h : skip point = false) : (quietLogging skip H).query point = H.logging.query point := by
   have h' : ¬ skip point = true := by simp [h]
-  cases point <;> exact ite_eq_right h'
+  exact ite_eq_right h'
 
 /-- An evaluation of the quiet family returns the value of the primitive, and logs nothing or an
 entry at a point without `skip`. -/
@@ -57,8 +48,7 @@ theorem quietLogging_query_run {skip : Point → Bool} (H : Hashes Id) {P : Quer
     (((quietLogging skip H).query point).run log).run.1 = (H.query point).run ∧
       ∀ q ∈ (((quietLogging skip H).query point).run log).run.2, P q := by
   by_cases hs : skip point = true
-  · have e : (quietLogging skip H).query point = pure (H.query point).run := by
-      cases point <;> exact ite_eq_left hs
+  · have e : (quietLogging skip H).query point = pure (H.query point).run := ite_eq_left hs
     rw [e]
     exact ⟨rfl, hlog⟩
   · have hs' : skip point = false := by simpa using hs
@@ -115,14 +105,7 @@ def value : Kept P →ᵐ Id where
 /-- The quiet family as a family of computations that keep `P`. -/
 def hashes (skip : Point → Bool) (H : Hashes Id) (hP : ∀ q, skip q.point = false → P q) :
     Hashes (Kept P) where
-  blake2s input := ⟨(quietLogging skip H).blake2s input, _,
-    quietLogging_query_run H hP (.blake2s input)⟩
-  blake2b input := ⟨(quietLogging skip H).blake2b input, _,
-    quietLogging_query_run H hP (.blake2b input)⟩
-  blake2bKey40 key input := ⟨(quietLogging skip H).blake2bKey40 key input, _,
-    quietLogging_query_run H hP (.blake2bKey40 key input)⟩
-  blake2bKey20 key input := ⟨(quietLogging skip H).blake2bKey20 key input, _,
-    quietLogging_query_run H hP (.blake2bKey20 key input)⟩
+  query point := ⟨(quietLogging skip H).query point, _, quietLogging_query_run H hP point⟩
 
 theorem map_incl (skip : Point → Bool) (H : Hashes Id) (hP : ∀ q, skip q.point = false → P q) :
     (hashes skip H hP).map incl = quietLogging skip H := rfl
@@ -130,11 +113,9 @@ theorem map_incl (skip : Point → Bool) (H : Hashes Id) (hP : ∀ q, skip q.poi
 theorem map_value (skip : Point → Bool) (H : Hashes Id) (hP : ∀ q, skip q.point = false → P q) :
     (hashes skip H hP).map value = H := by
   have hq := fun point => (quietLogging_query_run H hP point #[] (by simp)).1
-  obtain ⟨b1, b2, b3, b4⟩ := H
+  obtain ⟨query⟩ := H
   simp only [Hashes.map, Hashes.mk.injEq]
-  exact ⟨funext fun i => hq (.blake2s i), funext fun i => hq (.blake2b i),
-    funext fun k => funext fun i => hq (.blake2bKey40 k i),
-    funext fun k => funext fun i => hq (.blake2bKey20 k i)⟩
+  exact funext hq
 
 end Quiet
 

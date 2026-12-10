@@ -145,10 +145,7 @@ theorem hidEvent_congr {t : Transcript} {c c' : hashSpec.QueryCache} {l : List P
   have htab : ∀ x, (∀ K i, x ≠ .blake2bKey40 K i) → tableOf c' x = tableOf c x := fun x hx =>
     congrArg (fun o : Option x.Out => o.getD (zeroOut x)) (h x hx)
   have hsim : Sim (Hashes.ofTable (tableOf c)) (Hashes.ofTable (tableOf c')) t.sk.toSeeds
-      t.sk.toSeeds := sim_of_off40
-    (funext fun i => htab (.blake2s i) fun _ _ e => by cases e)
-    (funext fun i => htab (.blake2b i) fun _ _ e => by cases e)
-    (funext fun k => funext fun i => htab (.blake2bKey20 k i) fun _ _ e => by cases e) _
+      t.sk.toSeeds := sim_of_off40 htab _
   have hF : ∀ i, c' (.blake2s i) = c (.blake2s i) := fun i => h _ fun _ _ e => by cases e
   have hcv : ∀ p i a, Honest.chainValue (Hashes.ofTable (tableOf c')) t.sk.toSeeds p i a =
       Honest.chainValue (Hashes.ofTable (tableOf c)) t.sk.toSeeds p i a := fun p i a =>

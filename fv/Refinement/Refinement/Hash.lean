@@ -200,7 +200,7 @@ theorem Hashes.f_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S
   apply WP.spec_mono (truncate_digest_spec (m := 32) _ _ (by decide))
   intro r hr
   rw [hr]
-  simp [Hashes.F, Hashes.query, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
+  simp [Hashes.F, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
     ofArrays_singleton]
 
 /-- `Hashes::h` equals H. -/
@@ -215,7 +215,7 @@ theorem Hashes.h_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S
   apply WP.spec_mono (truncate_digest_spec (m := 32) _ _ (by decide))
   intro r hr
   rw [hr]
-  simp [Hashes.H, Hashes.query, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
+  simp [Hashes.H, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
     ofArrays_pair]
 
 /-- `Hashes::t` equals T. -/
@@ -230,7 +230,7 @@ theorem Hashes.t_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S
   apply WP.spec_mono (truncate_digest_spec (m := 64) _ _ (by decide))
   intro r hr
   rw [hr]
-  simp [Hashes.T, Hashes.query, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
+  simp [Hashes.T, Call.point, Hashes.blake2, block_eq hashes S hS, hA,
     ofArrays_eq_concatNodes, first20]
 
 /-! ## Merkle paths -/
@@ -327,7 +327,7 @@ theorem inner_hash_spec (randomizer : Std.Array U8 20#usize)
       ofArray r = (Id.run (Hashes.blake2.I (node randomizer) (pkOf public_key)
         (ofSlice message))).toArray ⦄ := by
   unfold hash.inner_hash primitive.blake2b_512
-  simp [lift, Hashes.I, Hashes.query, Call.point, Hashes.blake2, ofSlices_cons, ofSlices_nil,
+  simp [lift, Hashes.I, Call.point, Hashes.blake2, ofSlices_cons, ofSlices_nil,
     pkOf_encode, message_label]
 
 /-- `hash::message_hash` equals the message digest D. -/
@@ -343,7 +343,7 @@ theorem message_hash_spec (randomizer : Std.Array U8 20#usize)
   · have h1 : ofSlice s1 = (pkOf public_key).S.toArray := by
       rw [pkOf_S]; simp [ofSlice, s1_post, List.slice, global_simps]
     have h3 : ofSlice s3 = zeros 4 := by rw [s3_post]; rfl
-    simp [messageDigest, Hashes.D, Hashes.query, Call.point, Hashes.blake2, s4_post,
+    simp [messageDigest, Hashes.D, Call.point, Hashes.blake2, s4_post,
       ofSlices_cons, ofSlices_nil, digest_label, s_post, s2_post, inner_post, h1, h3]
 
 /-- The closure of `message_digest` reads the ten bits of one FORS index. -/

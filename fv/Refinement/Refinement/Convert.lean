@@ -432,7 +432,7 @@ def digitDigest (S : Node) (p : Position) (V : Node) (counter : Bytes) : Vector 
 theorem digitHash_eq (S : Node) (p : Position) (V : Node) (c : UInt32) :
     Id.run (digitHash Hashes.blake2 S p V c) =
       Vector.ofFn fun i : Fin 20 => (digitDigest S p V (be32 c))[i.val] := by
-  simp [digitHash, Hashes.G, Hashes.query, Call.point, Hashes.blake2, digitDigest]
+  simp [digitHash, Hashes.G, Call.point, Hashes.blake2, digitDigest]
 
 /-- The sum of `f 0, …, f (n - 1)` as a sum over `List.range n`. -/
 theorem sum_ofFn_val (f : Nat → Nat) (n : Nat) :

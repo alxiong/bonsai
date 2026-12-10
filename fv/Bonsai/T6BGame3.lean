@@ -134,7 +134,8 @@ end Families
 table `sib` at the input of a derived sibling under `S` and by `H` at every other input. -/
 noncomputable def hk (H : Hashes Id) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) : Hashes Id :=
-  routed H S (fun A => pure (sec A)) fun key => k20With S sib (H.blake2bKey20 key)
+  routed H S (fun A => pure (sec A)) fun key =>
+    k20With S sib fun input => H.query (.blake2bKey20 key input)
 
 /-- The signer's hash family of `game3`: the one-time and FORS secrets are the table `sec`, the
 derived siblings are the first 20 bytes of the table `sib`, and every other input of BLAKE2b with
@@ -805,7 +806,7 @@ noncomputable def implS (S : Node) (sec : Address → Node) (sib : Address → V
 /-- The value of BLAKE2b with a 20-byte key at a randomizer input, from the cache `c` where it
 has the input, and from `H` under the zero key elsewhere. -/
 def fromCache (H : Hashes Id) (c : prfSpec.QueryCache) (input : Bytes) : Vector UInt8 64 :=
-  (c input).getD (H.blake2bKey20 zeroNode input).run
+  (c input).getD (H.query (.blake2bKey20 zeroNode input)).run
 
 /-- **The deterministic signer with the randomizer candidates of a cache.** `hk` with every input
 of BLAKE2b with a 20-byte key other than a derived sibling answered from the cache `c`. -/
@@ -819,12 +820,16 @@ BLAKE2b with a 40-byte key, and on BLAKE2b with a 20-byte key at the input of ev
 sibling under `S`. -/
 theorem hkc_agrees (H : Hashes Id) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) (c : prfSpec.QueryCache) :
-    (hkc H S sec sib c).blake2s = (hk H S sec sib).blake2s ∧
-      (hkc H S sec sib c).blake2b = (hk H S sec sib).blake2b ∧
-      (hkc H S sec sib c).blake2bKey40 = (hk H S sec sib).blake2bKey40 ∧
-      ∀ key A, (hkc H S sec sib c).blake2bKey20 key (sibInput S A) =
-        (hk H S sec sib).blake2bKey20 key (sibInput S A) :=
-  ⟨rfl, rfl, rfl, fun key A => by simp [hkc, hk, routed, k20With, sibCall_sibInput]⟩
+    (∀ input, (hkc H S sec sib c).query (.blake2s input) =
+        (hk H S sec sib).query (.blake2s input)) ∧
+      (∀ input, (hkc H S sec sib c).query (.blake2b input) =
+        (hk H S sec sib).query (.blake2b input)) ∧
+      (∀ key input, (hkc H S sec sib c).query (.blake2bKey40 key input) =
+        (hk H S sec sib).query (.blake2bKey40 key input)) ∧
+      ∀ key A, (hkc H S sec sib c).query (.blake2bKey20 key (sibInput S A)) =
+        (hk H S sec sib).query (.blake2bKey20 key (sibInput S A)) :=
+  ⟨fun _ => rfl, fun _ => rfl, fun _ _ => rfl,
+    fun key A => by simp [hkc, hk, routed, k20With, sibCall_sibInput]⟩
 
 /-- The oracles `specS` answered by `hkc`. -/
 noncomputable def implD (H : Hashes Id) (S : Node) (sec : Address → Node)

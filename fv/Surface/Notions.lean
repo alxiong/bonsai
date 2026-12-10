@@ -445,7 +445,7 @@ def smallest (accept : UInt32 → Bool) : Option UInt32 :=
 /-- **A-PRF-K.** BLAKE2b-512 keyed by the 40-byte secret K. -/
 def prfK (H : Hashes Id) : PRFScheme (Vector UInt8 40) Bytes (Vector UInt8 64) where
   keygen := $ᵗ Vector UInt8 40
-  eval K input := (H.blake2bKey40 K input).run
+  eval K input := (H.query (.blake2bKey40 K input)).run
 
 /-- **A-PRF-SEED.** F with the key SK.seed in the message position; the input is the public seed
 and the address. -/
@@ -457,7 +457,7 @@ def prfSeed (H : Hashes Id) : PRFScheme Node (Node × Address) Node where
 randomizer candidates and for the derived siblings. -/
 def prfPrf (H : Hashes Id) : PRFScheme Node Bytes (Vector UInt8 64) where
   keygen := $ᵗ Node
-  eval skPrf input := (H.blake2bKey20 skPrf input).run
+  eval skPrf input := (H.query (.blake2bKey20 skPrf input)).run
 
 /-! ## Bonsai: ITSR (D10) -/
 

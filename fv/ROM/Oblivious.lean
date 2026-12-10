@@ -492,17 +492,13 @@ theorem coupled_force_run_of_sec (s : Sct) {o : Owner} (ho : o.honest = true) {t
     simp only [qlogStep_of_honest ho]
     first
       | (injection h2 with h2
-         rw [PointMap.oracle_blake2s, PointMap.oracle_blake2s, h2]
-         rfl)
+         rw [PointMap.oracle_blake2s, PointMap.oracle_blake2s, h2])
       | (injection h2 with h2
-         rw [PointMap.oracle_blake2b, PointMap.oracle_blake2b, h2]
-         rfl)
+         rw [PointMap.oracle_blake2b, PointMap.oracle_blake2b, h2])
       | (injection h2 with h2 h3
-         rw [PointMap.oracle_blake2bKey40, PointMap.oracle_blake2bKey40, h2, h3]
-         rfl)
+         rw [PointMap.oracle_blake2bKey40, PointMap.oracle_blake2bKey40, h2, h3])
       | (injection h2 with h2 h3
-         rw [PointMap.oracle_blake2bKey20, PointMap.oracle_blake2bKey20, h2, h3]
-         rfl)
+         rw [PointMap.oracle_blake2bKey20, PointMap.oracle_blake2bKey20, h2, h3])
 
 /-- The coupled oracle after forcing: a query of an honest owner outside the class is
 unchanged. -/

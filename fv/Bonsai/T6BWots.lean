@@ -340,7 +340,7 @@ theorem prEvent_run_le (S : Node) (sec : Address → Node) (sib : Address → Ve
             { S, root := (xmssRoot (hk H S (mix sec T) sib) (seeds0 mode S) 2 0).run }
             z.1.1.1).run) σ ℓ) (sigLayer σ ℓ) := by
       rw [← forged_signed_routed H S (fun A => pure (mix sec T A))
-        (fun key => k20With S sib (H.blake2bKey20 key))]
+        (fun key => k20With S sib fun input => H.query (.blake2bKey20 key input))]
       exact hf
     have hwin := wins_of_forgery H mode S (mix sec T) sib
       (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1 _ _ _ hf'

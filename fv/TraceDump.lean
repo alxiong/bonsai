@@ -63,18 +63,9 @@ def pointLine : Point → ByteArray
 /-- The primitives of `H`, each evaluation passed to `emit` before its result is returned. This is
 `Hashes.logging` with the log written out as it grows instead of kept. -/
 def emitting (H : Hashes Id) (emit : Point → IO Unit) : Hashes IO where
-  blake2s input := do
-    emit (.blake2s input)
-    return (H.blake2s input).run
-  blake2b input := do
-    emit (.blake2b input)
-    return (H.blake2b input).run
-  blake2bKey40 key input := do
-    emit (.blake2bKey40 key input)
-    return (H.blake2bKey40 key input).run
-  blake2bKey20 key input := do
-    emit (.blake2bKey20 key input)
-    return (H.blake2bKey20 key input).run
+  query point := do
+    emit point
+    return (H.query point).run
 
 /-- An operation of the scheme, generic in the monad as the specification's functions are. -/
 abbrev Op (α : Type) := ∀ {m : Type → Type} [Monad m], Hashes m → m α

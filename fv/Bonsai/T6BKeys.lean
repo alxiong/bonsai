@@ -187,12 +187,15 @@ variable {m n : Type → Type} [Monad m] [Monad n]
 
 /-- The hash family `Hs` with the primitive of 40-byte keys answered by `f` at the input,
 whatever the key. -/
-def withKey40 (Hs : Hashes m) (f : Bytes → m (Vector UInt8 64)) : Hashes m :=
-  { Hs with blake2bKey40 := fun _ => f }
+def withKey40 (Hs : Hashes m) (f : Bytes → m (Vector UInt8 64)) : Hashes m where
+  query
+    | .blake2bKey40 _ input => f input
+    | point => Hs.query point
 
 /-- A monad morphism acts on `withKey40` through the hash family and the answers. -/
 theorem withKey40_map (F : m →ᵐ n) (Hs : Hashes m) (f : Bytes → m (Vector UInt8 64)) :
-    (withKey40 Hs f).map F = withKey40 (Hs.map F) fun input => F (f input) := rfl
+    (withKey40 Hs f).map F = withKey40 (Hs.map F) fun input => F (f input) :=
+  congrArg Hashes.mk (funext fun point => by cases point <;> rfl)
 
 /-- The honest computations after the seed derivations do not use the primitive of 40-byte
 keys. -/
@@ -220,8 +223,8 @@ theorem deriveSeeds_withKey40 [LawfulMonad m] (H : Hashes Id) (f : Bytes → m (
       let a ← f (seedInput H mode .seed)
       let b ← f (seedInput H mode .prf)
       return (first20 a, first20 b)) := by
-  simp [deriveSeeds, Hashes.seed, Hashes.paramHash, Hashes.query, Call.point, withKey40, lifted,
-    Hashes.map, seedInput]
+  simp [deriveSeeds, Hashes.seed, Hashes.paramHash, Call.point, withKey40, lifted, Hashes.map,
+    seedInput]
 
 end Key40
 
@@ -342,17 +345,18 @@ answered by `k20`. `Bonsai.secretCall` recognizes the calls of F at these addres
 of BLAKE2s. -/
 def routed (H : Hashes Id) (S : Node) (sec : Address → m Node)
     (k20 : Node → Bytes → m (Vector UInt8 64)) : Hashes m where
-  blake2s input :=
-    match secretCall S input with
-    | some (A, _) => sec A
-    | none => pure (H.blake2s input).run
-  blake2b input := pure (H.blake2b input).run
-  blake2bKey40 key input := pure (H.blake2bKey40 key input).run
-  blake2bKey20 := k20
+  query
+    | .blake2s input =>
+      match secretCall S input with
+      | some (A, _) => sec A
+      | none => pure (H.query (.blake2s input)).run
+    | .blake2b input => pure (H.query (.blake2b input)).run
+    | .blake2bKey40 key input => pure (H.query (.blake2bKey40 key input)).run
+    | .blake2bKey20 key input => k20 key input
 
 /-- The primitive of 20-byte keys of `H` in the monad `m`. -/
 def key20 (H : Hashes Id) (key : Node) (input : Bytes) : m (Vector UInt8 64) :=
-  pure (H.blake2bKey20 key input).run
+  pure (H.query (.blake2bKey20 key input)).run
 
 variable (H : Hashes Id) (S : Node) (sec : Address → m Node)
   (k20 : Node → Bytes → m (Vector UInt8 64))
@@ -361,31 +365,32 @@ variable (H : Hashes Id) (S : Node) (sec : Address → m Node)
 theorem routed_map (F : m →ᵐ n) :
     (routed H S sec k20).map F = routed H S (fun A => F (sec A)) fun key input =>
       F (k20 key input) := by
-  simp only [Hashes.map, routed, MonadHom.mmap_pure]
-  congr 1
-  funext input
-  split <;> simp
+  simp only [Hashes.map, routed]
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point with
+  | blake2s input => dsimp only; split <;> simp
+  | _ => simp
 
 /-- F of the routed hash family: `sec` at the addresses of secrets, and F of `H` elsewhere. -/
 theorem routed_F (A : Address) (X : Node) :
     (routed H S sec k20).F S A X = if IsSecretAddr A then sec A else pure (H.F S A X).run := by
-  change (routed H S sec k20).blake2s (fBytes S A X) = _
+  change (routed H S sec k20).query (.blake2s (fBytes S A X)) = _
   simp only [routed, secretCall_fBytes]
   split_ifs <;> rfl
 
 /-- The digit hash of the routed hash family is the digit hash of `H`. -/
 theorem routed_G (A : Address) (V : Node) (c : UInt32) :
     (routed H S sec k20).G S A V c = pure (H.G S A V c).run := by
-  change (routed H S sec k20).blake2s
-    (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c) = _
+  change (routed H S sec k20).query
+    (.blake2s (digitLabel ++ S.toArray ++ A.encode ++ V.toArray ++ be32 c)) = _
   simp only [routed, secretCall_G]
   rfl
 
 /-- H of the routed hash family is H of `H`. -/
 theorem routed_H (A : Address) (L R : Node) :
     (routed H S sec k20).H S A L R = pure (H.H S A L R).run := by
-  change (routed H S sec k20).blake2s
-    (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray) = _
+  change (routed H S sec k20).query
+    (.blake2s (S.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++ R.toArray)) = _
   simp only [routed, secretCall_H]
   rfl
 
@@ -425,7 +430,7 @@ theorem sim_routed_seed [LawfulMonad m] (k : Seeds) (s' : Node) :
 the true SK.prf, whatever the key, simulates the routed hash family with the true SK.prf. -/
 theorem sim_routed_prf (k : Seeds) (p' : Node) :
     Sim (routed H k.S sec (key20 H))
-      (routed H k.S sec fun _ input => pure (H.blake2bKey20 k.skPrf input).run) k
+      (routed H k.S sec fun _ input => pure (H.query (.blake2bKey20 k.skPrf input)).run) k
       { k with skPrf := p' } where
   mode := rfl
   S := rfl
@@ -619,7 +624,7 @@ sampled secrets and the primitive of 20-byte keys of `H` keyed by `p`, whatever 
 theorem realP_hashesPrf (H : Hashes Id) (p S : Node) :
     (hashesPrf H S).map (realP H p) =
       routed H S (fun A => secSpec.randomOracle (S, A)) fun _ input =>
-        pure (H.blake2bKey20 p input).run := by
+        pure (H.query (.blake2bKey20 p input)).run := by
   rw [hashesPrf, routed_map]
   refine congrArg₂ (routed H S) (funext fun A => realP_lazySec H p (S, A))
     (funext fun _ => funext fun input => ?_)

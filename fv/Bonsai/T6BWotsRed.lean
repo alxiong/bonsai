@@ -111,16 +111,17 @@ def readT (input : Bytes) : Option (Address × Array Node) :=
 /-- **The hash family of the first stage**, under the zero node as a placeholder public seed: a
 call of H or T is a collection query, and a derived sibling is read from `sib`. -/
 def hq (H : Hashes Id) (sib : Address → Vector UInt8 64) : Hashes (OracleComp SigSpec) where
-  blake2s input :=
-    match readH input with
-    | some x => collQ (.H x.1 x.2.1 x.2.2)
-    | none => pure zeroNode
-  blake2b input :=
-    match readT input with
-    | some x => Plant.extend <$> collQ (.T x.1 x.2)
-    | none => pure (Plant.extend zeroNode)
-  blake2bKey40 _ _ := pure (Plant.extend zeroNode)
-  blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
+  query
+    | .blake2s input =>
+      match readH input with
+      | some x => collQ (.H x.1 x.2.1 x.2.2)
+      | none => pure zeroNode
+    | .blake2b input =>
+      match readT input with
+      | some x => Plant.extend <$> collQ (.T x.1 x.2)
+      | none => pure (Plant.extend zeroNode)
+    | .blake2bKey40 _ _ => pure (Plant.extend zeroNode)
+    | .blake2bKey20 key input => pure (Plant.localK20 H zeroNode sib key input)
 
 /-- **The cells of pass `n`.** A chain value at a key of the hypertree of layer `n − 1` is the
 chain end of the stored answer, read by a signing query with the zero node. A FORS secret is read

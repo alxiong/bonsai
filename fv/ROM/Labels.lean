@@ -176,7 +176,7 @@ theorem LabConflict.mono {S s : Node} {main main' : hashSpec.QueryCache} {lab la
 /-- The merged cache at the point of F with its honest payload reads the label. -/
 theorem labMerge_apply_expected {S s : Node} (main : hashSpec.QueryCache) {lab : LabCache}
     {A : Address} {X : Node} (h : Expected s lab A X) :
-    labMerge S s main lab (.blake2s (fBytes S A X)) = (lab A).map (toOut _) := by
+    labMerge S s main lab (.blake2s (fBytes S A X)) = (lab A).map (toOut (fBytes S A X)) := by
   show labMergeFn S s main lab (.blake2s (fBytes S A X)) = _
   simp only [labMergeFn, cellOf_F]
   exact ite_eq_left_of_eq_true _ _ (eq_true h)
@@ -246,7 +246,7 @@ theorem labMerge_draw {S s : Node} {main : hashSpec.QueryCache} {lab : LabCache}
     {X : Node} (hE : Expected s lab A X) (hA : lab A = none) (hcl : Closed lab) (u : Node)
     (hc : ¬ LabConflict S s main (lab.cacheQuery A u)) :
     labMerge S s main (lab.cacheQuery A u) =
-      (labMerge S s main lab).cacheQuery (.blake2s (fBytes S A X)) (toOut _ u) := by
+      (labMerge S s main lab).cacheQuery (.blake2s (fBytes S A X)) (toOut (fBytes S A X) u) := by
   have hE' : Expected s (lab.cacheQuery A u) A X := hE.mono (QueryCache.le_cacheQuery _ hA)
   refine QueryCache.ext fun t' => ?_
   by_cases ht : t' = .blake2s (fBytes S A X)

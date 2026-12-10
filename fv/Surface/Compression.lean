@@ -150,12 +150,13 @@ compression one query to `compSpec`: a 32-byte BLAKE2s digest cut to its first 2
 function `F` replaced by the oracles. -/
 def _root_.Surface.Spec.Hashes.compression {m : Type → Type} [Monad m] [HasQuery compSpec m] :
     Hashes m where
-  blake2s input := do
-    let digest ← hashWith compressS 32 #[] input
-    pure (Vector.ofFn fun i : Fin 20 => digest[i])
-  blake2b input := hashWith compressB 64 #[] input
-  blake2bKey40 key input := hashWith compressB 64 key.toArray input
-  blake2bKey20 key input := hashWith compressB 64 key.toArray input
+  query
+    | .blake2s input => do
+      let digest ← hashWith compressS 32 #[] input
+      pure (Vector.ofFn fun i : Fin 20 => digest[i])
+    | .blake2b input => hashWith compressB 64 #[] input
+    | .blake2bKey40 key input => hashWith compressB 64 key.toArray input
+    | .blake2bKey20 key input => hashWith compressB 64 key.toArray input
 
 /-! ## The experiment -/
 

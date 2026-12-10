@@ -49,7 +49,7 @@ theorem randomizer_eq (signer : sign.SigningKey) (sk : SecretKey) (h : SkRel sig
     rw [← h.seeds.hashes.pk_seed]; rfl
   have h3 : ofList params.MESSAGE_LABEL.val = messageLabel := message_label
   rw [ht, h1]
-  simp [Hashes.randomizer, Hashes.query, Call.point, Hashes.blake2, first20, h2, h3, ofSlice]
+  simp [Hashes.randomizer, Call.point, Hashes.blake2, first20, h2, h3, ofSlice]
 
 /-- The Rust digest `digest` holds what the signer reads from the specification's digest `D`:
 the eighteen FORS indices, no grinding bits and the position J. -/

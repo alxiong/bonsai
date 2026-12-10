@@ -42,10 +42,7 @@ variable {m n : Type → Type} [Monad m] [Monad n]
 
 /-- The hash functions whose primitives are answered by the handler `impl` of the hash oracles. -/
 def Hashes.ofImpl (impl : QueryImpl Oracle.hashSpec n) : Hashes n where
-  blake2s input := impl (.blake2s input)
-  blake2b input := impl (.blake2b input)
-  blake2bKey40 key input := impl (.blake2bKey40 key input)
-  blake2bKey20 key input := impl (.blake2bKey20 key input)
+  query point := impl point
 
 /-- The hash functions of a deterministic table: a total function from points to answers. -/
 abbrev Hashes.ofTable (f : QueryImpl Oracle.hashSpec Id) : Hashes Id := Hashes.ofImpl f
@@ -103,7 +100,7 @@ variable [Monad n] [LawfulMonad n]
 theorem map_oracle_simulateQ_hash (impl : QueryImpl hashSpec n) :
     (Hashes.oracle (m := OracleComp hashSpec)).map (simulateQ' impl) = Hashes.ofImpl impl := by
   simp only [Hashes.map, Hashes.oracle, Hashes.ofImpl]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;> exact simulateQ_spec_query impl _
+  exact congrArg Hashes.mk (funext fun _ => simulateQ_spec_query impl _)
 
 /-- Under a handler of the experiment's oracles, `Hashes.oracle` is the hash functions of the
 handler's hash part. -/
@@ -111,7 +108,7 @@ theorem map_oracle_simulateQ (impl : QueryImpl gameSpec n) :
     (Hashes.oracle (m := OracleComp gameSpec)).map (simulateQ' impl) =
       Hashes.ofImpl (hashPart impl) := by
   simp only [Hashes.map, Hashes.oracle, Hashes.ofImpl, hashPart]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;> exact simulateQ_spec_query impl (.inr _)
+  exact congrArg Hashes.mk (funext fun _ => simulateQ_spec_query impl (.inr _))
 
 /-- **Naturality for handlers of the hash oracles.** Simulating a specification function run
 against the oracles is the function run with the hash functions of the handler. -/

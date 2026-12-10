@@ -382,7 +382,7 @@ theorem derived_sibling_spec (signer : sign.SigningKey) (k : Seeds) (hsk : KeyRe
   have h1 : ofArray signer.sk_prf = k.skPrf.toArray := by rw [← hsk.skPrf]; rfl
   have h2 : ofArray signer.hashes.pk_seed = k.S.toArray := by rw [← hsk.hashes.pk_seed]; rfl
   rw [hr, h1, h2, s1_post]
-  simp [derivedSibling, Hashes.sibling, Hashes.query, Call.point, Hashes.blake2, first20,
+  simp [derivedSibling, Hashes.sibling, Call.point, Hashes.blake2, first20,
     ofSlices_cons, ofSlices_nil, pruned_node_label, s_post, address_post]
 
 /-! ## The tree of a layer -/

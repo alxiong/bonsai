@@ -77,8 +77,8 @@ def roleCall (S₀ : Node) : Point → Option Call
 from the table `sec`, and `H` otherwise. -/
 def localS (H : Hashes Id) (S₀ : Node) (sec : Address → Node) (input : Bytes) : Node :=
   match Enc.decode S₀ (.blake2s input) with
-  | some (.F _ A _) => if IsSecretAddr A then sec A else (H.blake2s input).run
-  | _ => (H.blake2s input).run
+  | some (.F _ A _) => if IsSecretAddr A then sec A else (H.query (.blake2s input)).run
+  | _ => (H.query (.blake2s input)).run
 
 /-- The answer to BLAKE2b with a 20-byte key: the derived sibling at the address from the table
 `sib`, and `H` otherwise. -/
@@ -86,7 +86,7 @@ def localK20 (H : Hashes Id) (S₀ : Node) (sib : Address → Vector UInt8 64) (
     (input : Bytes) : Vector UInt8 64 :=
   match Enc.decode S₀ (.blake2bKey20 key input) with
   | some (.sibling _ _ A) => sib A
-  | _ => (H.blake2bKey20 key input).run
+  | _ => (H.query (.blake2bKey20 key input)).run
 
 /-- A node as 64 bytes: the node followed by zeros. -/
 def extend (v : Node) : Vector UInt8 64 :=
@@ -181,16 +181,17 @@ the same call of `H` under `S`, F at the address of a secret by `sec`, and a der
 `sib`: the deterministic signer `hk H S sec sib` of `game3`, read under `S₀`. -/
 def seeded (H : Hashes Id) (S₀ S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) : Hashes Id where
-  blake2s input :=
-    match roleCall S₀ (.blake2s input) with
-    | some c => pure ((callQuery c).eval H S)
-    | none => pure (localS H S₀ sec input)
-  blake2b input :=
-    match roleCall S₀ (.blake2b input) with
-    | some c => pure (extend ((callQuery c).eval H S))
-    | none => H.blake2b input
-  blake2bKey40 key input := H.blake2bKey40 key input
-  blake2bKey20 key input := pure (localK20 H S₀ sib key input)
+  query
+    | .blake2s input =>
+      match roleCall S₀ (.blake2s input) with
+      | some c => pure ((callQuery c).eval H S)
+      | none => pure (localS H S₀ sec input)
+    | .blake2b input =>
+      match roleCall S₀ (.blake2b input) with
+      | some c => pure (extend ((callQuery c).eval H S))
+      | none => H.query (.blake2b input)
+    | .blake2bKey40 key input => H.query (.blake2bKey40 key input)
+    | .blake2bKey20 key input => pure (localK20 H S₀ sib key input)
 
 variable (H : Hashes Id) (S₀ S : Node) (sec : Address → Node) (sib : Address → Vector UInt8 64)
 
@@ -199,12 +200,14 @@ theorem seeded_F (A : Address) (X : Node) :
   rw [hk, routed_F]
   by_cases hA : IsSecretAddr A
   · rw [ite_eq_left hA]
-    show (seeded H S₀ S sec sib).blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++ X.toArray) = _
+    show (seeded H S₀ S sec sib).query
+      (.blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++ X.toArray)) = _
     have hr := roleCall_F_secret S₀ S₀ A X hA
     simp only [Call.point] at hr
     simp only [seeded, hr, localS_F_secret H S₀ S₀ sec A X hA]
   · rw [ite_eq_right hA]
-    show (seeded H S₀ S sec sib).blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++ X.toArray) = _
+    show (seeded H S₀ S sec sib).query
+      (.blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++ X.toArray)) = _
     have hr := roleCall_F S₀ S₀ A X hA
     simp only [Call.point] at hr
     simp only [seeded, hr]
@@ -213,8 +216,8 @@ theorem seeded_F (A : Address) (X : Node) :
 theorem seeded_G (A : Address) (V : Node) (c : UInt32) :
     (seeded H S₀ S sec sib).G S₀ A V c = (hk H S sec sib).G S A V c := by
   rw [hk, routed_G]
-  show (seeded H S₀ S sec sib).blake2s (digitLabel ++ S₀.toArray ++ A.encode ++ V.toArray ++
-    be32 c) = _
+  show (seeded H S₀ S sec sib).query (.blake2s (digitLabel ++ S₀.toArray ++ A.encode ++
+    V.toArray ++ be32 c)) = _
   have hr := roleCall_G S₀ S₀ A V c
   simp only [Call.point] at hr
   simp only [seeded, hr]
@@ -223,8 +226,8 @@ theorem seeded_G (A : Address) (V : Node) (c : UInt32) :
 theorem seeded_H (A : Address) (L R : Node) :
     (seeded H S₀ S sec sib).H S₀ A L R = (hk H S sec sib).H S A L R := by
   rw [hk, routed_H]
-  show (seeded H S₀ S sec sib).blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++
-    R.toArray) = _
+  show (seeded H S₀ S sec sib).query (.blake2s (S₀.toArray ++ zeros 44 ++ A.encode ++
+    L.toArray ++ R.toArray)) = _
   have hr := roleCall_H S₀ S₀ A L R
   simp only [Call.point] at hr
   simp only [seeded, hr]
@@ -234,15 +237,15 @@ theorem seeded_T (A : Address) (X : Array Node) :
     (seeded H S₀ S sec sib).T S₀ A X = (hk H S sec sib).T S A X := by
   have hr := roleCall_T S₀ A X
   simp only [Call.point] at hr
-  simp only [Hashes.T, Call.point, Hashes.query, seeded, hr, map_pure, first20_extend, hk,
-    routed, callQuery, Surface.Notions.Query.eval]
+  simp only [Hashes.T, Call.point, seeded, hr, map_pure, first20_extend, hk, routed, callQuery,
+    Surface.Notions.Query.eval]
   rfl
 
 theorem seeded_sibling (prf : Node) (A : Address) :
     (seeded H S₀ S sec sib).sibling prf S₀ A = (hk H S sec sib).sibling prf S A := by
-  show first20 <$> (seeded H S₀ S sec sib).blake2bKey20 prf
-    (S₀.toArray ++ siblingLabel ++ A.encode) =
-    first20 <$> (hk H S sec sib).blake2bKey20 prf (sibInput S A)
+  show first20 <$> (seeded H S₀ S sec sib).query (.blake2bKey20 prf
+    (S₀.toArray ++ siblingLabel ++ A.encode)) =
+    first20 <$> (hk H S sec sib).query (.blake2bKey20 prf (sibInput S A))
   simp only [seeded, localK20_sibling, hk, routed, k20With, sibCall_sibInput]
 
 /-- **`seeded` simulates the deterministic signer across the seeds.** -/
@@ -312,16 +315,17 @@ def ask (K : Kind X) (c : Call) : StateT (Memo X) (OracleComp (TcrSpec X)) Node 
 through `ask`, the secrets from `sec`, the derived siblings from `sib`, and `H` elsewhere. -/
 def planting (K : Kind X) (H : Hashes Id) (S₀ : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) : Hashes (StateT (Memo X) (OracleComp (TcrSpec X))) where
-  blake2s input :=
-    match roleCall S₀ (.blake2s input) with
-    | some c => ask K c
-    | none => pure (localS H S₀ sec input)
-  blake2b input :=
-    match roleCall S₀ (.blake2b input) with
-    | some c => extend <$> ask K c
-    | none => pure (H.blake2b input).run
-  blake2bKey40 key input := pure (H.blake2bKey40 key input).run
-  blake2bKey20 key input := pure (localK20 H S₀ sib key input)
+  query
+    | .blake2s input =>
+      match roleCall S₀ (.blake2s input) with
+      | some c => ask K c
+      | none => pure (localS H S₀ sec input)
+    | .blake2b input =>
+      match roleCall S₀ (.blake2b input) with
+      | some c => extend <$> ask K c
+      | none => pure (H.query (.blake2b input)).run
+    | .blake2bKey40 key input => pure (H.query (.blake2bKey40 key input)).run
+    | .blake2bKey20 key input => pure (localK20 H S₀ sib key input)
 
 /-! ## The deterministic mirror -/
 
@@ -351,16 +355,17 @@ def step (K : Kind X) (H : Hashes Id) (S S₀ : Node) (s : St X) (q : Surface.Sp
 family over the state. -/
 def mirror (K : Kind X) (H : Hashes Id) (S₀ S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) : Hashes (StateT (St X) Id) where
-  blake2s input := fun s =>
-    match roleCall S₀ (.blake2s input) with
-    | some c => pure (askD K H S c s)
-    | none => pure (localS H S₀ sec input, s)
-  blake2b input := fun s =>
-    match roleCall S₀ (.blake2b input) with
-    | some c => pure (extend (askD K H S c s).1, (askD K H S c s).2)
-    | none => pure ((H.blake2b input).run, s)
-  blake2bKey40 key input := fun s => pure ((H.blake2bKey40 key input).run, s)
-  blake2bKey20 key input := fun s => pure (localK20 H S₀ sib key input, s)
+  query
+    | .blake2s input => fun s =>
+      match roleCall S₀ (.blake2s input) with
+      | some c => pure (askD K H S c s)
+      | none => pure (localS H S₀ sec input, s)
+    | .blake2b input => fun s =>
+      match roleCall S₀ (.blake2b input) with
+      | some c => pure (extend (askD K H S c s).1, (askD K H S c s).2)
+      | none => pure ((H.query (.blake2b input)).run, s)
+    | .blake2bKey40 key input => fun s => pure ((H.query (.blake2bKey40 key input)).run, s)
+    | .blake2bKey20 key input => fun s => pure (localK20 H S₀ sib key input, s)
 
 /-- The cache holds the member's digests. -/
 def MemoOk (K : Kind X) (H : Hashes Id) (S : Node) (s : St X) : Prop :=
@@ -401,7 +406,7 @@ theorem mirror_agree (K : Kind X) (H : Hashes Id) (S₀ S : Node) (sec : Address
         | some c => pure (askD K H S c s)
         | none => pure (localS H S₀ sec input, s) : Id _) := rfl
     rw [e]
-    simp only [Hashes.query, seeded, step]
+    simp only [seeded, step]
     split
     · rename_i c _
       obtain ⟨h1, h2⟩ := askD_ok K H S c s hs
@@ -411,9 +416,9 @@ theorem mirror_agree (K : Kind X) (H : Hashes Id) (S₀ S : Node) (sec : Address
     have e : ((mirror K H S₀ S sec sib).query (.blake2b input)).run s =
         (match roleCall S₀ (.blake2b input) with
         | some c => pure (extend (askD K H S c s).1, (askD K H S c s).2)
-        | none => pure ((H.blake2b input).run, s) : Id _) := rfl
+        | none => pure ((H.query (.blake2b input)).run, s) : Id _) := rfl
     rw [e]
-    simp only [Hashes.query, seeded, step]
+    simp only [seeded, step]
     split
     · rename_i c _
       obtain ⟨h1, h2⟩ := askD_ok K H S c s hs
@@ -478,12 +483,9 @@ theorem run_ask (K : Kind X) (H : Hashes Id) (S : Node) (c : Call) (memo : Memo 
 /-- Two hash families that agree at every point are equal. -/
 theorem hashes_ext {m : Type → Type} {H₁ H₂ : Hashes m}
     (h : ∀ point, H₁.query point = H₂.query point) : H₁ = H₂ := by
-  obtain ⟨a, b, c, d⟩ := H₁
-  obtain ⟨a', b', c', d'⟩ := H₂
-  simp only [Hashes.mk.injEq]
-  exact ⟨funext fun i => h (.blake2s i), funext fun i => h (.blake2b i),
-    funext fun k => funext fun i => h (.blake2bKey40 k i),
-    funext fun k => funext fun i => h (.blake2bKey20 k i)⟩
+  obtain ⟨q₁⟩ := H₁
+  obtain ⟨q₂⟩ := H₂
+  exact congrArg Hashes.mk (funext h)
 
 /-- **The planting family under the oracles of SM-TCR is the mirror.** -/
 theorem planting_map (K : Kind X) (H : Hashes Id) (S₀ S : Node) (sec : Address → Node)
@@ -516,16 +518,16 @@ theorem planting_map (K : Kind X) (H : Hashes Id) (S₀ S : Node) (sec : Address
   | blake2b input =>
     show (simulateQ (impl K H S) ((match roleCall S₀ (.blake2b input) with
       | some c => extend <$> ask K c
-      | none => pure (H.blake2b input).run) memo)).run r =
+      | none => pure (H.query (.blake2b input)).run) memo)).run r =
       pure ((((match roleCall S₀ (.blake2b input) with
         | some c => pure (extend (askD K H S c (memo, r)).1, (askD K H S c (memo, r)).2)
-        | none => pure ((H.blake2b input).run, (memo, r)) : Id _)).1,
+        | none => pure ((H.query (.blake2b input)).run, (memo, r)) : Id _)).1,
         ((match roleCall S₀ (.blake2b input) with
         | some c => pure (extend (askD K H S c (memo, r)).1, (askD K H S c (memo, r)).2)
-        | none => pure ((H.blake2b input).run, (memo, r)) : Id _)).2.1),
+        | none => pure ((H.query (.blake2b input)).run, (memo, r)) : Id _)).2.1),
         ((match roleCall S₀ (.blake2b input) with
         | some c => pure (extend (askD K H S c (memo, r)).1, (askD K H S c (memo, r)).2)
-        | none => pure ((H.blake2b input).run, (memo, r)) : Id _)).2.2)
+        | none => pure ((H.query (.blake2b input)).run, (memo, r)) : Id _)).2.2)
     rcases roleCall S₀ (.blake2b input) with _ | c
     · rfl
     · have e := run_ask K H S c memo r

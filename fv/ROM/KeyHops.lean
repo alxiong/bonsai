@@ -255,32 +255,37 @@ theorem FixesOthers.simulateQ_bodyH {Φ : QueryImpl ownedGameSpec (OracleComp ow
 
 /-- The hash functions as queries of the owner `o` at the images of the points under `ρ`. -/
 def ownedHashesAt (ρ : PointMap) (o : Owner) : Hashes (OracleComp ownedGameSpec) where
-  blake2s input := liftM (ownedGameSpec.query (.inr (o, .blake2s (ρ.s input))))
-  blake2b input := liftM (ownedGameSpec.query (.inr (o, .blake2b (ρ.b input))))
-  blake2bKey40 key input :=
-    liftM (ownedGameSpec.query (.inr (o, .blake2bKey40 (ρ.k40 key input).1 (ρ.k40 key input).2)))
-  blake2bKey20 key input :=
-    liftM (ownedGameSpec.query (.inr (o, .blake2bKey20 (ρ.k20 key input).1 (ρ.k20 key input).2)))
+  query
+    | .blake2s input => liftM (ownedGameSpec.query (.inr (o, .blake2s (ρ.s input))))
+    | .blake2b input => liftM (ownedGameSpec.query (.inr (o, .blake2b (ρ.b input))))
+    | .blake2bKey40 key input =>
+      liftM (ownedGameSpec.query (.inr (o, .blake2bKey40 (ρ.k40 key input).1 (ρ.k40 key input).2)))
+    | .blake2bKey20 key input =>
+      liftM (ownedGameSpec.query (.inr (o, .blake2bKey20 (ρ.k20 key input).1 (ρ.k20 key input).2)))
 
 /-- Forcing the secret part acts on the hash functions of an honest owner by the point map. -/
 theorem ownedHashes_map_force (C : SecretClass Sct) (s : Sct) {o : Owner}
     (ho : o.honest = true) :
     (ownedHashes o).map (simulateQ' (forceImpl C s)) = ownedHashesAt (C.force s) o := by
   simp only [Hashes.map, ownedHashes, Hashes.ofImpl, hashPart, ownedHashesAt]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;>
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point <;>
     exact (simulateQ_spec_query (forceImpl C s) (.inr (o, _))).trans
       (by simp only [forceImpl, ho, ite_true]; rfl)
 
 /-- The hash functions of the owner `o` without the keyed primitive of 40-byte keys: it answers
 with zeros and makes no query. -/
-def ownedHashesDrop40 (o : Owner) : Hashes (OracleComp ownedGameSpec) :=
-  { ownedHashes o with blake2bKey40 := fun _ _ => pure (Vector.replicate 64 0) }
+def ownedHashesDrop40 (o : Owner) : Hashes (OracleComp ownedGameSpec) where
+  query
+    | .blake2bKey40 _ _ => pure (Vector.replicate 64 0)
+    | point => (ownedHashes o).query point
 
 /-- Dropping the points keyed by 40-byte keys acts on the hash functions of an honest owner. -/
 theorem ownedHashes_map_drop40 {o : Owner} (ho : o.honest = true) :
     (ownedHashes o).map (simulateQ' (dropImpl key40Class)) = ownedHashesDrop40 o := by
   simp only [Hashes.map, ownedHashes, Hashes.ofImpl, hashPart, ownedHashesDrop40]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;>
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point <;>
     exact (simulateQ_spec_query (dropImpl key40Class) (.inr (o, _))).trans
       (by
         first

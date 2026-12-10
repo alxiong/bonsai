@@ -96,16 +96,17 @@ variable (H : Hashes Id) (mode : Mode) (S : Node) (T sec : Address → Node)
 /-- The values of the hash family `hq` under the handler: a call of H or T under the zero node
 has the digest of the collection at the public seed `S`. -/
 def hval : Hashes Id where
-  blake2s input :=
-    match readH input with
-    | some x => pure ((Surface.Notions.Query.H x.1 x.2.1 x.2.2).eval H S)
-    | none => pure zeroNode
-  blake2b input :=
-    match readT input with
-    | some x => pure (Plant.extend ((Surface.Notions.Query.T x.1 x.2).eval H S))
-    | none => pure (Plant.extend zeroNode)
-  blake2bKey40 _ _ := pure (Plant.extend zeroNode)
-  blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
+  query
+    | .blake2s input =>
+      match readH input with
+      | some x => pure ((Surface.Notions.Query.H x.1 x.2.1 x.2.2).eval H S)
+      | none => pure zeroNode
+    | .blake2b input =>
+      match readT input with
+      | some x => pure (Plant.extend ((Surface.Notions.Query.T x.1 x.2).eval H S))
+      | none => pure (Plant.extend zeroNode)
+    | .blake2bKey40 _ _ => pure (Plant.extend zeroNode)
+    | .blake2bKey20 key input => pure (Plant.localK20 H zeroNode sib key input)
 
 /-- The values of the cells of pass `n` under the handler: a chain value at a key of the hypertree
 of layer `n − 1` is the chain end of the answer of the signing oracle for the node that the first
@@ -207,16 +208,17 @@ noncomputable def peekD (q : Position) (hk : Counts.InHypertree q) (hq : q.layer
 
 /-- The hash family `hq` with its values. -/
 noncomputable def hD : Hashes (Det (PassInv H mode S T sec sib n)) where
-  blake2s input :=
-    match readH input with
-    | some x => collD H mode S T sec sib n (.H x.1 x.2.1 x.2.2) (Or.inl rfl)
-    | none => pure zeroNode
-  blake2b input :=
-    match readT input with
-    | some x => Plant.extend <$> collD H mode S T sec sib n (.T x.1 x.2) (Or.inr (Or.inl rfl))
-    | none => pure (Plant.extend zeroNode)
-  blake2bKey40 _ _ := pure (Plant.extend zeroNode)
-  blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
+  query
+    | .blake2s input =>
+      match readH input with
+      | some x => collD H mode S T sec sib n (.H x.1 x.2.1 x.2.2) (Or.inl rfl)
+      | none => pure zeroNode
+    | .blake2b input =>
+      match readT input with
+      | some x => Plant.extend <$> collD H mode S T sec sib n (.T x.1 x.2) (Or.inr (Or.inl rfl))
+      | none => pure (Plant.extend zeroNode)
+    | .blake2bKey40 _ _ => pure (Plant.extend zeroNode)
+    | .blake2bKey20 key input => pure (Plant.localK20 H zeroNode sib key input)
 
 /-- The cells of pass `n` with their values. -/
 noncomputable def cD : Cells (Det (PassInv H mode S T sec sib n)) where
@@ -231,23 +233,27 @@ noncomputable def cD : Cells (Det (PassInv H mode S T sec sib n)) where
 theorem hD_comp :
     (hD H mode S T sec sib n).map Det.comp = (hq H sib).map (simulateQ' (eagerH H S T)) := by
   simp only [Hashes.map, hD, hq]
-  congr 1
-  · funext input
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point with
+  | blake2s input =>
+    dsimp only
     cases readH input with
     | none => simp
     | some x => simp [collQ]; rfl
-  · funext input
+  | blake2b input =>
+    dsimp only
     cases readT input with
     | none => simp
     | some x => simp [collQ]; rfl
+  | _ => simp
 
 theorem hD_val : (hD H mode S T sec sib n).map Det.val = hval H S sib := by
   simp only [Hashes.map, hD, hval]
-  congr 1
-  · funext input
-    cases readH input <;> rfl
-  · funext input
-    cases readT input <;> rfl
+  refine congrArg Hashes.mk (funext fun point => ?_)
+  cases point with
+  | blake2s input => dsimp only; cases readH input <;> rfl
+  | blake2b input => dsimp only; cases readT input <;> rfl
+  | _ => rfl
 
 theorem cD_comp :
     (cD H mode S T sec sib n).map Det.comp =

@@ -608,8 +608,8 @@ theorem map_oracle_composeImpl :
     (Hashes.oracle : Hashes (OracleComp advSpecH)).map (simulateQ' composeImpl) =
       Hashes.compression := by
   simp only [Hashes.map, Hashes.oracle]
-  congr 1 <;> (repeat (refine funext fun _ => ?_)) <;>
-    exact simulateQ_spec_query composeImpl (.inl (.inr _))
+  refine congrArg Hashes.mk (funext fun _ => ?_)
+  exact simulateQ_spec_query composeImpl (.inl (.inr _))
 
 /-- Verification with the composed primitives is verification against the hash oracles, answered
 by `composeImpl`. -/
@@ -673,7 +673,8 @@ theorem compress_bound_b (x : Input UInt64) {γ : Type} (k : Vector UInt64 8 →
 /-- A composed BLAKE2s hash makes at least one compression query, after which the continuation
 may get every value of the hash. -/
 theorem hash_bound_s (input : Bytes) {γ : Type} (k : Node → OracleComp advSpecC γ) (n : ℕ)
-    (h : IsQueryBoundP ((Hashes.compression : Hashes (OracleComp advSpecC)).blake2s input >>= k)
+    (h : IsQueryBoundP
+      ((Hashes.compression : Hashes (OracleComp advSpecC)).query (.blake2s input) >>= k)
       IsCompQ n) :
     0 < n ∧ ∀ u, IsQueryBoundP (k u) IsCompQ (n - 1) := by
   simp only [Hashes.compression, hashWith, BLAKE2With, bind_assoc, pure_bind] at h

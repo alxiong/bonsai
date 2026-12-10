@@ -60,9 +60,6 @@ end Oracle
 /-- The four primitives as oracle queries, in any monad `m` that can query `Oracle.hashSpec`: each
 evaluation of a primitive is one query at the corresponding point. -/
 def Spec.Hashes.oracle {m : Type → Type} [HasQuery Oracle.hashSpec m] : Hashes m where
-  blake2s input := HasQuery.query (spec := Oracle.hashSpec) (.blake2s input)
-  blake2b input := HasQuery.query (spec := Oracle.hashSpec) (.blake2b input)
-  blake2bKey40 key input := HasQuery.query (spec := Oracle.hashSpec) (.blake2bKey40 key input)
-  blake2bKey20 key input := HasQuery.query (spec := Oracle.hashSpec) (.blake2bKey20 key input)
+  query point := HasQuery.query (spec := Oracle.hashSpec) point
 
 end Surface

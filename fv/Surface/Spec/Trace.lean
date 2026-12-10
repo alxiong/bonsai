@@ -22,21 +22,9 @@ structure Query where
 
 /-- The primitives of `H` in a monad that also appends each evaluation to a log. -/
 def Hashes.logging (H : Hashes m) : Hashes (StateT (Array Query) m) where
-  blake2s input := do
-    let out ← H.blake2s input
-    modify (·.push ⟨.blake2s input, out⟩)
-    return out
-  blake2b input := do
-    let out ← H.blake2b input
-    modify (·.push ⟨.blake2b input, out⟩)
-    return out
-  blake2bKey40 key input := do
-    let out ← H.blake2bKey40 key input
-    modify (·.push ⟨.blake2bKey40 key input, out⟩)
-    return out
-  blake2bKey20 key input := do
-    let out ← H.blake2bKey20 key input
-    modify (·.push ⟨.blake2bKey20 key input, out⟩)
+  query point := do
+    let out ← H.query point
+    modify (·.push ⟨point, out⟩)
     return out
 
 /-- `verify`, with every evaluation of a primitive that it made, in order. -/

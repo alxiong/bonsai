@@ -173,22 +173,22 @@ theorem readT_T (A : Address) (X : Array Node) :
 theorem hval_H (A : Address) (L R : Node) :
     (hval H S sib).H zeroNode A L R = (hk H S secs sib).H S A L R := by
   rw [hk, routed_H]
-  show (hval H S sib).blake2s (zeroNode.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++
-    R.toArray) = _
+  show (hval H S sib).query (.blake2s (zeroNode.toArray ++ zeros 44 ++ A.encode ++ L.toArray ++
+    R.toArray)) = _
   simp only [hval, readH_H]
   rfl
 
 theorem hval_T (A : Address) (X : Array Node) :
     (hval H S sib).T zeroNode A X = (hk H S secs sib).T S A X := by
-  simp only [Hashes.T, Call.point, Hashes.query, hval, readT_T, map_pure, Plant.first20_extend,
+  simp only [Hashes.T, Call.point, hval, readT_T, map_pure, Plant.first20_extend,
     hk, routed, Surface.Notions.Query.eval]
   rfl
 
 theorem hval_sibling (prf : Node) (A : Address) :
     (hval H S sib).sibling prf zeroNode A = (hk H S secs sib).sibling prf S A := by
-  show first20 <$> (hval H S sib).blake2bKey20 prf
-    (zeroNode.toArray ++ siblingLabel ++ A.encode) =
-    first20 <$> (hk H S secs sib).blake2bKey20 prf (sibInput S A)
+  show first20 <$> (hval H S sib).query (.blake2bKey20 prf
+    (zeroNode.toArray ++ siblingLabel ++ A.encode)) =
+    first20 <$> (hk H S secs sib).query (.blake2bKey20 prf (sibInput S A))
   simp only [hval, Plant.localK20_sibling, hk, routed, k20With, sibCall_sibInput]
 
 /-- **The values of the hash family of the first stage are the roles of the signer.** -/

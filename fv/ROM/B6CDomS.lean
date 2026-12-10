@@ -429,7 +429,6 @@ theorem dist_progS (pre : List (Vector UInt32 16 × Vector UInt32 8)) (c : tapeS
             rfl
           · refine viewR_pair hk hn hbl hct.symm hf hl ?_ ?_ ?_
             · rw [QueryCache.cacheQuery_of_ne _ v (by simp), QueryCache.cacheQuery_self]
-              rfl
             · exact QueryCache.cacheQuery_self _ _ v
             · intro e he1 he2
               rw [QueryCache.cacheQuery_of_ne _ v he2, QueryCache.cacheQuery_of_ne _ r he1]
@@ -449,9 +448,9 @@ theorem query_blake2s_eq {msg : Bytes} {b m₂ : Vector UInt32 16}
       let h ← compressS ⟨initState 0 32, b, counter 64, false⟩
       let y ← compressS ⟨h, m₂, counter msg.size, true⟩
       pure (first20s y)) := by
-  simp only [Hashes.query, Hashes.compression, hashWith, BLAKE2With, hbl, Array.size_empty,
-    ↓reduceIte, compressBlocksWith.eq_3 _ _ _ _ _ _ (List.cons_ne_nil m₂ []), Nat.zero_add,
-    bind_assoc, pure_bind]
+  simp only [Hashes.compression, hashWith, BLAKE2With, hbl, Array.size_empty, ↓reduceIte,
+    compressBlocksWith.eq_3 _ _ _ _ _ _ (List.cons_ne_nil m₂ []), Nat.zero_add, bind_assoc,
+    pure_bind]
   rfl
 
 /-- A BLAKE2s compression is one query to the lazily sampled compression function. -/
@@ -476,7 +475,6 @@ theorem implR_hon_run {msg : Bytes} {b m₂ : Vector UInt32 16}
   rw [simulateQ_bind, StateT.run_bind, run_compressS]
   refine bind_congr fun w => ?_
   erw [simulateQ_pure, StateT.run_pure]
-  rfl
 
 /-- A step of the eager game at an honest hash queries the entries of `pts`, then the answer. -/
 theorem sem_hon_run (p : Point) (core : SimCore) (l : List TapePt) (c : tapeSpec.QueryCache) :

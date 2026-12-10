@@ -33,10 +33,7 @@ variable {m n : Type → Type} [Monad m] [Monad n]
 
 /-- The primitives of `H` transported along the monad morphism `F`. -/
 def Hashes.map (F : m →ᵐ n) (H : Hashes m) : Hashes n where
-  blake2s input := F (H.blake2s input)
-  blake2b input := F (H.blake2b input)
-  blake2bKey40 key input := F (H.blake2bKey40 key input)
-  blake2bKey20 key input := F (H.blake2bKey20 key input)
+  query point := F (H.query point)
 
 end Surface.Spec
 
@@ -79,8 +76,7 @@ theorem map_forM {α : Type} (f : α → m PUnit) (l : List α) :
     simp only [List.forM_eq_forM, List.forM_cons, MonadHom.mmap_bind] at ih ⊢
     exact bind_congr fun _ => ih
 
-theorem map_query (point : Point) : F (H.query point) = (H.map F).query point := by
-  cases point <;> rfl
+theorem map_query (point : Point) : F (H.query point) = (H.map F).query point := rfl
 
 @[simp] theorem map_F (S : Node) (A : Address) (X : Node) : F (H.F S A X) = (H.map F).F S A X :=
   map_query F H (Call.F S A X).point

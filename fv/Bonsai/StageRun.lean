@@ -83,12 +83,7 @@ def toObs {σ : Type} (step : σ → Query → σ) : Wr →ᵐ StateT σ Id wher
 
 /-- The hash family `H` in the writer monad: each evaluation is its own log. -/
 def writing (H : Hashes Id) : Hashes Wr where
-  blake2s input := ⟨(H.blake2s input).run, [⟨.blake2s input, (H.blake2s input).run⟩]⟩
-  blake2b input := ⟨(H.blake2b input).run, [⟨.blake2b input, (H.blake2b input).run⟩]⟩
-  blake2bKey40 key input :=
-    ⟨(H.blake2bKey40 key input).run, [⟨.blake2bKey40 key input, (H.blake2bKey40 key input).run⟩]⟩
-  blake2bKey20 key input :=
-    ⟨(H.blake2bKey20 key input).run, [⟨.blake2bKey20 key input, (H.blake2bKey20 key input).run⟩]⟩
+  query point := ⟨(H.query point).run, [⟨point, (H.query point).run⟩]⟩
 
 theorem writing_toVal (H : Hashes Id) : (writing H).map toVal = H := rfl
 
@@ -105,8 +100,7 @@ def observing {σ : Type} (H : Hashes Id) (step : σ → Query → σ) : Hashes 
 theorem observing_query_run {σ : Type} (H : Hashes Id) (step : σ → Query → σ) (point : Point)
     (s : σ) :
     ((observing H step).query point).run s =
-      pure ((H.query point).run, step s ⟨point, (H.query point).run⟩) := by
-  cases point <;> rfl
+      pure ((H.query point).run, step s ⟨point, (H.query point).run⟩) := rfl
 
 section Natural
 
@@ -182,12 +176,7 @@ def second : Agree C →ᵐ StateT σ Id where
 def agreeing (H₁ H₂ : Hashes (StateT σ Id))
     (h : ∀ point s, C s → (H₁.query point).run s = (H₂.query point).run s ∧
       C ((H₁.query point).run s).run.2) : Hashes (Agree C) where
-  blake2s input := ⟨(H₁.blake2s input, H₂.blake2s input), fun s hs => h (.blake2s input) s hs⟩
-  blake2b input := ⟨(H₁.blake2b input, H₂.blake2b input), fun s hs => h (.blake2b input) s hs⟩
-  blake2bKey40 key input := ⟨(H₁.blake2bKey40 key input, H₂.blake2bKey40 key input),
-    fun s hs => h (.blake2bKey40 key input) s hs⟩
-  blake2bKey20 key input := ⟨(H₁.blake2bKey20 key input, H₂.blake2bKey20 key input),
-    fun s hs => h (.blake2bKey20 key input) s hs⟩
+  query point := ⟨(H₁.query point, H₂.query point), fun s hs => h point s hs⟩
 
 end Observe
 

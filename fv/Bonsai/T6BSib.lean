@@ -506,7 +506,7 @@ theorem hk_roleH (H : Hashes Id) (S : Node) (sec : Address → Node) (sib : Addr
 theorem hk_siblingAt (H : Hashes Id) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) (prf : Node) (A : Address) :
     (hk H S sec sib).sibling prf S A = first20 (sib A) := by
-  show first20 <$> (hk H S sec sib).blake2bKey20 prf (sibInput S A) = _
+  show first20 <$> (hk H S sec sib).query (.blake2bKey20 prf (sibInput S A)) = _
   simp only [hk, routed, k20With, sibCall_sibInput]
   rfl
 

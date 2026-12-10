@@ -956,10 +956,11 @@ end Statement
 
 /-- A hash family that ignores its inputs: BLAKE2s returns `g` and BLAKE2b returns `b`. -/
 def constHashes (g : Node) (b : Vector UInt8 64) : Hashes Id where
-  blake2s _ := pure g
-  blake2b _ := pure b
-  blake2bKey40 _ _ := pure b
-  blake2bKey20 _ _ := pure b
+  query
+    | .blake2s _ => pure g
+    | .blake2b _ => pure b
+    | .blake2bKey40 _ _ => pure b
+    | .blake2bKey20 _ _ => pure b
 
 /-- Under a hash family that ignores its inputs, the signature does not depend on the message. -/
 theorem sign_constHashes (g : Node) (b : Vector UInt8 64) (sk : SecretKey) (M₁ M₂ : Bytes) :

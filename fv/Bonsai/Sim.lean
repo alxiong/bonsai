@@ -246,15 +246,18 @@ end Sim
 /-! ### Hash families that agree off the 40-byte keys -/
 
 /-- Two hash families that agree off the primitive of 40-byte keys simulate each other. -/
-theorem sim_of_off40 {H H' : Hashes Id} (hs : H'.blake2s = H.blake2s) (hb : H'.blake2b = H.blake2b)
-    (hk : H'.blake2bKey20 = H.blake2bKey20) (k : Seeds) : Sim H H' k k := by
-  obtain ⟨s, b, k40, k20⟩ := H
-  obtain ⟨s', b', k40', k20'⟩ := H'
-  obtain rfl : s' = s := hs
-  obtain rfl : b' = b := hb
-  obtain rfl : k20' = k20 := hk
-  exact ⟨⟨fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl⟩,
-    rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
-    fun _ _ => rfl⟩
+theorem sim_of_off40 {H H' : Hashes Id}
+    (h : ∀ point, (∀ key input, point ≠ .blake2bKey40 key input) → H'.query point = H.query point)
+    (k : Seeds) : Sim H H' k k := by
+  have hs : ∀ input, H'.query (.blake2s input) = H.query (.blake2s input) := fun _ =>
+    h _ fun _ _ e => by cases e
+  have hb : ∀ input, H'.query (.blake2b input) = H.query (.blake2b input) := fun _ =>
+    h _ fun _ _ e => by cases e
+  have hk : ∀ key input, H'.query (.blake2bKey20 key input) = H.query (.blake2bKey20 key input) :=
+    fun _ _ => h _ fun _ _ e => by cases e
+  exact ⟨⟨fun _ _ _ => hs _, fun _ _ _ => hs _, fun _ _ => congrArg (first20 <$> ·) (hb _),
+      fun _ _ _ => hb _, fun _ _ => hb _⟩,
+    rfl, rfl, fun _ _ _ _ => hs _, fun _ _ _ => hs _, fun _ _ => hs _, fun _ _ => hs _,
+    fun _ => congrArg (first20 <$> ·) (hk _ _), fun _ _ => congrArg (first20 <$> ·) (hk _ _)⟩
 
 end Bonsai
