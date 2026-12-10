@@ -235,7 +235,7 @@ theorem Hashes.t_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S
 
 /-! ## Merkle paths -/
 
-/-- The loop of `fold_path`, from a state with `n` siblings left in `path`: it equals `foldPath`
+/-- The loop of `fold_path`, from a state with `n` siblings left in `path`: it equals `rootFromPath`
 with the parent hash H at the addresses `addr`, which the closure `address_at` computes. -/
 theorem fold_path_loop_spec {T0 : Type}
     (inst : core.ops.function.Fn T0 (U32 × U32) (Std.Array U8 22#usize))
@@ -248,7 +248,7 @@ theorem fold_path_loop_spec {T0 : Type}
     (hmax : path.length + 20 ≤ Usize.max)
     (hh : height.val + n ≤ U32.max) (hpos : 1 ≤ height.val) :
     hash.fold_path_loop inst hashes nd index path address_at height offset ⦃ r =>
-      node r = Id.run (foldPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
+      node r = Id.run (rootFromPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
         (height.val - 1) index.val (node nd)
         (List.ofFn fun j : Fin n => nodeAt (ofSlice path) (offset.val + 20 * j))) ⦄ := by
   unfold hash.fold_path_loop
@@ -256,10 +256,10 @@ theorem fold_path_loop_spec {T0 : Type}
     (measure := fun (p : Std.Array U8 20#usize × U32 × U32 × Usize) => path.length - p.2.2.2.val)
     (inv := fun (p : Std.Array U8 20#usize × U32 × U32 × Usize) =>
       ∃ n', path.length = p.2.2.2.val + 20 * n' ∧ p.2.2.1.val + n' ≤ U32.max ∧ 1 ≤ p.2.2.1.val ∧
-        Id.run (foldPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
+        Id.run (rootFromPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
           (p.2.2.1.val - 1) p.2.1.val (node p.1)
           (List.ofFn fun j : Fin n' => nodeAt (ofSlice path) (p.2.2.2.val + 20 * j))) =
-        Id.run (foldPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
+        Id.run (rootFromPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
           (height.val - 1) index.val (node nd)
           (List.ofFn fun j : Fin n => nodeAt (ofSlice path) (offset.val + 20 * j))))
   · rintro ⟨nd', index', height', offset'⟩ ⟨n', hlen', hh', hpos', heq⟩
@@ -275,7 +275,7 @@ theorem fold_path_loop_spec {T0 : Type}
         simp
       obtain ⟨m, rfl⟩ : ∃ m, n' = m + 1 := ⟨n' - 1, by scalar_tac⟩
       have e0 : height'.val - 1 + 1 = height'.val := by omega
-      rw [List.ofFn_succ, foldPath_cons, e0] at heq
+      rw [List.ofFn_succ, rootFromPath_cons, e0] at heq
       have hpar' := hpar
       by_cases hi2 : i2 = 0#u32 <;> simp only [hi2, ↓reduceIte, bind_ok] <;>
         simp only [hi2, false_iff, true_iff] at hpar' <;>
@@ -288,10 +288,10 @@ theorem fold_path_loop_spec {T0 : Type}
         refine ⟨⟨m, by scalar_tac, by scalar_tac, by scalar_tac, ?_⟩, by scalar_tac⟩
         simp [← heq, e1, e2, e3, node1_post, hpar', a1_post, a2_post, hsib]
     · obtain rfl : n' = 0 := by scalar_tac
-      simpa [foldPath_nil] using heq
+      simpa [rootFromPath_nil] using heq
   · exact ⟨n, hlen, hh, hpos, rfl⟩
 
-/-- `fold_path` equals `foldPath` from height 0 on the `n` nodes of `path`. -/
+/-- `fold_path` equals `rootFromPath` from height 0 on the `n` nodes of `path`. -/
 theorem fold_path_spec {T0 : Type}
     (inst : core.ops.function.Fn T0 (U32 × U32) (Std.Array U8 22#usize))
     (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S)
@@ -301,7 +301,7 @@ theorem fold_path_spec {T0 : Type}
     (nd : Std.Array U8 20#usize) (index : U32) (path : Slice U8) (n : Nat)
     (hlen : path.length = 20 * n) (hn : n ≤ 1000) :
     hash.fold_path inst hashes nd index path address_at ⦃ r =>
-      node r = Id.run (foldPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
+      node r = Id.run (rootFromPath (fun h i L R => Hashes.blake2.H S (addr h i) L R)
         0 index.val (node nd) (List.ofFn fun j : Fin n => nodeAt (ofSlice path) (20 * j))) ⦄ := by
   have h := fold_path_loop_spec inst hashes S hS address_at addr haddr nd index path 1#u32
     0#usize n (by simpa using hlen) (by scalar_tac) (by scalar_tac) (by simp)

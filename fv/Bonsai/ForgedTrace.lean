@@ -13,7 +13,7 @@ The auxiliary definitions and lemmas are in the namespace `Bonsai.ForgedTrace`.
 
 - The statements use `Runs x a P` of `Bonsai/Logged.lean`: from every log, the computation `x`
   over the logging hashes returns `a` and appends evaluations that include the point of every
-  call of `P`. `runs_foldPath`, `runs_messageDigest`, `runs_forsPublicKeyFromSig`,
+  call of `P`. `runs_rootFromPath`, `runs_messageDigest`, `runs_forsPublicKeyFromSig`,
   `runs_xmssRootFromSig` and `runs_verifySignature` are the statements for the functions of
   verification. In each, the value is the value of the same function over the plain hashes `H`.
 - `ForsCall`, `LayerCall` and `VerifyCall` are the calls of the FORS part, of one layer and of
@@ -35,11 +35,11 @@ section Blocks
 
 /-- The logging fold of a path returns the fold of L3 and logs the call of the parent function
 at each level, with the children that the fold computes there. -/
-theorem runs_foldPath {parent : ℕ → ℕ → Node → Node → StateT (Array Query) Id Node}
+theorem runs_rootFromPath {parent : ℕ → ℕ → Node → Node → StateT (Array Query) Id Node}
     {parentFn : ℕ → ℕ → Node → Node → Node} {call : ℕ → ℕ → Node → Node → Call}
     (hparent : ∀ h i L R, Runs (parent h i L R) (parentFn h i L R) (· = call h i L R))
     (h i : ℕ) (x : Node) (path : List Node) :
-    Runs (foldPath parent h i x path) (L3.fold parentFn h i x path) fun c =>
+    Runs (rootFromPath parent h i x path) (L3.fold parentFn h i x path) fun c =>
       ∃ (j : ℕ) (hj : j < path.length), c = call (h + j + 1) (i / 2 ^ (j + 1))
         (L3.children (i / 2 ^ j) (L3.nodeAt parentFn h i x path j) path[j]).1
         (L3.children (i / 2 ^ j) (L3.nodeAt parentFn h i x path j) path[j]).2 := by
@@ -52,10 +52,10 @@ theorem runs_foldPath {parent : ℕ → ℕ → Node → Node → StateT (Array 
         (· = call (h + 1) (i / 2) (L3.children i x s).1 (L3.children i x s).2) := by
       unfold L3.children
       split <;> exact hparent _ _ _ _
-    have hfold : foldPath parent h i x (s :: rest) =
+    have hfold : rootFromPath parent h i x (s :: rest) =
         (if i % 2 = 0 then parent (h + 1) (i / 2) x s else parent (h + 1) (i / 2) s x) >>=
-          fun above => foldPath parent (h + 1) (i / 2) above rest := by
-      rw [foldPath]
+          fun above => rootFromPath parent (h + 1) (i / 2) above rest := by
+      rw [rootFromPath]
       split <;> rfl
     rw [hfold, L3.fold_cons]
     refine Runs.mono (Runs.bind hstep (ih (h + 1) (i / 2) _)) ?_
@@ -100,7 +100,7 @@ theorem runs_forsRootFromProof (t : Fin 18) :
           c = .H S (p.forsNode (j + 1) (forsIndex indices t / 2 ^ (j.val + 1)))
             (Forged.forsChildren H S p indices proofs t j).1
             (Forged.forsChildren H S p indices proofs t j).2 := by
-  have hpath := runs_foldPath (parent := forsParent H.logging S p)
+  have hpath := runs_rootFromPath (parent := forsParent H.logging S p)
     (parentFn := forsParentFn H S p) (call := fun h i L R => .H S (p.forsNode h i) L R)
     (fun h i L R => runs_H H S (p.forsNode h i) L R) 0 (forsIndex indices t)
     (Forged.forsLeaf H S p indices proofs t) proofs[t].path.toList
@@ -212,7 +212,7 @@ theorem runs_xmssRootFromSig (sig : XmssSig (height p.layer)) :
   have hots := runs_otsPublicKeyFromSig H S p V sig
   unfold xmssRootFromSig
   by_cases hq : qualifies (Forged.digitHash H S p V sig) = true
-  · have hpath := runs_foldPath (parent := treeParent H.logging S p)
+  · have hpath := runs_rootFromPath (parent := treeParent H.logging S p)
       (parentFn := treeParentFn H S p) (call := fun h i L R => .H S (p.treeNode h i) L R)
       (fun h i L R => runs_H H S (p.treeNode h i) L R) 0 p.leaf.toNat
       (Forged.otsLeaf H S p V sig) sig.path.toList

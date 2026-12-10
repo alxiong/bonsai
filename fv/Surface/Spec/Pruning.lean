@@ -49,18 +49,18 @@ def inLiveSlice (layer : Fin 3) (leaf : UInt32) : Bool := leaf.toNat < 2 ^ liveH
 /-- The leftmost node at height `h` of a tree whose leaves are built only below the leftmost node
 at height `built`, and the authentication path of the built leaf selected by `x`.
 
-Up to height `built` this is `subtree`. At each height `h` from `built`, `sibling h` is the right
-sibling, the node at height `h` and index 1, and `parent (h + 1) 0` combines the accumulated left
-node with it (spec section 4, item 3). The path ends with these siblings. -/
-def prunedSubtree (leaf : Nat → m Node) (parent : Nat → Nat → Node → Node → m Node)
-    (sibling : Nat → m Node) (built x : Nat) : (h : Nat) → m (Node × Vector Node h)
-  | 0 => subtree leaf parent x 0 0
+Up to height `built` this is `subtree`. At each height `h` from `built`, `siblingAt h` is the
+right sibling, the node at height `h` and index 1, and `hashParent (h + 1) 0` combines the
+accumulated left node with it (spec section 4, item 3). The path ends with these siblings. -/
+def prunedSubtree (leafAt : Nat → m Node) (hashParent : Nat → Nat → Node → Node → m Node)
+    (siblingAt : Nat → m Node) (built x : Nat) : (h : Nat) → m (Node × AuthPath h)
+  | 0 => subtree leafAt hashParent x 0 0
   | h + 1 =>
-    if h + 1 ≤ built then subtree leaf parent x (h + 1) 0
+    if h + 1 ≤ built then subtree leafAt hashParent x (h + 1) 0
     else do
-      let (left, path) ← prunedSubtree leaf parent sibling built x h
-      let right ← sibling h
-      let node ← parent (h + 1) 0 left right
+      let (left, path) ← prunedSubtree leafAt hashParent siblingAt built x h
+      let right ← siblingAt h
+      let node ← hashParent (h + 1) 0 left right
       return (node, path.push right)
 
 /-- The derived right sibling at height `h` of the tree of `p`:

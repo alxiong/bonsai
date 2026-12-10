@@ -64,8 +64,8 @@ root, of its leaf `index`. -/
 def forsTree (H : Hashes m) (k : Seeds) (p : Position) (t index : Nat) :
     m (Node × Vector Node 10) :=
   subtree
-    (leaf := fun x => do forsLeaf H k.S p x (← forsSecret H k p x))
-    (parent := forsParent H k.S p)
+    (leafAt := fun x => do forsLeaf H k.S p x (← forsSecret H k p x))
+    (hashParent := forsParent H k.S p)
     (x := index)
     forsHeight t
 

@@ -168,7 +168,7 @@ theorem xmssRootFromSig_run (V : Node) (sig : XmssSig (height p.layer)) :
   by_cases hq : qualifies (digitHash H S p V sig) = true
   · have hq' : qualifies (Surface.Spec.digitHash H S p V sig.counter).run = true := hq
     simp only [hq, hq', ite_true, Id.run_bind, Vector.idRun_ofFnM, Id.run_map]
-    exact congrArg some (SpecLemmas.foldPath_run _ _ _ _ _)
+    exact congrArg some (SpecLemmas.rootFromPath_run _ _ _ _ _)
   · have hq' : ¬ qualifies (Surface.Spec.digitHash H S p V sig.counter).run = true := hq
     simp only [hq, hq']
     rfl
@@ -186,7 +186,7 @@ theorem forsRootFromProof_run (indices : Vector ℕ 18) (proofs : Vector ForsPro
     (forsRootFromProof H S p t indices[t] proofs[t]).run =
       forsNode H S p indices proofs t forsHeight := by
   rw [forsNode_height]
-  exact SpecLemmas.foldPath_run _ _ _ _ _
+  exact SpecLemmas.rootFromPath_run _ _ _ _ _
 
 /-- `forsPublicKeyFromSig` is `forsPk`. -/
 theorem forsPublicKeyFromSig_run (indices : Vector ℕ 18) (proofs : Vector ForsProof 18) :

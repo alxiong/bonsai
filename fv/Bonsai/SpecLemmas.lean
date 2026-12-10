@@ -24,8 +24,8 @@ Sections:
 - counter search: `searchFrom` and `smallestCounter` return the least successful counter;
 - unfolding equations in any monad: the first and the last step of `chain`, and one level of `subtree` and
   `prunedSubtree`, as equations between computations;
-- Merkle trees: `subtree` computes `Roadmap.L3.node`, `foldPath` is `Roadmap.L3.fold` and
-  `prunedSubtree` computes `Bonsai.L3P.spine` (`subtree_fst`, `foldPath_run`,
+- Merkle trees: `subtree` computes `Roadmap.L3.node`, `rootFromPath` is `Roadmap.L3.fold` and
+  `prunedSubtree` computes `Bonsai.L3P.spine` (`subtree_fst`, `rootFromPath_run`,
   `prunedSubtree_fst`), and the path that each returns folds to its node;
 - chains: `chain` is `Roadmap.L2.chain` (`chain_run`), with composition (L2) through it;
 - signer components: `xmssTree`, `otsSign`, `xmssSign`, `forsSign`, `findRandomizer`,
@@ -271,42 +271,42 @@ theorem subtree_fst_congr (x y h i : Nat) :
   rw [subtree_fst, subtree_fst]
 
 /-- Folding the empty path returns the node. -/
-theorem foldPath_nil (height index : Nat) (node : Node) :
-    (foldPath parent height index node []).run = node := rfl
+theorem rootFromPath_nil (height index : Nat) (node : Node) :
+    (rootFromPath parent height index node []).run = node := rfl
 
-/-- One step of `foldPath`: the low bit of the index orders the node and its sibling. -/
-theorem foldPath_cons (height index : Nat) (node sibling : Node) (rest : List Node) :
-    (foldPath parent height index node (sibling :: rest)).run =
-      (foldPath parent (height + 1) (index / 2)
+/-- One step of `rootFromPath`: the low bit of the index orders the node and its sibling. -/
+theorem rootFromPath_cons (height index : Nat) (node sibling : Node) (rest : List Node) :
+    (rootFromPath parent height index node (sibling :: rest)).run =
+      (rootFromPath parent (height + 1) (index / 2)
         (if index % 2 = 0 then (parent (height + 1) (index / 2) node sibling).run
           else (parent (height + 1) (index / 2) sibling node).run) rest).run := by
-  by_cases h : index % 2 = 0 <;> simp [foldPath, h]
+  by_cases h : index % 2 = 0 <;> simp [rootFromPath, h]
 
-/-- `foldPath` is the fold of L3. -/
-theorem foldPath_run (height index : Nat) (node : Node) (path : List Node) :
-    (foldPath parent height index node path).run =
+/-- `rootFromPath` is the fold of L3. -/
+theorem rootFromPath_run (height index : Nat) (node : Node) (path : List Node) :
+    (rootFromPath parent height index node path).run =
       L3.fold (fun h i L R => (parent h i L R).run) height index node path := by
   induction path generalizing height index node with
   | nil => rfl
   | cons s rest ih =>
-    simp only [foldPath, L3.fold_cons, L3.children]
+    simp only [rootFromPath, L3.fold_cons, L3.children]
     split <;> exact ih _ _ _
 
 /-- Folding a path in two parts. -/
-theorem foldPath_append (height index : Nat) (node : Node) (l₁ l₂ : List Node) :
-    (foldPath parent height index node (l₁ ++ l₂)).run =
-      (foldPath parent (height + l₁.length) (index / 2 ^ l₁.length)
-        (foldPath parent height index node l₁).run l₂).run := by
-  simp only [foldPath_run, L3.fold_append]
+theorem rootFromPath_append (height index : Nat) (node : Node) (l₁ l₂ : List Node) :
+    (rootFromPath parent height index node (l₁ ++ l₂)).run =
+      (rootFromPath parent (height + l₁.length) (index / 2 ^ l₁.length)
+        (rootFromPath parent height index node l₁).run l₂).run := by
+  simp only [rootFromPath_run, L3.fold_append]
 
 /-- The authentication path that `subtree` returns for the leaf selected by `x` folds to the node
 that it returns. The leaf has index `2^h · i + x mod 2^h`. -/
-theorem foldPath_subtree (x h i : Nat) :
-    (foldPath parent 0 (2 ^ h * i + x % 2 ^ h) (leaf (2 ^ h * i + x % 2 ^ h)).run
+theorem rootFromPath_subtree (x h i : Nat) :
+    (rootFromPath parent 0 (2 ^ h * i + x % 2 ^ h) (leaf (2 ^ h * i + x % 2 ^ h)).run
       (subtree leaf parent x h i).run.2.toList).run =
       L3.node (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run) h i := by
   induction h generalizing i with
-  | zero => simp [subtree_zero, foldPath_nil, Nat.mod_one]
+  | zero => simp [subtree_zero, rootFromPath_nil, Nat.mod_one]
   | succ h ih =>
     have hpos : 0 < 2 ^ h := Nat.two_pow_pos h
     have hmod : x % 2 ^ (h + 1) = x % 2 ^ h + 2 ^ h * (x / 2 ^ h % 2) := Nat.mod_pow_succ
@@ -318,7 +318,7 @@ theorem foldPath_subtree (x h i : Nat) :
       have hdiv : (2 ^ h * (2 * i) + x % 2 ^ h) / 2 ^ h = 2 * i := by
         rw [Nat.mul_add_div hpos, Nat.div_eq_of_lt hlt, Nat.add_zero]
       simp only [Id.run_bind, Id.run_pure, hb, ite_true, Vector.toList_push, hidx]
-      rw [foldPath_append, ih, Vector.length_toList, hdiv, foldPath_cons, foldPath_nil,
+      rw [rootFromPath_append, ih, Vector.length_toList, hdiv, rootFromPath_cons, rootFromPath_nil,
         subtree_fst]
       simp
     · have hb1 : x / 2 ^ h % 2 = 1 := by omega
@@ -327,7 +327,7 @@ theorem foldPath_subtree (x h i : Nat) :
       have hdiv : (2 ^ h * (2 * i + 1) + x % 2 ^ h) / 2 ^ h = 2 * i + 1 := by
         rw [Nat.mul_add_div hpos, Nat.div_eq_of_lt hlt, Nat.add_zero]
       simp only [Id.run_bind, Id.run_pure, hb, ite_false, Vector.toList_push, hidx]
-      rw [foldPath_append, ih, Vector.length_toList, hdiv, foldPath_cons, foldPath_nil,
+      rw [rootFromPath_append, ih, Vector.length_toList, hdiv, rootFromPath_cons, rootFromPath_nil,
         subtree_fst]
       have h2 : (2 * i + 1) % 2 = 1 := by omega
       have h3 : (2 * i + 1) / 2 = i := by omega
@@ -363,8 +363,8 @@ theorem prunedSubtree_fst_congr (x y h : Nat) :
 
 /-- The authentication path that `prunedSubtree` returns for a built leaf `x` folds to the node
 that it returns. A leaf is built when `x < 2^built`. -/
-theorem foldPath_prunedSubtree (x h : Nat) (hx : x < 2 ^ h) (hbuilt : x < 2 ^ built) :
-    (foldPath parent 0 x (leaf x).run
+theorem rootFromPath_prunedSubtree (x h : Nat) (hx : x < 2 ^ h) (hbuilt : x < 2 ^ built) :
+    (rootFromPath parent 0 x (leaf x).run
       (prunedSubtree leaf parent sibling built x h).run.2.toList).run =
       L3P.spine (fun i => (leaf i).run) (fun h i L R => (parent h i L R).run)
         (fun h => (sibling h).run) built h := by
@@ -376,14 +376,14 @@ theorem foldPath_prunedSubtree (x h : Nat) (hx : x < 2 ^ h) (hbuilt : x < 2 ^ bu
   | succ h ih =>
     by_cases hb : h + 1 ≤ built
     · rw [prunedSubtree_of_le _ _ _ _ _ hb, L3P.spine_of_le _ _ _ _ hb]
-      have := foldPath_subtree leaf parent x (h + 1) 0
+      have := rootFromPath_subtree leaf parent x (h + 1) 0
       rwa [Nat.mul_zero, Nat.zero_add, Nat.mod_eq_of_lt hx] at this
     · have hge : built ≤ h := by omega
       have hxh : x < 2 ^ h := Nat.lt_of_lt_of_le hbuilt (Nat.pow_le_pow_right (by decide) hge)
       rw [prunedSubtree_succ _ _ _ _ _ hge, L3P.spine_succ_of_le _ _ _ _ hge]
       simp only [Id.run_bind, Id.run_pure, Vector.toList_push]
-      rw [foldPath_append, ih hxh, Vector.length_toList, Nat.div_eq_of_lt hxh, foldPath_cons,
-        foldPath_nil]
+      rw [rootFromPath_append, ih hxh, Vector.length_toList, Nat.div_eq_of_lt hxh,
+        rootFromPath_cons, rootFromPath_nil]
       simp
 
 end Merkle
@@ -464,11 +464,11 @@ theorem xmssRoot_run (k : Seeds) (layer : Fin 3) (tree : UInt32) :
 
 /-- The authentication path that `xmssTree` returns for a built leaf folds, from the one-time
 public key at `p`, to the root that it returns. -/
-theorem foldPath_xmssTree (k : Seeds) (p : Position) (hleaf : p.leaf.toNat < 2 ^ height p.layer)
+theorem rootFromPath_xmssTree (k : Seeds) (p : Position) (hleaf : p.leaf.toNat < 2 ^ height p.layer)
     (hbuilt : p.leaf.toNat < 2 ^ builtHeight k.mode p.layer) :
-    (foldPath (treeParent H k.S p) 0 p.leaf.toNat (otsLeaf H k p).run
+    (rootFromPath (treeParent H k.S p) 0 p.leaf.toNat (otsLeaf H k p).run
       (xmssTree H k p).run.2.toList).run = (xmssTree H k p).run.1 := by
-  have h := foldPath_prunedSubtree (xmssLeaf H k p) (treeParent H k.S p)
+  have h := rootFromPath_prunedSubtree (xmssLeaf H k p) (treeParent H k.S p)
     (derivedSibling H k.S k.skPrf p) (builtHeight k.mode p.layer) p.leaf.toNat (height p.layer)
     hleaf hbuilt
   have hl : (xmssLeaf H k p p.leaf.toNat).run = (otsLeaf H k p).run := by
@@ -699,7 +699,7 @@ variable (H : Hashes Id)
 /-- The root of a FORS tree that the verifier recovers from a proof. -/
 theorem forsRootFromProof_run (S : Node) (p : Position) (t index : Nat) (proof : ForsProof) :
     (forsRootFromProof H S p t index proof).run =
-      (foldPath (forsParent H S p) 0 (2 ^ forsHeight * t + index)
+      (rootFromPath (forsParent H S p) 0 (2 ^ forsHeight * t + index)
         (forsLeaf H S p (2 ^ forsHeight * t + index) proof.secret).run proof.path.toList).run :=
   rfl
 
@@ -736,7 +736,7 @@ theorem xmssRootFromSig_run (S : Node) (p : Position) (V : Node)
     (layer : XmssSig (height p.layer)) :
     (xmssRootFromSig H S p V layer).run =
       (otsPublicKeyFromSig H S p V layer.counter layer.chains).run.map fun leaf =>
-        (foldPath (treeParent H S p) 0 p.leaf.toNat leaf layer.path.toList).run := by
+        (rootFromPath (treeParent H S p) 0 p.leaf.toNat leaf layer.path.toList).run := by
   unfold xmssRootFromSig
   rw [Id.run_bind]
   cases (otsPublicKeyFromSig H S p V layer.counter layer.chains).run <;> rfl

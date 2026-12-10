@@ -100,13 +100,13 @@ theorem map_query (point : Point) : F (H.query point) = (H.map F).query point :=
 @[simp] theorem map_paramHash : F H.paramHash = (H.map F).paramHash :=
   map_query F H (Call.paramHash).point
 
-@[simp] theorem map_foldPath (parent : Nat → Nat → Node → Node → m Node) (height index : Nat)
+@[simp] theorem map_rootFromPath (parent : Nat → Nat → Node → Node → m Node) (height index : Nat)
     (node : Node) (path : List Node) :
-    F (foldPath parent height index node path) =
-      foldPath (fun h i L R => F (parent h i L R)) height index node path := by
+    F (rootFromPath parent height index node path) =
+      rootFromPath (fun h i L R => F (parent h i L R)) height index node path := by
   induction path generalizing height index node with
-  | nil => simp [foldPath]
-  | cons sibling rest ih => simp [foldPath, ih]
+  | nil => simp [rootFromPath]
+  | cons sibling rest ih => simp [rootFromPath, ih]
 
 @[simp] theorem map_forsLeaf (S : Node) (p : Position) (x : Nat) (secret : Node) :
     F (forsLeaf H S p x secret) = forsLeaf (H.map F) S p x secret := by

@@ -68,11 +68,11 @@ Custody builds all the leaves and folds them to the root in index order. Regular
 leaves below the left node at the live height, and above it combines the accumulated left node
 with the derived right sibling at each height. The path of a leaf outside the built slice is not
 an authentication path. -/
-def xmssTree (H : Hashes m) (k : Seeds) (p : Position) : m (Node × Vector Node (height p.layer)) :=
+def xmssTree (H : Hashes m) (k : Seeds) (p : Position) : m (Node × AuthPath (height p.layer)) :=
   prunedSubtree
-    (leaf := fun i => otsLeaf H k { p with leaf := i.toUInt32 })
-    (parent := treeParent H k.S p)
-    (sibling := derivedSibling H k.S k.skPrf p)
+    (leafAt := fun i => otsLeaf H k { p with leaf := i.toUInt32 })
+    (hashParent := treeParent H k.S p)
+    (siblingAt := derivedSibling H k.S k.skPrf p)
     (built := builtHeight k.mode p.layer)
     (x := p.leaf.toNat)
     (height p.layer)

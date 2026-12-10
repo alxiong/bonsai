@@ -15,7 +15,7 @@ The file has these parts.
 1. The hashes of the specification as pure functions: `treeParentFn`, `forsParentFn` and
    `chainStepFn`, the parent and step functions of the parametric lemmas. That the building
    blocks of the specification compute the functions of those lemmas is in
-   `Bonsai/SpecLemmas.lean` (`chain_run`, `subtree_fst`, `foldPath_run`, `prunedSubtree_fst`).
+   `Bonsai/SpecLemmas.lean` (`chain_run`, `subtree_fst`, `rootFromPath_run`, `prunedSubtree_fst`).
 2. The honest structure (`Bonsai.Honest`): chain values, one-time public keys, tree nodes, FORS
    secrets and nodes, the node that a one-time key signs. Each is defined from the functions of
    the specification that key generation and signing use, with the recursion lemmas: a chain

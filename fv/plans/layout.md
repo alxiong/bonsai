@@ -26,7 +26,7 @@ fv/
       Hash.lean              -- `Hashes m`, the roles F, H, T, G and the keyed derivations
       Digest.lean            -- the two-stage digest D(I(·)), the FORS indices and the position J
       Wots.lean              -- digit hash and digits, chains, one-time public key
-      Merkle.lean            -- `subtree` (root and path from all leaves), `foldPath` (root from one leaf)
+      Merkle.lean            -- `AuthPath`; `subtree` (root and path from all leaves), `rootFromPath` (root from one leaf and its path)
       Signature.lean         -- signature and public-key fields and their codec (spec section 7)
       Pruning.lean           -- live positions and derived siblings of regular keys
       KeyGen.lean            -- seeds from K, public key, one-time keys and trees (spec section 4)

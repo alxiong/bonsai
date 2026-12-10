@@ -18,7 +18,7 @@ The values of the Rust verifier as values of `Surface.Spec`:
 - `digitDigest`: the 32-byte BLAKE2s digest that the digit hash truncates.
 
 The lemmas of this file are about these conversions and about the functions of `Surface.Spec`
-with BLAKE2: bytes and bits, big-endian words, reads at an offset, `foldPath`, `chain` and the
+with BLAKE2: bytes and bits, big-endian words, reads at an offset, `rootFromPath`, `chain` and the
 digit sum. None of them mentions an extracted function of the crate.
 -/
 
@@ -286,19 +286,20 @@ theorem pkOf_encode (a : Std.Array U8 40#usize) : (pkOf a).encode = ofArray a :=
 
 /-! ## Merkle paths -/
 
-/-- `foldPath` with no siblings returns the node. -/
-theorem foldPath_nil {m : Type → Type} [Monad m] (parent : Nat → Nat → Node → Node → m Node)
-    (height index : Nat) (nd : Node) : foldPath parent height index nd [] = pure nd := by
-  simp [foldPath]
+/-- `rootFromPath` with no siblings returns the node. -/
+theorem rootFromPath_nil {m : Type → Type} [Monad m] (parent : Nat → Nat → Node → Node → m Node)
+    (height index : Nat) (nd : Node) : rootFromPath parent height index nd [] = pure nd := by
+  simp [rootFromPath]
 
-/-- One step of `foldPath` with BLAKE2: hash the node with its first sibling, then fold the rest. -/
-theorem foldPath_cons (parent : Nat → Nat → Node → Node → Id Node)
+/-- One step of `rootFromPath` with BLAKE2: hash the node with its first sibling, then fold the
+rest. -/
+theorem rootFromPath_cons (parent : Nat → Nat → Node → Node → Id Node)
     (height index : Nat) (nd sibling : Node) (rest : List Node) :
-    Id.run (foldPath parent height index nd (sibling :: rest)) =
-      Id.run (foldPath parent (height + 1) (index / 2)
+    Id.run (rootFromPath parent height index nd (sibling :: rest)) =
+      Id.run (rootFromPath parent (height + 1) (index / 2)
         (if index % 2 = 0 then Id.run (parent (height + 1) (index / 2) nd sibling)
           else Id.run (parent (height + 1) (index / 2) sibling nd)) rest) := by
-  simp [foldPath]
+  simp [rootFromPath]
   split <;> rfl
 
 /-! ## Readers, chains and counters -/

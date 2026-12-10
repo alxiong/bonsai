@@ -243,7 +243,7 @@ an axiom (`<decl>._native.bv_decide.ax_…` in Lean v4.36): the bit operations o
 | `HEIGHTS[layer]`, `Position::new` | `heights_index_spec`, `Position.new_spec` | `height`, `position` |
 | `Position::address`, `tree_node`, `fors_node` | `Position.address_spec`, `Position.tree_node_spec`, `Position.fors_node_spec` | `Address.encode` of `Position.address`, `treeNode`, `forsNode` |
 | `Hashes::new`, `f`, `h`, `t` | `Hashes.new_spec`, `Hashes.f_spec`, `Hashes.h_spec`, `Hashes.t_spec` | `Hashes.blake2.F`, `H`, `T` |
-| `fold_path` | `fold_path_loop_spec`, `fold_path_spec` | `foldPath` |
+| `fold_path` | `fold_path_loop_spec`, `fold_path_spec` | `rootFromPath` |
 | `inner_hash`, `message_hash`, `message_digest` | `inner_hash_spec`, `message_hash_spec`, `message_digest_closure_spec`, `message_digest_spec` | `Hashes.I`, `messageDigest`, `forsIndices`, `positionJ` |
 | `wots::chain` | `chain_loop_spec` | `chain` |
 | `wots::digit_hash`, `digits` | `digit_hash_spec`, `digits_closure_spec`, `digits_spec` | `digitHash`, `leadingBitZero`, `digit` |

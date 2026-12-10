@@ -49,7 +49,7 @@ theorem forsPublicKeyFromSig_forsSign (k : Seeds) (p : Position) (indices : Vect
     show (forsRootFromProof H k.S p t indices[t] (forsSign H k p indices).run.2[t]).run =
       (forsTree H k p t indices[t]).run.1
     rw [forsRootFromProof_run, forsSign_snd_getElem H k p indices t ht, forsTree_run, subtree_fst]
-    have h := foldPath_subtree (forsLeafNode H k p) (forsParent H k.S p) indices[t] forsHeight t
+    have h := rootFromPath_subtree (forsLeafNode H k p) (forsParent H k.S p) indices[t] forsHeight t
     rw [Nat.mod_eq_of_lt (hlt t ht)] at h
     exact h
   rw [hroots]
@@ -96,7 +96,7 @@ theorem xmssRootFromSig_xmssSign (k : Seeds) (p : Position) (V : Node)
     (xmssRootFromSig H k.S p V sig).run = some root := by
   obtain ⟨hots, hpath, rfl⟩ := (xmssSign_eq_some H k p V sig root).mp h
   rw [xmssRootFromSig_run, otsPublicKeyFromSig_otsSign H k p V _ _ hots, Option.map_some, hpath,
-    foldPath_xmssTree H k p hleaf hbuilt]
+    rootFromPath_xmssTree H k p hleaf hbuilt]
 
 /-! ## Completeness -/
 

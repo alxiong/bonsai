@@ -40,7 +40,7 @@ def forsRootFromProof (H : Hashes m) (S : Node) (p : Position) (t index : Nat)
     (proof : ForsProof) : m Node := do
   let x := 2 ^ forsHeight * t + index
   let leaf ← forsLeaf H S p x proof.secret
-  foldPath (forsParent H S p) 0 x leaf proof.path.toList
+  rootFromPath (forsParent H S p) 0 x leaf proof.path.toList
 
 /-- The FORS public key recovered from the eighteen proofs of a signature. -/
 def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : ForsIndices)
@@ -72,7 +72,7 @@ public key with H at type 2. -/
 def xmssRootFromSig (H : Hashes m) (S : Node) (p : Position) (V : Node)
     (layer : XmssSig (height p.layer)) : m (Option Node) := do
   let some leaf ← otsPublicKeyFromSig H S p V layer.counter layer.chains | return none
-  some <$> foldPath (treeParent H S p) 0 p.leaf.toNat leaf layer.path.toList
+  some <$> rootFromPath (treeParent H S p) 0 p.leaf.toNat leaf layer.path.toList
 
 /-! ## Verification (spec section 6) -/
 

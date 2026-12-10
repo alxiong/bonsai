@@ -541,17 +541,17 @@ theorem treeParent_within {S : Node} (hR : Roles P S) (p : Position) (h i : ℕ)
   Within.query (hR.H _ _ _)
 
 /-- Folding a path with parents that satisfy `P` makes only queries that satisfy `P`. -/
-theorem foldPath_good {parent : ℕ → ℕ → Node → Node → OracleComp Games.gameSpec Node}
+theorem rootFromPath_good {parent : ℕ → ℕ → Node → Node → OracleComp Games.gameSpec Node}
     (hp : ∀ h i L R, AllQueriesSatisfy (parent h i L R) P) :
     ∀ (path : List Node) (height index : ℕ) (node : Node),
-      AllQueriesSatisfy (foldPath parent height index node path) P
+      AllQueriesSatisfy (rootFromPath parent height index node path) P
   | [], _, _, _ => by
-    rw [foldPath]
+    rw [rootFromPath]
     exact allQueriesSatisfy_pure _ _
   | _ :: rest, _, _, _ => by
-    rw [foldPath]
+    rw [rootFromPath]
     split <;>
-      exact allQueriesSatisfy_bind (hp _ _ _ _) fun above => foldPath_good hp rest _ _ above
+      exact allQueriesSatisfy_bind (hp _ _ _ _) fun above => rootFromPath_good hp rest _ _ above
 
 /-- The FORS public key recovered from a signature makes only queries that satisfy `P`. -/
 theorem forsPublicKeyFromSig_good {S : Node} (hR : Roles P S) (p : Position)
@@ -560,7 +560,7 @@ theorem forsPublicKeyFromSig_good {S : Node} (hR : Roles P S) (p : Position)
   unfold forsPublicKeyFromSig forsRootFromProof
   exact allQueriesSatisfy_bind (allQueriesSatisfy_ofFnM _ fun _ =>
     allQueriesSatisfy_bind (forsLeaf_within hR _ _ _).2 fun _ =>
-      foldPath_good (fun h i L R => (forsParent_within hR p h i L R).2) _ _ _ _)
+      rootFromPath_good (fun h i L R => (forsParent_within hR p h i L R).2) _ _ _ _)
     fun roots => (forsPublicKey_within hR p roots).2
 
 /-- The one-time public key recovered from a signature at `p` makes only queries that satisfy
@@ -588,7 +588,7 @@ theorem xmssRootFromSig_good {S : Node} (hR : Roles P S) {p : Position}
   rcases o with _ | leaf
   · exact allQueriesSatisfy_pure _ _
   · exact (allQueriesSatisfy_map_iff _ _ _).2
-      (foldPath_good (fun h i L R => (treeParent_within hR p h i L R).2) _ _ _ _)
+      (rootFromPath_good (fun h i L R => (treeParent_within hR p h i L R).2) _ _ _ _)
 
 /-- Verification of a decoded signature makes only queries that satisfy `P` when its calls do. -/
 theorem verifySignature_good {pk : PublicKey} {M : Bytes} (hR : Roles P pk.S)

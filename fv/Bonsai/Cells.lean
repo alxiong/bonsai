@@ -70,9 +70,9 @@ def otsLeaf (S : Node) (p : Position) : m Node := do
 /-- `Surface.Spec.xmssTree` over cells. -/
 def xmssTree (k : Seeds) (p : Position) : m (Node × Vector Node (height p.layer)) :=
   prunedSubtree
-    (leaf := fun i => otsLeaf H C k.S { p with leaf := i.toUInt32 })
-    (parent := treeParent H k.S p)
-    (sibling := derivedSibling H k.S k.skPrf p)
+    (leafAt := fun i => otsLeaf H C k.S { p with leaf := i.toUInt32 })
+    (hashParent := treeParent H k.S p)
+    (siblingAt := derivedSibling H k.S k.skPrf p)
     (built := builtHeight k.mode p.layer)
     (x := p.leaf.toNat)
     (height p.layer)
@@ -83,7 +83,7 @@ def xmssRoot (k : Seeds) (layer : Fin 3) (tree : UInt32) : m Node :=
 
 /-- `Surface.Spec.forsTree` over cells: the leaves are read. -/
 def forsTree (k : Seeds) (p : Position) (t index : ℕ) : m (Node × Vector Node 10) :=
-  subtree (leaf := C.forsLeaf p) (parent := forsParent H k.S p) (x := index) forsHeight t
+  subtree (leafAt := C.forsLeaf p) (hashParent := forsParent H k.S p) (x := index) forsHeight t
 
 /-- `Surface.Spec.forsSign` over cells: the leaves and the eighteen opened secrets are read. -/
 def forsSign (k : Seeds) (p : Position) (indices : Vector ℕ 18) :

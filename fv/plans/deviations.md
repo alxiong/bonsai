@@ -8,7 +8,7 @@ This log records where the implementation differs from the plan as written at co
 
 - **Date:** 2026-12-09.
 - **Plan:** [layout.md](layout.md) listed ten files under `Surface/Spec/`: `Params`, `Bytes`, `Address`, `Hash`, `Digest`, `KeyGen`, `Sign`, `Verify`, `Pruning`, `Trace`.
-- **Implementation:** fourteen files. The four additions are `Wots.lean` (digits, chains, one-time public key), `Merkle.lean` (`subtree`, `foldPath`), `Signature.lean` (the structures and codec of spec section 7) and `Concrete.lean` (the entry points at BLAKE2). The concrete entry points are `Surface.Spec.Concrete.*`; `Surface.Spec.verify` and the other functions are generic in the hash.
+- **Implementation:** fourteen files. The four additions are `Wots.lean` (digits, chains, one-time public key), `Merkle.lean` (`subtree`, `rootFromPath`), `Signature.lean` (the structures and codec of spec section 7) and `Concrete.lean` (the entry points at BLAKE2). The concrete entry points are `Surface.Spec.Concrete.*`; `Surface.Spec.verify` and the other functions are generic in the hash.
 - **Reason:** key generation, signing and verification share the one-time and Merkle computations, and the signature codec is used by both signing and verification. The concrete functions give the vectors and the refinement theorem one name per entry point.
 - **Plan file updated:** yes, [layout.md](layout.md).
 

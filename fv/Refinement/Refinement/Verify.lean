@@ -66,7 +66,7 @@ theorem xmssRootFromSig_eq (S : Node) (p : Position) (V : Node)
     Id.run (xmssRootFromSig Hashes.blake2 S p V layer) =
       match Id.run (otsPublicKeyFromSig Hashes.blake2 S p V layer.counter layer.chains) with
       | none => none
-      | some leaf => some (Id.run (foldPath (treeParent Hashes.blake2 S p) 0 p.leaf.toNat leaf
+      | some leaf => some (Id.run (rootFromPath (treeParent Hashes.blake2 S p) 0 p.leaf.toNat leaf
           layer.path.toList)) := by
   simp only [xmssRootFromSig, Id.run_bind]
   generalize Id.run (otsPublicKeyFromSig Hashes.blake2 S p V layer.counter layer.chains) = o
