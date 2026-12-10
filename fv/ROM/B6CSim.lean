@@ -31,8 +31,13 @@ Plan: `fv/plans/stretch-b6.md` (the simulator, the transfer).
   cost and the signing queries of the compression adversary: each compression query makes at
   most one hash query, and the verification of the idealized model makes one hash query for each
   hash, where the composed verification makes at least one compression.
-- `simulation_of_simulates`: the simulation statement of `ROM/B6CTransfer.lean` from the bound
-  on the advantages, `Simulates`.
+- `Simulates`: the compression advantage is at most the advantage of the simulated adversary
+  plus `lossC`. It is the statement that remains for B6-C.
+- `simulation_of_simulates`, `custodyBoundC_of_simulates`, `regularBoundC_of_simulates`: with
+  the cost relation, `Simulates` gives the simulation statement of `ROM/B6CTransfer.lean` and
+  the two release statements of the compression model.
+- `Test`: `decodeFinal` reads back the key and message of the inputs of F, H, G, T and keyed
+  BLAKE2b from their blocks (`#guard`).
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -666,5 +671,37 @@ theorem regularBoundC_of_simulates (h : Simulates .regular) :
       2 / 2 ^ exhaustionBits + ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 512 +
         ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 + lossC q qs :=
   regularBoundC_of_simulation (simulation_of_simulates h)
+
+/-! ## Tests
+
+`decodeFinal` reads back the key and the message from the blocks of a hash and its final counter:
+the inputs of F (106 bytes), H (126), G (86), an exact BLAKE2s block, the empty message, T over
+ten blocks (1210 bytes), and keyed BLAKE2b with 20- and 40-byte keys, the empty message among
+them. The bytes are those of the tests of `Surface/Blake2.lean`. -/
+
+namespace Test
+
+/-- `n` test bytes `(mul * i + add) mod 256`. -/
+def bytesOf (n mul add : ℕ) : Array UInt8 := (Array.range n).map fun i => (mul * i + add).toUInt8
+
+/-- Whether `decodeFinal` reads `key` and `msg` back from their blocks and final counter. -/
+def roundTrip (W : Type) [Word W] [DecidableEq W] (key msg : Array UInt8) : Bool :=
+  let d : List (Vector W 16) := blocks key msg
+  let tl := if key.size = 0 then msg.size else msg.size + bb W
+  decodeFinal key.size d.dropLast (d.getLastD (block #[] 0)) (counter tl) == some (key, msg)
+
+#guard roundTrip UInt32 #[] (bytesOf 106 13 7)
+#guard roundTrip UInt32 #[] (bytesOf 126 13 7)
+#guard roundTrip UInt32 #[] (bytesOf 86 13 7)
+#guard roundTrip UInt32 #[] (bytesOf 64 13 7)
+#guard roundTrip UInt32 #[] #[]
+#guard roundTrip UInt64 #[] (bytesOf 1210 13 7)
+#guard roundTrip UInt64 #[] #[]
+#guard roundTrip UInt64 (bytesOf 20 31 1) #[]
+#guard roundTrip UInt64 (bytesOf 40 31 1) #[]
+#guard roundTrip UInt64 (bytesOf 20 31 1) (bytesOf 128 13 7)
+#guard roundTrip UInt64 (bytesOf 40 31 1) (bytesOf 129 13 7)
+
+end Test
 
 end ROM.B6C

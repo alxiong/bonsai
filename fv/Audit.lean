@@ -34,6 +34,7 @@ import ROM.SharedPrfAssembly
 import ROM.B6CDigit
 import ROM.B6CRoles
 import ROM.B6CBlake2
+import ROM.B6CSim
 
 /-!
 # Audit
@@ -309,9 +310,19 @@ theorem regular_release_shared_prf :
 /-! ## B6-C (stretch goal, not a release statement)
 
 The loss of the digit hash G in the compression model (`fv/plans/stretch-b6.md`): the chaining
-values of the first blocks of G for one public seed collide with probability at most `2^-160`. -/
+values of the first blocks of G for one public seed collide with probability at most `2^-160`.
+
+The cost relation of the simulator (`ROM/B6CSim.lean`): the simulated adversary of the idealized
+model has the cost and the signing queries of the compression adversary. The release statements
+of the compression model, `Compression.CustodyBoundC` and `Compression.RegularBoundC` at the
+constants of `custody_release_shared_prf` and `regular_release_shared_prf` with the loss
+`ROM.B6C.lossC` added to `η`, follow from the simulation bound `ROM.B6C.Simulates`, which is not
+proven. They have that hypothesis, so they are not release theorems. -/
 
 #print axioms ROM.B6C.prEvent_digitCollision_le
+#print axioms ROM.B6C.simAdversary_queryBound
+#print axioms ROM.B6C.custodyBoundC_of_simulates
+#print axioms ROM.B6C.regularBoundC_of_simulates
 
 /-! ## Roadmap report (advisory) -/
 
