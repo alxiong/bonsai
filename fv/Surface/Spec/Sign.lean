@@ -21,8 +21,8 @@ record, and `sign` is its signature. Each step is a function of the file of its 
 - step 2: `forsSign` (`Fors.lean`) at the position J of the digest;
 - step 3: `xmssSign` (`Xmss.lean`) at each of the three layers. It signs the node with `otsSign`
   (`Wots.lean`), whose counter is the smallest-counter search `otsCounter` (OTS2 of
-  `fv/plans/lemmas.md`). Each layer signs the root of the layer below, and the tree number of a
-  layer is the position in the next.
+  `fv/plans/lemmas.md`). Each layer signs the root of the layer below, and takes its tree and
+  its leaf from the tree number of the layer below.
 
 `signedNode` is the node that the one-time key at a position signs (OTS1 of
 `fv/plans/lemmas.md`). `sign` does not use it.
@@ -47,20 +47,7 @@ def findRandomizer (H : Hashes m) (sk : SecretKey) (M : Bytes) :
     m (Option (UInt32 × Node × Digest512)) :=
   smallestCounter (randomizerCandidate H sk M)
 
-/-! ## The node that a one-time key signs -/
-
-/-- The node that the one-time key at `p` signs: at layer 0 the public key of the FORS instance
-at `p`, and at layers 1 and 2 the root of the tree below `p`. The tree below the leaf `leaf` of
-tree `tree` has tree number `tree · 2^h + leaf` in the layer below, where `h` is the height of
-the layer of `p`. The node is computed by `forsSign` and `xmssTree`, the functions that signing
-uses, with every FORS index and the leaf set to zero. -/
-def signedNode (H : Hashes m) (k : Seeds) (p : Position) : m Node :=
-  match p.layer with
-  | 0 => (·.1) <$> forsSign H k p (Vector.replicate forsTrees 0)
-  | 1 => xmssRoot H k 0 (p.tree <<< (height 1).toUInt32 ||| p.leaf)
-  | 2 => xmssRoot H k 1 (p.tree <<< (height 2).toUInt32 ||| p.leaf)
-
-/-! ## Signing -/
+/-! ## Steps 2 and 3, and the signature -/
 
 /-- A signature with the intermediate values of its computation. -/
 structure SignDetail where
@@ -102,5 +89,18 @@ def signDetail (H : Hashes m) (sk : SecretKey) (M : Bytes) : m (Option SignDetai
 operation ends without a signature. -/
 def sign (H : Hashes m) (sk : SecretKey) (M : Bytes) : m (Option Signature) := do
   return (← signDetail H sk M).map (·.signature)
+
+/-! ## The node that a one-time key signs -/
+
+/-- The node that the one-time key at `p` signs: at layer 0 the public key of the FORS instance
+at `p`, and at layers 1 and 2 the root of the tree below `p`. The tree below the leaf `leaf` of
+tree `tree` has tree number `tree · 2^h + leaf` in the layer below, where `h` is the height of
+the layer of `p`. The node is computed by `forsSign` and `xmssTree`, the functions that signing
+uses, with every FORS index and the leaf set to zero. -/
+def signedNode (H : Hashes m) (k : Seeds) (p : Position) : m Node :=
+  match p.layer with
+  | 0 => (·.1) <$> forsSign H k p (Vector.replicate forsTrees 0)
+  | 1 => xmssRoot H k 0 (p.tree <<< (height 1).toUInt32 ||| p.leaf)
+  | 2 => xmssRoot H k 1 (p.tree <<< (height 2).toUInt32 ||| p.leaf)
 
 end Surface.Spec
