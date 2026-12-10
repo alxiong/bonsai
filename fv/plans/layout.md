@@ -20,16 +20,16 @@ fv/
   roadmap.edges              -- Figure 1 edges plus the departures in review-guide.md (advisory)
   Surface/                   -- the human-review surface: definitions and statements, no proofs
     Spec/                    -- executable Bonsai specification, generic in `Hashes m`
-      Bytes.lean             -- byte strings, big-endian words, bit extraction
-      Params.lean            -- constants, labels, the parameter block P, sizes and offsets (spec sections 2, 7)
-      Address.lean           -- the 22-byte address encoding (spec section 3)
-      Hash.lean              -- `Hashes m`, the roles F, H, T, G and the keyed derivations
-      Digest.lean            -- the two-stage digest D(I(·)), the FORS indices and the position J
-      Wots.lean              -- digit hash and digits, chains, one-time public key
+      Bytes.lean             -- byte strings (`Bytes`, `Node`, `Digest512`), big-endian words, bit extraction
+      Params.lean            -- constants, labels, the parameter block P; sizes and offsets as expressions in the parameters (spec sections 2, 7)
+      Address.lean           -- the 22-byte address encoding and the table of the seven address types (spec section 3); `HypertreeIndex`, `position`
+      Hash.lean              -- `Hashes m` with its one field `query`, the roles F, H, T, G and the keyed derivations; `MasterKey` with `skSeed` and `skPrf`
+      Digest.lean            -- the two-stage digest D(I(·)), the FORS indices (`ForsIndices`) and the position J
+      Wots.lean              -- digit hash and digits (`isLeadingBitZero`, `qualifies`), chains, one-time public key
       Merkle.lean            -- `AuthPath`; `subtree` (root and path from all leaves), `rootFromPath` (root from one leaf and its path)
       Signature.lean         -- signature and public-key fields and their codec (spec section 7)
       Pruning.lean           -- live positions and derived siblings of regular keys
-      KeyGen.lean            -- seeds from K, public key, one-time keys and trees (spec section 4)
+      KeyGen.lean            -- seeds from the master key K, public key, one-time keys and trees (spec section 4)
       Sign.lean              -- `sign`; `none` when a counter search is exhausted (spec section 5)
       Verify.lean            -- `verify`, total on byte strings (spec section 6)
       Trace.lean             -- verification that also returns every oracle call
@@ -66,7 +66,7 @@ fv/
     Enc.lean                 -- ENC1 to ENC4; the decoder of oracle points (R1); a point that decodes to a digit-hash call is a point of BLAKE2s: `blake2s_of_decode_G`
     Bits.lean                -- bits, digits and FORS indices: the one home of the lemmas about `bit`, `bits`, `digit`
     Positions.lean           -- `position`, the path `pathPos`, `sigLayer`, `Live`, live positions and the mask
-    Sizes.lean               -- sizes and the offset table of spec section 7; the number of live positions
+    Sizes.lean               -- sizes and the offset table of spec section 7, with the numbers as the lemmas named `_val`; the number of live positions
     Codec.lean               -- the codec of signatures and public keys: `ReadsAt`, sizes, `decode_encode`, `verify_eq_true_iff` (namespace `Bonsai.SpecLemmas`)
     SpecLemmas.lean          -- counter search, Merkle trees and chains (through Roadmap.L2, L3 and L3P), signer and verifier components; imports Bits, Positions, Sizes and Codec
     L3P.lean                 -- L3P: extraction on a path through the pruned region of a regular key

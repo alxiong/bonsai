@@ -299,7 +299,7 @@ def SignedNodeRefines : Prop :=
         sign.tree laps signer key workers stopwatch = Result.ok ((levels, trace), stopwatch') ∧
         rootOf levels = some root ∧
         node root = (signedNode Hashes.blake2 (seedsOf signer)
-          (position ⟨key.layer.val + 1, by omega⟩ (u32 key.tree))).run)
+          (position ⟨key.layer.val + 1, by show _ < 3; omega⟩ (u32 key.tree))).run)
 ```
 
 - `counter_refines : CounterRefines` (OTS2, `Search.lean`). `wots::smallest_counter`,
@@ -327,7 +327,7 @@ def SignedNodeRefines : Prop :=
 | `wots::count_ones` | `Popcount.swar_eq`, `count_ones_spec` | the number of set bits, `Popcount.pop 32` |
 | `DIGIT_BIT_MASKS`, `wots::sum_of_digits` | `masks_index_spec`, `maskedSum_sum`, `sum_of_digits_loop_spec`, `sum_of_digits_spec` | the sum of the 53 digits read from the words |
 | `wots::word_bit`, `digits_from_words` | `word_bit_spec`, `digits_from_words_closure_spec`, `digits_from_words_spec` | `digit` |
-| `Prefixed::new`, `Prefixed::finish`, `DigitSearch::new`, `try_counter` | `Prefixed.new_spec`, `Prefixed.finish_spec`, `DigitSearch.new_spec`, `try_counter_closure_spec`, `DigitSearch.try_counter_spec` | the 32-byte digest of the digit hash as five big-endian words (`WordsOf`); `leadingBitZero`, the digit sum |
+| `Prefixed::new`, `Prefixed::finish`, `DigitSearch::new`, `try_counter` | `Prefixed.new_spec`, `Prefixed.finish_spec`, `DigitSearch.new_spec`, `try_counter_closure_spec`, `DigitSearch.try_counter_spec` | the 32-byte digest of the digit hash as five big-endian words (`WordsOf`); `isLeadingBitZero`, the digit sum |
 | `wots::first_counter`, `smallest_counter` | `first_counter_body_spec`, `first_counter_loop_spec`, `first_counter_spec`, `smallest_counter_closure_spec`, `counter_refines` | `searchFrom`, `otsAttempt`, `otsCounter` |
 | `SigningKey::secret_chain`, `wots_public_key` | `secret_chain_loop_spec`, `secret_chain_spec`, `wots_public_key_loop_spec`, `wots_public_key_spec` | `otsChainValue`, `otsLeaf` |
 | `SigningKey::fill_leaves`, `leaves` | `fill_leaves_loop_spec`, `leaves_spec` | `xmssLeaf` for the built leaves |
@@ -419,7 +419,7 @@ derived seeds:
 ```lean
 def KeyBuildRefines : Prop :=
   ∀ (mode : sign.KeyMode) (seed prf pk_seed : Array U8 20#usize) (workers : Usize)
-    (K : Vector UInt8 40),
+    (K : MasterKey),
     (deriveSeeds Hashes.blake2 K (modeOf mode)).run = (node seed, node prf) →
     ∃ key0 key timings,
       sign.with_seeds mode seed prf pk_seed = Result.ok key0 ∧
@@ -523,7 +523,7 @@ slots it returns are zero bytes, the definition of `primitive::wipe`. With
 `sign_honest` on that key, the Rust signer writes the encoding of the
 specification's signature for every message, and panics exactly when the
 specification returns `none`. `secretOf` reads a Rust `[u8; 40]` as the
-secret `K`. The derivation hashes `PUBLISHED_PARAMETER_BLOCK`, whose bytes are
+secret `K`, a `MasterKey`. The derivation hashes `PUBLISHED_PARAMETER_BLOCK`, whose bytes are
 those of `parameterBlock`; a constant assertion of `src/params.rs` compares it
 with the built `PARAMETER_BLOCK`.
 
