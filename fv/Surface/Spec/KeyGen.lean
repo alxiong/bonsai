@@ -4,9 +4,13 @@ import Surface.Spec.Pruning
 /-!
 # Key generation
 
-Seed derivation from K and the public key, in both key modes.
+Seed derivation from the master key K, and the public key, in both key modes.
 
 Plan: spec section 4.
+
+Key generation takes three inputs with types of their own: the 40-byte secret `K : MasterKey`, the
+public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, and `Seeds` holds
+them with `S` and the mode: everything that a node of the key is computed from.
 
 The file also defines the nodes that the signer computes from its secrets: one-time secrets and
 public keys (items 1 and 2) and the trees of the hypertree with their authentication paths

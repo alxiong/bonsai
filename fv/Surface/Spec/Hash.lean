@@ -4,21 +4,51 @@ import Surface.Blake2
 /-!
 # Hash roles
 
-The structure `Hashes m` and the roles F, H, T, G and the keyed derivations, generic in the monad
-`m`.
+The structure `Hashes m`, the ten calls of the specification on top of it (F, H, T, G, the two
+digest stages, the parameter hash and the keyed derivations), and the secret K as `MasterKey`.
 
 Plan: `fv/plans/layout.md`, `fv/plans/assumptions.md` (the random-oracle declaration); spec
-section 3.
+sections 3 and 4.
 
-- `Hashes m` holds the four hash primitives. Each takes exactly the byte string that the
+- `Point` is one evaluation of a primitive: the primitive, its key where it has one, and the exact
+  input bytes. `Point.Out` is the type of its result: 20 bytes (`Node`) for BLAKE2s and 64 bytes
+  (`Digest512`) for BLAKE2b.
+- `Hashes m` holds the four hash primitives in one field,
+  `query : (point : Point) → m point.Out`. A primitive takes exactly the byte string that the
   specification hashes.
-- `Point` is one evaluation of a primitive: the primitive, its key where it has one, and the input
-  bytes.
 - `Call` and `Call.point` are the table "Separate inputs for separate roles" of spec section 3:
   the ten calls with their arguments, and the point each one evaluates.
 - `Hashes.F` to `Hashes.sibling` are the ten calls as functions. Every hash of the specification
   is one of them.
+- `MasterKey` is the 40-byte secret K of key generation. `MasterKey.skSeed` and
+  `MasterKey.skPrf` are the seed derivation `Hashes.seed` with role byte 0 and with role byte 1.
 - `Hashes.blake2` is the instance with BLAKE2 (RFC 7693), in the monad `Id`.
+
+## Why the hashes are generic in a monad
+
+Every function of the specification takes `H : Hashes m` and returns its result in `m`. The
+specification is written once, and the monad says what a hash call is.
+
+- `m = Id`: a call returns its value. `Hashes.blake2` is BLAKE2, and `Surface/Spec/Concrete.lean`
+  runs the specification with it for the test vectors and for the refinement of the Rust code. A
+  fixed hash family `H : Hashes Id` of the standard-model statements and the table
+  `Hashes.ofTable` of `ROM/Bridge.lean` are also in `Id`.
+- `m = OracleComp spec`: a call is a query to an oracle. With `Hashes.oracle`
+  (`Surface/Oracle.lean`) each call is one query to the random oracle, and this is how the
+  security games of `Surface/Games.lean` run the specification. With `Hashes.compression`
+  (`Surface/Compression.lean`) each call is BLAKE2 over queries to two ideal compression
+  functions.
+- `m = Option`: a call is a lookup. `Hashes.ofCache` (`ROM/Bridge.lean`) reads a cache of the
+  random oracle: a call returns `some` of the cached answer at a point that the cache holds and
+  `none` at every other point, so a computation returns `none` if it evaluates a point outside
+  the cache.
+- `m = StateT (Array Query) m'`: a call also records itself. `Hashes.logging`
+  (`Surface/Spec/Trace.lean`) appends each evaluation to a log, for `verifyTrace` and for the
+  executable `tracedump`. With `--stream`, `tracedump` uses an instance in `IO` that prints each
+  call instead.
+
+The proofs define further instances, in state and writer monads, next to the lemmas that use
+them.
 -/
 
 namespace Surface.Spec
