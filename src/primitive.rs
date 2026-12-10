@@ -1,6 +1,7 @@
-//! The BLAKE2 calls that verification makes, and those of the signer's counter search and derived
-//! siblings. This module is the opaque BLAKE2 boundary of the refinement proof:
-//! `fv/Refinement/README.md` states what each function computes.
+//! The BLAKE2 calls that verification makes, and those of the signer's counter search, derived
+//! siblings, randomizer search and seed derivation, and the wipe of a secret. This module is the
+//! opaque boundary of the refinement proof: `fv/Refinement/README.md` states what each function
+//! computes.
 use crate::params::N;
 use blake2::{
     digest::{
@@ -130,4 +131,27 @@ impl KeyedPrefix {
         attempt.finalize_into(&mut tag);
         tag
     }
+}
+
+/// BLAKE2b-512 with the 40-byte `key`, of `label` followed by the concatenation of `parts`,
+/// written to `tag`. Panics if `label` is empty. The keyed state is wiped when it drops; the
+/// caller wipes `tag`.
+#[cfg(feature = "sign")]
+pub(crate) fn keyed_blake2b_512_into(
+    key: &[u8; 2 * N],
+    label: &[u8],
+    parts: &[&[u8]],
+    tag: &mut [u8; 64],
+) {
+    let mut mac = crate::backend::KeyedBlake2b::new(key, label);
+    for part in parts {
+        mac.update(part);
+    }
+    mac.finalize_into(tag);
+}
+
+/// Overwrites `secret` with zero bytes, with writes that the compiler keeps.
+#[cfg(feature = "sign")]
+pub(crate) fn wipe<const L: usize>(secret: &mut [u8; L]) {
+    zeroize::Zeroize::zeroize(secret);
 }

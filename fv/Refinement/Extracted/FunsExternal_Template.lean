@@ -30,59 +30,59 @@ set_option maxRecDepth 2048
 open zpq_blake2_160
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::short]:
-    Source: 'src/primitive.rs', lines 34:4-43:5 -/
+    Source: 'src/primitive.rs', lines 35:4-44:5 -/
 axiom primitive.Seeded.short
   {K : Std.Usize} :
   primitive.Seeded → Array Std.U8 22#usize → Array (Array Std.U8 20#usize)
     K → Result (Array Std.U8 32#usize)
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::long]:
-    Source: 'src/primitive.rs', lines 46:4-51:5 -/
+    Source: 'src/primitive.rs', lines 47:4-52:5 -/
 axiom primitive.Seeded.long
   :
   primitive.Seeded → Array Std.U8 22#usize → Slice (Array Std.U8 20#usize)
     → Result (Array Std.U8 64#usize)
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Seeded}::new]:
-    Source: 'src/primitive.rs', lines 20:4-30:5 -/
+    Source: 'src/primitive.rs', lines 21:4-31:5 -/
 axiom primitive.Seeded.new : Array Std.U8 20#usize → Result primitive.Seeded
 
 /-- [zpq_blake2_160::primitive::blake2b_512]:
-    Source: 'src/primitive.rs', lines 55:0-61:1 -/
+    Source: 'src/primitive.rs', lines 56:0-62:1 -/
 axiom primitive.blake2b_512
   : Slice (Slice Std.U8) → Result (Array Std.U8 64#usize)
 
 /-- [zpq_blake2_160::primitive::blake2s_256]:
-    Source: 'src/primitive.rs', lines 64:0-70:1 -/
+    Source: 'src/primitive.rs', lines 65:0-71:1 -/
 axiom primitive.blake2s_256
   : Slice (Slice Std.U8) → Result (Array Std.U8 32#usize)
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Prefixed}::new]:
-    Source: 'src/primitive.rs', lines 80:4-86:5 -/
+    Source: 'src/primitive.rs', lines 81:4-87:5 -/
 axiom primitive.Prefixed.new
   : Slice (Slice Std.U8) → Result primitive.Prefixed
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::Prefixed}::finish]:
-    Source: 'src/primitive.rs', lines 90:4-92:5 -/
+    Source: 'src/primitive.rs', lines 91:4-93:5 -/
 axiom primitive.Prefixed.finish
   : primitive.Prefixed → Slice Std.U8 → Result (Array Std.U8 32#usize)
 
 /-- [zpq_blake2_160::primitive::keyed_blake2b_512]:
-    Source: 'src/primitive.rs', lines 97:0-105:1 -/
+    Source: 'src/primitive.rs', lines 98:0-106:1 -/
 axiom primitive.keyed_blake2b_512
   :
   Array Std.U8 20#usize → Array Std.U8 20#usize → Slice (Slice Std.U8) →
     Result (Array Std.U8 64#usize)
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::KeyedPrefix}::new]:
-    Source: 'src/primitive.rs', lines 116:4-122:5 -/
+    Source: 'src/primitive.rs', lines 117:4-123:5 -/
 axiom primitive.KeyedPrefix.new
   :
   Array Std.U8 20#usize → Array Std.U8 20#usize → Slice (Slice Std.U8) →
     Result primitive.KeyedPrefix
 
 /-- [zpq_blake2_160::primitive::{zpq_blake2_160::primitive::KeyedPrefix}::finish]:
-    Source: 'src/primitive.rs', lines 126:4-132:5 -/
+    Source: 'src/primitive.rs', lines 127:4-133:5 -/
 axiom primitive.KeyedPrefix.finish
   : primitive.KeyedPrefix → Slice Std.U8 → Result (Array Std.U8 64#usize)
 

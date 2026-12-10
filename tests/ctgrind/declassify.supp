@@ -9,7 +9,7 @@
 {
    rejected-randomizer
    Memcheck:Cond
-   src:sign.rs:274
+   src:sign.rs:284
 }
 
 # D4: the qualifies test of a digit hash in wots::first_counter. The statement makes the counter

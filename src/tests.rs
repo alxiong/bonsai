@@ -2,13 +2,15 @@
 //!
 //! `ZPQ_BLESS=1 cargo test` rewrites those files from the reference signer. Without it the
 //! test fails if they differ.
-use crate::hash::{fold_path, inner_hash, message_digest, message_hash, Hashes, Position, Reader};
+use crate::hash::{
+    fold_path, inner_hash, message_digest, message_hash, Hashes, Node, Position, Reader,
+};
 use crate::params::{
     DIGEST_LABEL, FORS_PROOF_BYTES, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N,
     PARAMETER_BLOCK, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES, WOTS_BYTES,
     WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_DIGIT_SUM,
 };
-use crate::sign::derive_secrets;
+use crate::sign;
 use crate::{fors, verify, wots, KeyMode, SigningKey};
 use blake2::{digest::Mac, Blake2bMac512};
 use blake2::{Blake2b512, Blake2s256, Digest};
@@ -64,6 +66,13 @@ fn counting_inputs() -> KeyInputs {
 
 fn key(inputs: KeyInputs) -> SigningKey {
     SigningKey::from_seed(KeyMode::Regular, inputs.secret, inputs.pk_seed)
+}
+
+/// SK.seed and SK.prf of the 40-byte `key` in `mode`, from [`sign::derive_secrets`].
+fn derive_secrets(key: &[u8; 2 * N], mode: KeyMode) -> (Node, Node) {
+    let (mut tag, mut seed, mut prf) = ([0; 64], [0; N], [0; N]);
+    sign::derive_secrets(key, mode, &mut tag, &mut seed, &mut prf);
+    (seed, prf)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -788,7 +797,7 @@ fn key_derivation_binds_the_published_parameter_block() {
     let mut secrets = Vec::new();
     for mode in [KeyMode::Regular, KeyMode::Custody] {
         let derived = derive_secrets(&key, mode);
-        for (role, secret) in [(0, *derived.0), (1, *derived.1)] {
+        for (role, secret) in [(0, derived.0), (1, derived.1)] {
             // The BLAKE2b key and message exactly as the specification lays them out.
             let mut message = b"ZPQ-B2SB-160/key/v1".to_vec();
             message.extend([mode as u8, role]);

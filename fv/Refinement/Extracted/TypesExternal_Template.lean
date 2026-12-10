@@ -28,14 +28,14 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 2048
 
 /-- [zpq_blake2_160::primitive::Seeded]
-    Source: 'src/primitive.rs', lines 14:0-17:1 -/
+    Source: 'src/primitive.rs', lines 15:0-18:1 -/
 axiom primitive.Seeded : Type
 
 /-- [zpq_blake2_160::primitive::Prefixed]
-    Source: 'src/primitive.rs', lines 75:0-75:39 -/
+    Source: 'src/primitive.rs', lines 76:0-76:39 -/
 axiom primitive.Prefixed : Type
 
 /-- [zpq_blake2_160::primitive::KeyedPrefix]
-    Source: 'src/primitive.rs', lines 111:0-111:60 -/
+    Source: 'src/primitive.rs', lines 112:0-112:60 -/
 axiom primitive.KeyedPrefix : Type
 

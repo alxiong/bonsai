@@ -108,8 +108,8 @@ pub(crate) const PARAMETER_BLOCK_BYTES: usize = {
 ///
 /// Each integer is four bytes big-endian. Each label is its length as four bytes big-endian,
 /// then its bytes. This is the only place the block is built, and it must equal
-/// [`PUBLISHED_PARAMETER_BLOCK`].
-#[cfg_attr(not(feature = "sign"), allow(dead_code))]
+/// [`PUBLISHED_PARAMETER_BLOCK`], the copy that the derivation hashes.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const PARAMETER_BLOCK: [u8; PARAMETER_BLOCK_BYTES] = {
     let mut block = BlockWriter {
         bytes: [0; PARAMETER_BLOCK_BYTES],
@@ -148,10 +148,15 @@ pub(crate) const PARAMETER_BLOCK: [u8; PARAMETER_BLOCK_BYTES] = {
     block.bytes
 };
 
+/// Every build evaluates [`PARAMETER_BLOCK`], and with it the comparison with the published copy.
+const _: [u8; PARAMETER_BLOCK_BYTES] = PARAMETER_BLOCK;
+
 /// The parameter block as `docs/spec.md` publishes it. The Ledger signer pins the same bytes.
 /// Changing it on purpose means new keys for every input: update this copy, the Ledger copy,
-/// the specification and the vectors together.
-const PUBLISHED_PARAMETER_BLOCK: &[u8; PARAMETER_BLOCK_BYTES] = b"\
+/// the specification and the vectors together. The seed derivation hashes this copy: it is
+/// written out, so the extracted model reads its bytes.
+#[cfg_attr(not(feature = "sign"), allow(dead_code))]
+pub(crate) const PUBLISHED_PARAMETER_BLOCK: &[u8; PARAMETER_BLOCK_BYTES] = b"\
     \x00\x00\x00\x14\
     \x00\x00\x00\x12\
     \x00\x00\x00\x0a\

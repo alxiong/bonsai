@@ -3,20 +3,18 @@
 //! Signing is deterministic: the same key and message always give the same signature. The
 //! signer retains its prepared top tree and rebuilds the selected lower trees. It wipes its seeds on
 //! drop but is not hardened against side channels or fault injection.
-use crate::backend::KeyedBlake2b;
 use crate::hash::{message_digest, truncate, Address, Hashes, Kind, MessageDigest, Node, Position};
 use crate::params::{
     FORS_HEIGHT, FORS_PROOF_BYTES, FORS_TREES, HEIGHTS, KEY_LABEL, LIVE_HEIGHTS, MESSAGE_LABEL, N,
-    PARAMETER_BLOCK, PRUNED_NODE_LABEL, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, SIGNATURE_BYTES,
-    WOTS_BYTES, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_MAX_DIGIT,
+    PRUNED_NODE_LABEL, PRUNED_POSITION_BITS, PUBLIC_KEY_BYTES, PUBLISHED_PARAMETER_BLOCK,
+    SIGNATURE_BYTES, WOTS_BYTES, WOTS_CHAINS, WOTS_COUNTER_BYTES, WOTS_MAX_DIGIT,
 };
-use crate::primitive::{keyed_blake2b_512, KeyedPrefix};
+use crate::primitive::{blake2b_512, keyed_blake2b_512, keyed_blake2b_512_into, wipe, KeyedPrefix};
 #[cfg(feature = "trace")]
 use crate::trace::Stopwatch;
 use crate::trace::{KeygenTrace, Laps, SignTrace, TreeTrace, Untimed};
 use crate::{fors, wots};
 use alloc::{boxed::Box, vec, vec::Vec};
-use blake2::{Blake2b512, Digest};
 use zeroize::{Zeroize, Zeroizing};
 
 /// Every level of a Merkle tree, leaves first, root last.
@@ -35,35 +33,48 @@ pub enum KeyMode {
     Custody = 1,
 }
 
-/// Derives SK.seed (role 0) and SK.prf (role 1) from the entire 40-byte secret. Mode, role and
-/// the parameter hash separate their outputs.
-///
-/// The keyed BLAKE2b states and tags and both returned secrets are wiped when they go out of
-/// scope.
+/// Writes SK.seed (role 0) to `seed` and SK.prf (role 1) to `prf`, derived from the entire 40-byte
+/// secret `key`. Mode, role and the parameter hash separate them. `tag` holds the tag of each
+/// derivation in turn. The keyed BLAKE2b states are wiped when they drop; the caller wipes `tag`,
+/// `seed` and `prf`.
 pub(crate) fn derive_secrets(
     key: &[u8; 2 * N],
     mode: KeyMode,
-) -> (Zeroizing<Node>, Zeroizing<Node>) {
-    let parameters = Blake2b512::digest(PARAMETER_BLOCK);
+    tag: &mut [u8; 64],
+    seed: &mut Node,
+    prf: &mut Node,
+) {
+    let parameters = blake2b_512(&[PUBLISHED_PARAMETER_BLOCK]);
     #[cfg(test)]
     crate::log::blake2b(
         crate::log::Oracle::Parameters,
-        &PARAMETER_BLOCK,
-        &parameters.into(),
+        PUBLISHED_PARAMETER_BLOCK,
+        &parameters,
     );
-    let derive = |role: u8| {
-        let mut mac = KeyedBlake2b::new(&key[..], KEY_LABEL);
-        mac.update(&[mode as u8, role]);
-        mac.update(&parameters);
-        let mut tag = Zeroizing::new([0; 64]);
-        mac.finalize_into(&mut tag);
-        #[cfg(test)]
-        mac.log(crate::log::Oracle::Seeds, &tag, 0);
-        let mut secret = Zeroizing::new([0; N]);
-        secret.copy_from_slice(&tag[..N]);
-        secret
-    };
-    (derive(0), derive(1))
+    derive_secret(key, mode, 0, &parameters, tag, seed);
+    derive_secret(key, mode, 1, &parameters, tag, prf);
+}
+
+/// Writes the secret of `role` to `secret`: the first 20 bytes of the tag of `key` over the key
+/// label, the mode, the role and the parameter hash, which it writes to `tag`.
+fn derive_secret(
+    key: &[u8; 2 * N],
+    mode: KeyMode,
+    role: u8,
+    parameters: &[u8; 64],
+    tag: &mut [u8; 64],
+    secret: &mut Node,
+) {
+    keyed_blake2b_512_into(key, KEY_LABEL, &[&[mode as u8, role], parameters], tag);
+    #[cfg(test)]
+    crate::log::keyed(
+        crate::log::Oracle::Seeds,
+        key,
+        &[KEY_LABEL, &[mode as u8, role], parameters].concat(),
+        tag,
+        0,
+    );
+    secret.copy_from_slice(&tag[..N]);
 }
 
 /// A signing key: two secret seeds, the public seed and the prepared top tree.
@@ -119,6 +130,8 @@ impl SigningKey {
         })
     }
 
+    /// Runs [`key_gen`] on `secret` and on zeroed slots for the derived secrets. `secret` and the
+    /// slots are wiped when key generation ends or unwinds.
     pub(crate) fn build<L: Laps>(
         mode: KeyMode,
         secret: &mut [u8; 2 * N],
@@ -129,15 +142,12 @@ impl SigningKey {
         let input = SecretInput(secret);
         let workers = workers();
         let stopwatch = &mut start();
-        let secrets_ns;
-        let mut key = {
-            let (seed, prf) = derive_secrets(input.0, mode);
-            drop(input);
-            secrets_ns = stopwatch.lap();
-            with_seeds(mode, &seed, &prf, &pk_seed)
-        };
-        let top = prepare_top(&mut key, workers, stopwatch);
-        (key, KeygenTrace { secrets_ns, top })
+        let mut tag = Zeroizing::new([0; 64]);
+        let mut seed = Zeroizing::new([0; N]);
+        let mut prf = Zeroizing::new([0; N]);
+        key_gen(
+            mode, input.0, &pk_seed, workers, stopwatch, &mut tag, &mut seed, &mut prf,
+        )
     }
 
     /// The public seed followed by the hypertree root.
@@ -386,6 +396,11 @@ impl SigningKey {
     }
 
     /// The one-time public keys of the first `2^height` leaves of the tree at `key`.
+    ///
+    /// With more than one worker, thread `i` fills chunk `i` of `chunks_mut(chunk_size)` from leaf
+    /// `i * chunk_size`, and the scope returns once every thread has. The chunks then hold the
+    /// leaves that `fill_leaves(key, 0, &mut leaves)` writes: `LeafChunksRefine` of
+    /// `fv/Refinement` states it for every chunk size.
     fn leaves(&self, key: Position, height: usize, workers: usize) -> Vec<Node> {
         let mut leaves = vec![[0; N]; 1 << height];
         #[cfg(feature = "std")]
@@ -500,6 +515,31 @@ fn tree(
         pruned_ns: stopwatch.lap(),
     };
     (levels, trace)
+}
+
+/// The signing key of the 40-byte `secret`, the mode and the public seed. Derives SK.seed and
+/// SK.prf into `seed` and `prf` through `tag`, wipes `secret` and `tag`, makes the key with
+/// [`with_seeds`], wipes `seed` and `prf`, and builds the top tree with [`prepare_top`].
+#[allow(clippy::too_many_arguments)]
+fn key_gen(
+    mode: KeyMode,
+    secret: &mut [u8; 2 * N],
+    pk_seed: &Node,
+    workers: usize,
+    stopwatch: &mut impl Laps,
+    tag: &mut [u8; 64],
+    seed: &mut Node,
+    prf: &mut Node,
+) -> (SigningKey, KeygenTrace) {
+    derive_secrets(secret, mode, tag, seed, prf);
+    wipe(secret);
+    wipe(tag);
+    let secrets_ns = stopwatch.lap();
+    let mut key = with_seeds(mode, seed, prf, pk_seed);
+    wipe(seed);
+    wipe(prf);
+    let top = prepare_top(&mut key, workers, stopwatch);
+    (key, KeygenTrace { secrets_ns, top })
 }
 
 /// A key that holds the seeds `seed` and `prf` and the public seed, before its top tree is

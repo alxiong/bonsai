@@ -77,7 +77,7 @@ def fors.public_key_from_signature.closure := hash.Position
 def hash.message_digest.closure := Array Std.U8 64#usize
 
 /-- [zpq_blake2_160::sign::KeyMode]
-    Source: 'src/sign.rs', lines 33:0-36:1
+    Source: 'src/sign.rs', lines 31:0-34:1
     Visibility: public -/
 @[discriminant u8]
 inductive sign.KeyMode where
@@ -85,7 +85,7 @@ inductive sign.KeyMode where
 | Custody : sign.KeyMode
 
 /-- [zpq_blake2_160::sign::SigningKey]
-    Source: 'src/sign.rs', lines 70:0-77:1
+    Source: 'src/sign.rs', lines 81:0-88:1
     Visibility: public -/
 structure sign.SigningKey where
   mode : sign.KeyMode
@@ -109,7 +109,7 @@ structure trace.TreeTrace where
   pruned_ns : Std.U64
 
 /-- [zpq_blake2_160::sign::tree::{closure}]
-    Source: 'src/sign.rs', lines 484:59-484:85 -/
+    Source: 'src/sign.rs', lines 499:59-499:85 -/
 @[reducible]
 def sign.tree.closure (T0 : Type _) := hash.Position
 
@@ -152,12 +152,12 @@ def wots.DigitSearch.try_counter.closure := Array Std.U8 32#usize
 def wots.DigitSearch := primitive.Prefixed
 
 /-- [zpq_blake2_160::sign::Honest]
-    Source: 'src/sign.rs', lines 642:0-642:14 -/
+    Source: 'src/sign.rs', lines 682:0-682:14 -/
 @[reducible]
 def sign.Honest := Unit
 
 /-- Trait declaration: [zpq_blake2_160::sign::CounterRule]
-    Source: 'src/sign.rs', lines 630:0-638:1 -/
+    Source: 'src/sign.rs', lines 670:0-678:1 -/
 structure sign.CounterRule (Self : Type _) where
   counter : Self → Array Std.U8 20#usize → Std.Usize → hash.Position →
     Array Std.U8 20#usize → Result (Std.U32 × (Array Std.U32 53#usize))
