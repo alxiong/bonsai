@@ -23,9 +23,9 @@ first stage agrees with `secs` at the addresses of the FORS secrets.
   node, are the roles H and T and the derived siblings of the signer under `S`.
 - `Wots.vred_eq`: if no one-time key at a leaf of a built slice has an exhausted counter search,
   the node that the first stage asks the signing oracle to sign at `p` is
-  `Honest.signedNode` at `p`, at every position.
-- `Wots.body_honest`: then the final memo has the honest answer at every position, with its entry
-  in the signing record.
+  `Honest.signedNode` at `p`, at every key of the hypertree.
+- `Wots.body_honest`: then the final memo has the honest answer at every key of the hypertree,
+  with its entry in the signing record.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -214,12 +214,13 @@ theorem claim_forsLeaf (n : ℕ) (p : Position) (x : ℕ) :
       pure (H.F S (p.forsNode 0 x) (sec (p.forsSecret x))).run := by
   cases n <;> rfl
 
-theorem claim_chainValue (n : ℕ) (q : Position) (i t : ℕ) (hq : q.layer.val = n) :
+theorem claim_chainValue (n : ℕ) (q : Position) (i t : ℕ) (hq : q.layer.val = n)
+    (hkey : Counts.InHypertree q) :
     (claim H mode S T sec sib (n + 1)).chainValue q i t =
       pure (endOf (ansOf H S T q (vred H mode S T sec sib q)) i) := by
   subst hq
-  show (if q.layer.val = q.layer.val then _ else _) = _
-  rw [ite_eq_left rfl]
+  show (if q.layer.val = q.layer.val ∧ Counts.InHypertree q then _ else _) = _
+  rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨rfl, hkey⟩)]
   rfl
 
 /-- F of the signer at the address of a FORS secret is the value of its table. -/
@@ -318,15 +319,15 @@ theorem vred_zero (tree leaf : UInt32) :
       (claim_forsSecret_eq H mode S T sec secs sib hF 0 _)]
 
 include hT hne in
-/-- **The chain ends of a pass are the honest chain ends**, at a position of the layer below
-whose leaf is in the built slice and whose node is the honest signed node. -/
-theorem claim_end (n : ℕ) (q : Position) (hq : q.layer.val = n)
+/-- **The chain ends of a pass are the honest chain ends**, at a key of the hypertree of the layer
+below whose leaf is in the built slice and whose node is the honest signed node. -/
+theorem claim_end (n : ℕ) (q : Position) (hq : q.layer.val = n) (hkey : Counts.InHypertree q)
     (hv : vred H mode S T sec sib q =
       Honest.signedNode (hk H S secs sib) (seeds0 mode S) q)
     (hlive : Live (seeds0 mode S) q) (i : Fin 53) :
     (claim H mode S T sec sib (n + 1)).chainValue q i chainSteps =
       (Cells.ofHashes (hk H S secs sib) (seeds0 mode S)).chainValue q i chainSteps := by
-  rw [claim_chainValue H mode S T sec sib n q i _ hq, hv,
+  rw [claim_chainValue H mode S T sec sib n q i _ hq hkey, hv,
     ansOf_eq H mode S T secs sib q _ (hT q)]
   obtain ⟨cd, hcd⟩ := Option.ne_none_iff_exists'.mp fun h => hne ⟨q, hlive, h⟩
   rw [counter_eq] at hcd
@@ -337,69 +338,78 @@ theorem claim_end (n : ℕ) (q : Position) (hq : q.layer.val = n)
     Vector.getElem_ofFn, Option.getD_some]
 
 include hF hT hne in
-/-- At layer 1 the first stage signs the honest root of the tree below. -/
-theorem vred_one (tree leaf : UInt32) :
+/-- At a key of the hypertree of layer 1 the first stage signs the honest root of the tree
+below. -/
+theorem vred_one (tree leaf : UInt32) (hkey : Counts.InHypertree ⟨1, tree, leaf⟩) :
     vred H mode S T sec sib ⟨1, tree, leaf⟩ =
       Honest.signedNode (hk H S secs sib) (seeds0 mode S) ⟨1, tree, leaf⟩ := by
   rw [vred_layer H mode S T sec sib 1 _ rfl, signedNode_eq_cells, cells_signedNode_one,
     cells_signedNode_one,
     Cells.xmssRoot_congr_live (treeRoles_hval H mode S secs sib) 0 _ fun j hj i =>
       claim_end H mode S T sec secs sib hT hne 0 _ rfl
+        (Counts.inHypertree_leaf mode ⟨0, _, 0⟩ (Counts.inTree_below_one tree leaf 0 hkey) j hj)
         (vred_zero H mode S T sec secs sib hF _ _) (live_toUInt32 (seeds0 mode S) 0 _ j hj) i]
 
 include hF hT hne in
-/-- At layer 2 the first stage signs the honest root of the tree below. -/
-theorem vred_two (tree leaf : UInt32) :
+/-- At a key of the hypertree of layer 2 the first stage signs the honest root of the tree
+below. -/
+theorem vred_two (tree leaf : UInt32) (hkey : Counts.InHypertree ⟨2, tree, leaf⟩) :
     vred H mode S T sec sib ⟨2, tree, leaf⟩ =
       Honest.signedNode (hk H S secs sib) (seeds0 mode S) ⟨2, tree, leaf⟩ := by
+  have hb : ∀ j, j < 2 ^ builtHeight (seeds0 mode S).mode 1 →
+      Counts.InHypertree ⟨1, tree <<< (height 2).toUInt32 ||| leaf, j.toUInt32⟩ :=
+    fun j hj => Counts.inHypertree_leaf mode ⟨1, _, 0⟩
+      (Counts.inTree_below_two tree leaf 0 hkey) j hj
   rw [vred_layer H mode S T sec sib 2 _ rfl, signedNode_eq_cells, cells_signedNode_two,
     cells_signedNode_two,
     Cells.xmssRoot_congr_live (treeRoles_hval H mode S secs sib) 1 _ fun j hj i =>
-      claim_end H mode S T sec secs sib hT hne 1 _ rfl
-        (vred_one H mode S T sec secs sib hF hT hne _ _) (live_toUInt32 (seeds0 mode S) 1 _ j hj) i]
+      claim_end H mode S T sec secs sib hT hne 1 _ rfl (hb j hj)
+        (vred_one H mode S T sec secs sib hF hT hne _ _ (hb j hj))
+        (live_toUInt32 (seeds0 mode S) 1 _ j hj) i]
 
 include hF hT hne in
 /-- **The first stage signs the honest nodes.** If no one-time key at a leaf of a built slice has
 an exhausted counter search, the node that the first stage asks the signing oracle to sign at a
-position is the node that the honest one-time key signs there. -/
-theorem vred_eq (p : Position) :
+key of the hypertree is the node that the honest one-time key signs there. -/
+theorem vred_eq (p : Position) (hp : Counts.InHypertree p) :
     vred H mode S T sec sib p = Honest.signedNode (hk H S secs sib) (seeds0 mode S) p := by
   obtain ⟨layer, tree, leaf⟩ := p
   revert layer
-  exact forall_fin3.mpr ⟨vred_zero H mode S T sec secs sib hF tree leaf,
+  exact forall_fin3.mpr ⟨fun _ => vred_zero H mode S T sec secs sib hF tree leaf,
     vred_one H mode S T sec secs sib hF hT hne tree leaf,
     vred_two H mode S T sec secs sib hF hT hne tree leaf⟩
 
 include hF hT hne in
 /-- **The first stage stores the honest answers.** If no one-time key at a leaf of a built slice
 has an exhausted counter search, then after the first stage the memo has the honest answer at
-every position, with its entry in the signing record; the signed positions are pairwise distinct
-and every collection tweak is a tweak of H, of T or of F at a FORS leaf. -/
+every key of the hypertree, with its entry in the signing record; the signed positions are
+pairwise distinct and every collection tweak is a tweak of H, of T or of F at a FORS leaf. -/
 theorem body_honest :
-    (∀ p, (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).1.2 p =
-        some (honestAns (hk H S secs sib) (seeds0 mode S) p)) ∧
-      (∀ p, (p, Honest.signedNode (hk H S secs sib) (seeds0 mode S) p,
+    (∀ p, Counts.InHypertree p → (eagerRun H S T (body H mode sec sib) (fun _ => none)
+        ([], [])).1.2 p = some (honestAns (hk H S secs sib) (seeds0 mode S) p)) ∧
+      (∀ p, Counts.InHypertree p → (p, Honest.signedNode (hk H S secs sib) (seeds0 mode S) p,
         honestAns (hk H S secs sib) (seeds0 mode S) p) ∈
           (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1) ∧
       ((eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1.map (·.1)).Nodup ∧
       ∀ t ∈ (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.2, OkTweak t := by
   obtain ⟨hinv, hfull⟩ := body_run H mode S T sec sib
-  have key : ∀ p, (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).1.2 p =
+  have key : ∀ p, Counts.InHypertree p →
+      (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).1.2 p =
       some (honestAns (hk H S secs sib) (seeds0 mode S) p) ∧
       (p, Honest.signedNode (hk H S secs sib) (seeds0 mode S) p,
         honestAns (hk H S secs sib) (seeds0 mode S) p) ∈
           (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1 := by
-    intro p
-    obtain ⟨a, ha⟩ := Option.ne_none_iff_exists'.mp (hfull p)
+    intro p hp
+    obtain ⟨a, ha⟩ := Option.ne_none_iff_exists'.mp (hfull p hp)
     obtain ⟨h1, h2⟩ := hinv.memo p a ha
-    rw [vred_eq H mode S T sec secs sib hF hT hne p] at h1 h2
+    rw [vred_eq H mode S T sec secs sib hF hT hne p hp] at h1 h2
     rw [ansOf_eq H mode S T secs sib p _ (hT p)] at h1
     have e : a = honestAns (hk H S secs sib) (seeds0 mode S) p := by
       rw [h1, honestAns, counter_eq]
       rfl
     subst e
     exact ⟨ha, h2⟩
-  exact ⟨fun p => (key p).1, fun p => (key p).2, hinv.nodup, hinv.coll⟩
+  exact ⟨fun p hp => (key p hp).1, fun p hp => (key p hp).2, hinv.nodup, hinv.coll⟩
 
 end Nodes
 

@@ -50,9 +50,6 @@ open Surface.Spec Surface.Notions Plant
 
 /-! ## Arithmetic -/
 
-/-- A 32-bit word is the word of its number. -/
-theorem toUInt32_toNat (J : UInt32) : J.toNat.toUInt32 = J := UInt32.ofNat_toNat
-
 /-- A complete binary tree of height `n` has `2^n − 1` nodes of height at least 1. -/
 theorem sum_two_pow_sub (n : ℕ) : ∑ h ∈ Finset.range n, 2 ^ (n - (h + 1)) = 2 ^ n - 1 := by
   induction n with

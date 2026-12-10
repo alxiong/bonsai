@@ -11,19 +11,20 @@ Plan: `fv/plans/proof-compositional.md` (what remains: the WOTS+C hop).
 
 - `Wots.hval` and `Wots.claim n` are the values of the hash family `Wots.hq` and of the cells
   `Wots.peekCells sec n` of pass `n` under the handler: a collection query has the digest of the
-  collection at the public seed, and a chain value at a position of layer `n − 1` is the chain
-  end of the answer of the signing oracle at that position. `Wots.vred p` is the node that the
+  collection at the public seed, and a chain value at a key of the hypertree of layer `n − 1` is
+  the chain end of the answer of the signing oracle at that position. `Wots.vred p` is the node that the
   first stage asks the signing oracle to sign at `p`.
 - `Wots.Inv` is the invariant of the state: every stored answer is the answer `ansOf` for the
   node `vred`, with its entry in the signing record; the signed positions are pairwise distinct
   and are in the memo; and every collection tweak is a tweak of H, of T or of F at a FORS leaf
-  (`Wots.OkTweak`). `Wots.Full n` says that the memo has every position of a layer below `n`.
+  (`Wots.OkTweak`). `Wots.Full n` says that the memo has every key of the hypertree of a layer
+  below `n`.
 - `Wots.Det I` is the monad of the computations over the state that, from a state with `I`,
   return a known value, keep `I` and keep the positions of the memo. The hash family and the
   cells of a pass are in it (`Wots.hD`, `Wots.cD`), so the node of each signing query of the pass
   is `vred` (`Wots.signedNode_run`), by naturality of `Cells.signedNode`.
 - `Wots.body_run`: after the three passes from the empty state, the invariant holds and the memo
-  has every position.
+  has every key of the hypertree.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -106,9 +107,9 @@ def hval : Hashes Id where
   blake2bKey40 _ _ := pure (Plant.extend zeroNode)
   blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
 
-/-- The values of the cells of pass `n` under the handler: a chain value at a position of layer
-`n − 1` is the chain end of the answer of the signing oracle for the node that the first stage
-asks it to sign there. -/
+/-- The values of the cells of pass `n` under the handler: a chain value at a key of the hypertree
+of layer `n − 1` is the chain end of the answer of the signing oracle for the node that the first
+stage asks it to sign there. -/
 noncomputable def claim : ℕ → Cells Id
   | 0 =>
     { chainValue := fun _ _ _ => pure zeroNode
@@ -117,7 +118,7 @@ noncomputable def claim : ℕ → Cells Id
         pure ((Surface.Notions.Query.F (p.forsNode 0 x) (sec (p.forsSecret x))).eval H S) }
   | n + 1 =>
     { chainValue := fun p i _ =>
-        if p.layer.val = n then
+        if p.layer.val = n ∧ Counts.InHypertree p then
           pure (endOf (ansOf H S T p
             (Cells.signedNode (hval H S sib) (claim n) (seeds0 mode zeroNode) p).run) i)
         else pure zeroNode
@@ -145,8 +146,9 @@ structure Inv (s : St) : Prop where
   /-- The collection tweaks are tweaks of H, of T or of F at a FORS leaf. -/
   coll : ∀ t ∈ s.2.2, OkTweak t
 
-/-- The memo has every position of a layer below `n`. -/
-def Full (n : ℕ) (s : St) : Prop := ∀ q : Position, q.layer.val < n → s.1 q ≠ none
+/-- The memo has every key of the hypertree of a layer below `n`. -/
+def Full (n : ℕ) (s : St) : Prop :=
+  ∀ q : Position, Counts.InHypertree q → q.layer.val < n → s.1 q ≠ none
 
 /-- The invariant of pass `n`. -/
 def PassInv (n : ℕ) (s : St) : Prop := Inv H mode S T sec sib s ∧ Full n s
@@ -188,13 +190,14 @@ noncomputable def collD (q : Surface.Notions.Query) (hq : OkTweak q.tweak) :
       · rw [List.mem_singleton.mp ht]
         exact hq⟩, hs.2⟩, fun _ h => h⟩⟩
 
-/-- The chain end of the stored answer at a position of a layer below `n`, read by a signing query
-with the zero node. -/
-noncomputable def peekD (q : Position) (hq : q.layer.val < n) (i : ℕ) :
+/-- The chain end of the stored answer at a key of the hypertree of a layer below `n`, read by a
+signing query with the zero node. -/
+noncomputable def peekD (q : Position) (hk : Counts.InHypertree q) (hq : q.layer.val < n)
+    (i : ℕ) :
     Det (PassInv H mode S T sec sib n) Node :=
   ⟨((fun a => endOf a i) <$> eagerH H S T (Sum.inl (q, zeroNode)),
     endOf (ansOf H S T q (vred H mode S T sec sib q)) i), fun s hs => by
-    obtain ⟨a, ha⟩ := Option.ne_none_iff_exists'.mp (hs.2 q hq)
+    obtain ⟨a, ha⟩ := Option.ne_none_iff_exists'.mp (hs.2 q hk hq)
     have e : ((fun a => endOf a i) <$> eagerH H S T (Sum.inl (q, zeroNode))).run s =
         pure (endOf a i, s) := by
       rw [StateT.run_map, eagerH_hit H S T q zeroNode s a ha]
@@ -218,7 +221,9 @@ noncomputable def hD : Hashes (Det (PassInv H mode S T sec sib n)) where
 /-- The cells of pass `n` with their values. -/
 noncomputable def cD : Cells (Det (PassInv H mode S T sec sib n)) where
   chainValue p i _ :=
-    if h : p.layer.val + 1 = n then peekD H mode S T sec sib n p (by omega) i else pure zeroNode
+    if h : p.layer.val + 1 = n ∧ Counts.InHypertree p then
+      peekD H mode S T sec sib n p h.2 (by omega) i
+    else pure zeroNode
   forsSecret p x := pure (sec (p.forsSecret x))
   forsLeaf p x := collD H mode S T sec sib n (.F (p.forsNode 0 x) (sec (p.forsSecret x)))
     (Or.inr (Or.inr ⟨rfl, rfl⟩))
@@ -250,10 +255,12 @@ theorem cD_comp :
   simp only [Cells.map, cD, peekCells]
   congr 1
   · funext p i t
-    by_cases h : p.layer.val + 1 = n
-    · simp [h, signQ]
+    by_cases h : p.layer.val + 1 = n ∧ Counts.InHypertree p
+    · rw [dite_eq_left_of_eq_true (eq_true h), ite_eq_left_of_eq_true _ _ (eq_true h)]
+      simp [signQ]
       rfl
-    · simp [h]
+    · rw [dite_eq_right_of_eq_false (eq_false h), ite_eq_right_of_eq_false _ _ (eq_false h)]
+      rfl
 
 theorem cD_val : (cD H mode S T sec sib n).map Det.val = claim H mode S T sec sib n := by
   cases n with
@@ -264,12 +271,14 @@ theorem cD_val : (cD H mode S T sec sib n).map Det.val = claim H mode S T sec si
     simp only [Cells.map, cD, claim]
     congr 1
     funext p i t
-    by_cases h : p.layer.val = m
-    · subst h
-      simp only [↓reduceDIte, ↓reduceIte]
+    by_cases h : p.layer.val = m ∧ Counts.InHypertree p
+    · have h' : p.layer.val + 1 = m + 1 ∧ Counts.InHypertree p := ⟨by omega, h.2⟩
+      rw [dite_eq_left_of_eq_true (eq_true h'), ite_eq_left_of_eq_true _ _ (eq_true h)]
+      obtain ⟨hm, -⟩ := h
+      subst hm
       rfl
-    · have h' : ¬ p.layer.val + 1 = m + 1 := by omega
-      simp only [h, h', ↓reduceDIte, ↓reduceIte]
+    · have h' : ¬ (p.layer.val + 1 = m + 1 ∧ Counts.InHypertree p) := fun e => h ⟨by omega, e.2⟩
+      rw [dite_eq_right_of_eq_false (eq_false h'), ite_eq_right_of_eq_false _ _ (eq_false h)]
       rfl
 
 /-- **The node of a signing query of pass `n`.** From a state with the invariant of the pass, the
@@ -325,7 +334,7 @@ theorem sign_run (p : Position) (s : St) (hs : PassInv H mode S T sec sib n s) :
       · subst e
         simp
       · rwa [Function.update_of_ne e]
-    refine ⟨⟨⟨?_, ?_, ?_, hs.1.coll⟩, fun q hq => hup q (hs.2 q hq)⟩, by simp, hup⟩
+    refine ⟨⟨⟨?_, ?_, ?_, hs.1.coll⟩, fun q hk hq => hup q (hs.2 q hk hq)⟩, by simp, hup⟩
     · intro q b hb
       by_cases e : q = p
       · subst e
@@ -394,34 +403,34 @@ theorem forM_inv {ι : Type} (f : ι → StateT St Id PUnit) (J : St → Prop) (
     · exact g2 i hi
 
 /-- **A pass.** From a state with the invariant of pass `n`, the pass keeps the invariant of the
-first stage and puts every position of layer `n` in the memo. -/
+first stage and puts every key of the hypertree of layer `n` in the memo. -/
 theorem pass_run (s : St) (hs : PassInv H mode S T sec sib n s) :
     PassInv H mode S T sec sib (n + 1)
       ((simulateQ (eagerH H S T) (pass H mode sec sib n)).run s).run.2 := by
   have e : simulateQ (eagerH H S T) (pass H mode sec sib n) =
-      allPos.forM fun p => simulateQ (eagerH H S T) (passStep H mode sec sib n p) :=
+      keys.forM fun p => simulateQ (eagerH H S T) (passStep H mode sec sib n p) :=
     map_forM (simulateQ' (eagerH H S T)) _ _
   rw [e]
   obtain ⟨h1, h2, -⟩ := forM_inv (fun p => simulateQ (eagerH H S T) (passStep H mode sec sib n p))
     (PassInv H mode S T sec sib n) (fun p s => p.layer.val = n → s.1 p ≠ none)
     (fun p s hs => by
       obtain ⟨g1, g2, g3⟩ := passStep_run H mode S T sec sib n p s hs
-      exact ⟨g1, g2, fun j hj hn => g3 j (hj hn)⟩) allPos s hs
-  refine ⟨h1.1, fun q hq => ?_⟩
+      exact ⟨g1, g2, fun j hj hn => g3 j (hj hn)⟩) keys s hs
+  refine ⟨h1.1, fun q hk hq => ?_⟩
   by_cases hn : q.layer.val = n
-  · exact h2 q (mem_allPos q) hn
-  · exact h1.2 q (by omega)
+  · exact h2 q (mem_keys hk) hn
+  · exact h1.2 q hk (by omega)
 
 /-- **The first stage.** After the three passes from the empty state, the invariant holds and the
-memo has every position. -/
+memo has every key of the hypertree. -/
 theorem body_run :
     Inv H mode S T sec sib
         ((simulateQ (eagerH H S T) (body H mode sec sib)).run (fun _ => none, ([], []))).run.2 ∧
-      ∀ q, ((simulateQ (eagerH H S T) (body H mode sec sib)).run
+      ∀ q, Counts.InHypertree q → ((simulateQ (eagerH H S T) (body H mode sec sib)).run
         (fun _ => none, ([], []))).run.2.1 q ≠ none := by
   have h0 : PassInv H mode S T sec sib 0 (fun _ => none, ([], [])) :=
     ⟨⟨fun p a h => by simp at h, fun e he => by simp at he, List.nodup_nil,
-      fun t ht => by simp at ht⟩, fun q hq => absurd hq (Nat.not_lt_zero _)⟩
+      fun t ht => by simp at ht⟩, fun q _ hq => absurd hq (Nat.not_lt_zero _)⟩
   have h1 := pass_run H mode S T sec sib 0 _ h0
   have h2 := pass_run H mode S T sec sib 1 _ h1
   have h3 := pass_run H mode S T sec sib 2 _ h2
@@ -433,7 +442,7 @@ theorem body_run :
     simp only [body, simulateQ_bind, StateT.run_bind]
     rfl
   rw [e]
-  exact ⟨h3.1, fun q => h3.2 q (by have := q.layer.isLt; omega)⟩
+  exact ⟨h3.1, fun q hk => h3.2 q hk (by have := q.layer.isLt; omega)⟩
 
 end Passes
 

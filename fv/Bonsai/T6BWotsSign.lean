@@ -15,7 +15,8 @@ the roles of the trees and the counter search (`cellTail_congr`).
 
 **Cells that agree on the reads of signing.** In `Id`, let the cells `C` agree with the cells of
 the specification on the FORS leaves and secrets, on the chain ends of the leaves of the built
-slices, and on each chain at the digit of the honest counter search of its position. Then one
+slices of the trees of the hypertree, and on each chain of a key of the hypertree at the digit of
+the honest counter search of its position. Then one
 layer over `C` for the honest signed node is the layer of the specification
 (`xmssSign_eq_of_reads`), and `cellTail` over `C` is `detailTail`
 (`cellTail_eq_detailTail`): the node that each layer signs is the honest signed node at its
@@ -106,12 +107,12 @@ theorem id_bind_congr {α β : Type} {x : Id α} {f g : α → Id β}
 
 variable (H : Hashes Id) (C : Cells Id)
 
-/-- **One layer over cells that agree on its reads.** The cells agree with the cells of the
-specification on the chain ends of the leaves of the built slices, and at `p` on each chain at
-the digit of the honest counter search. Then the layer at `p` for the honest signed node is the
-layer of the specification. -/
-theorem xmssSign_eq_of_reads (k : Seeds) (p : Position)
-    (hend : ∀ q, Live k q → ∀ i : Fin 53,
+/-- **One layer over cells that agree on its reads.** The tree of `p` is a tree of the hypertree.
+The cells agree with the cells of the specification on the chain ends of the leaves of the built
+slices of the trees of the hypertree, and at `p` on each chain at the digit of the honest counter
+search. Then the layer at `p` for the honest signed node is the layer of the specification. -/
+theorem xmssSign_eq_of_reads (k : Seeds) (p : Position) (hp : T6B.Counts.InTree p)
+    (hend : ∀ q, T6B.Counts.InTree q → Live k q → ∀ i : Fin 53,
       C.chainValue q i chainSteps = (Cells.ofHashes H k).chainValue q i chainSteps)
     (hdig : ∀ c d, Honest.counter H k p = some (c, d) → ∀ i : Fin 53,
       C.chainValue p i d[i] = (Cells.ofHashes H k).chainValue p i d[i]) :
@@ -119,7 +120,7 @@ theorem xmssSign_eq_of_reads (k : Seeds) (p : Position)
       xmssSign H k p (Honest.signedNode H k p) := by
   have ht : Cells.xmssTree H C k p = Cells.xmssTree H (Cells.ofHashes H k) k p :=
     Cells.xmssTree_congr_live (C := Cells.ofHashes H k) (C' := C) (TreeRoles.refl H k) p
-      fun j hj i => hend _ (live_toUInt32 k p.layer p.tree j hj) i
+      fun j hj i => hend { p with leaf := j.toUInt32 } hp (live_toUInt32 k p.layer p.tree j hj) i
   have ho : Cells.otsSign H C k p (Honest.signedNode H k p) =
       Cells.otsSign H (Cells.ofHashes H k) k p (Honest.signedNode H k p) := by
     unfold Cells.otsSign
@@ -135,21 +136,29 @@ theorem xmssSign_eq_of_reads (k : Seeds) (p : Position)
 
 /-- **Signing after the randomizer over cells that agree on its reads.** The cells agree with the
 cells of the specification on the FORS leaves and secrets, on the chain ends of the leaves of the
-built slices, and on each chain at the digit of the honest counter search of its position. Then
-`cellTail` is `detailTail`. -/
+built slices of the trees of the hypertree, and on each chain of a key of the hypertree at the
+digit of the honest counter search of its position. Then `cellTail` is `detailTail`. -/
 theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Vector UInt8 64)
     (hleaf : ∀ p x, C.forsLeaf p x = (Cells.ofHashes H sk.toSeeds).forsLeaf p x)
     (hsec : ∀ p x, C.forsSecret p x = (Cells.ofHashes H sk.toSeeds).forsSecret p x)
-    (hend : ∀ q, Live sk.toSeeds q → ∀ i : Fin 53,
+    (hend : ∀ q, T6B.Counts.InTree q → Live sk.toSeeds q → ∀ i : Fin 53,
       C.chainValue q i chainSteps = (Cells.ofHashes H sk.toSeeds).chainValue q i chainSteps)
-    (hdig : ∀ p c d, Honest.counter H sk.toSeeds p = some (c, d) → ∀ i : Fin 53,
-      C.chainValue p i d[i] = (Cells.ofHashes H sk.toSeeds).chainValue p i d[i]) :
+    (hdig : ∀ p, T6B.Counts.InHypertree p → ∀ c d, Honest.counter H sk.toSeeds p = some (c, d) →
+      ∀ i : Fin 53, C.chainValue p i d[i] = (Cells.ofHashes H sk.toSeeds).chainValue p i d[i]) :
     cellTail H C sk rc R D = detailTail H sk rc R D := by
   have hf : ∀ p idx, Cells.forsSign H C sk.toSeeds p idx = forsSign H sk.toSeeds p idx :=
     fun p idx => Cells.forsSign_congr_leaves (TreeRoles.refl H _) p (hleaf p) (hsec p) idx
-  have hx : ∀ p, Cells.xmssSign H C sk.toSeeds p (Honest.signedNode H sk.toSeeds p) =
-      xmssSign H sk.toSeeds p (Honest.signedNode H sk.toSeeds p) :=
-    fun p => xmssSign_eq_of_reads H C sk.toSeeds p hend (hdig p)
+  have hx : ∀ ℓ, Cells.xmssSign H C sk.toSeeds (pathPos (positionJ D) ℓ)
+      (Honest.signedNode H sk.toSeeds (pathPos (positionJ D) ℓ)) =
+      xmssSign H sk.toSeeds (pathPos (positionJ D) ℓ)
+        (Honest.signedNode H sk.toSeeds (pathPos (positionJ D) ℓ)) :=
+    fun ℓ => xmssSign_eq_of_reads H C sk.toSeeds _
+      (T6B.Counts.inHypertree_pathPos (positionJ D) ℓ).1 hend
+      (hdig _ (T6B.Counts.inHypertree_pathPos (positionJ D) ℓ))
+  have hx0 := hx 0
+  have hx1 := hx 1
+  have hx2 := hx 2
+  simp only [pathPos] at hx0 hx1 hx2
   have hp0 : pathPos (positionJ D) 0 = position 0 (positionJ D) := rfl
   have hp1 : pathPos (positionJ D) 1 = position 1 (position 0 (positionJ D)).tree := rfl
   have hp2 : pathPos (positionJ D) 2 =
@@ -162,7 +171,7 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
       ← Honest.forsSign_run_fst H sk.toSeeds _ (forsIndices D)]
     exact congrArg Prod.fst hv
   subst h0
-  simp only [hx]
+  simp only [hx0]
   refine id_bind_congr fun w hw => ?_
   rcases w with _ | ⟨layer0, V1⟩
   · rfl
@@ -171,7 +180,7 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
     rw [← hp1, Ots.xmssSign_root H _ _ _ layer0 V1 hw.symm]
     exact (Ots.signedNode_pathPos_one H sk.toSeeds (positionJ D)).symm
   subst h1
-  simp only [hx]
+  simp only [hx1]
   refine id_bind_congr fun w hw => ?_
   rcases w with _ | ⟨layer1, V2⟩
   · rfl
@@ -180,7 +189,7 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
     rw [← hp2, Ots.xmssSign_root H _ _ _ layer1 V2 hw.symm]
     exact (Ots.signedNode_pathPos_two H sk.toSeeds (positionJ D)).symm
   subst h2
-  simp only [hx]
+  simp only [hx2]
   rfl
 
 end Reads
@@ -213,20 +222,22 @@ theorem memoCells_chainValue (p : Position) (i t : ℕ) (c : UInt32) (σ e : Vec
   simp only [memoCells, h]
 
 variable (hF : ∀ (p : Position) (x : ℕ), secs (p.forsSecret x) = sec (p.forsSecret x))
-  (hmemo : ∀ p, memo p = some (honestAns (hk H S secs sib) (seeds0 mode S) p))
+  (hmemo : ∀ p, T6B.Counts.InHypertree p →
+    memo p = some (honestAns (hk H S secs sib) (seeds0 mode S) p))
   (hne : ¬ ∃ p : Position, Live (seeds0 mode S) p ∧
     Honest.counter (hk H S secs sib) (seeds0 mode S) p = none)
 
 include hmemo in
 /-- The stored signature value of a chain is the honest chain value at the honest digit. -/
-theorem memoCells_digit (p : Position) (c : UInt32) (d : Vector ℕ 53)
+theorem memoCells_digit (p : Position) (hp : T6B.Counts.InHypertree p) (c : UInt32)
+    (d : Vector ℕ 53)
     (hc : Honest.counter (hk H S secs sib) (seeds0 mode S) p = some (c, d)) (i : Fin 53) :
     (memoCells H S sec memo).chainValue p i d[i] =
       (Cells.ofHashes (hk H S secs sib) (seeds0 mode S)).chainValue p i d[i] := by
   have hm : memo p = some (some (c, Vector.ofFn fun i : Fin 53 =>
       Honest.chainValue (hk H S secs sib) (seeds0 mode S) p i d[i],
       Honest.chainEnds (hk H S secs sib) (seeds0 mode S) p)) := by
-    rw [hmemo p, honestAns, hc]
+    rw [hmemo p hp, honestAns, hc]
     rfl
   rw [memoCells_chainValue H S sec memo p i _ _ _ _ hm, ofHashes_chainValue_run]
   by_cases h7 : d[(i : ℕ)] = chainSteps
@@ -234,15 +245,19 @@ theorem memoCells_digit (p : Position) (c : UInt32) (d : Vector ℕ 53)
   · simp [h7]
 
 include hmemo hne in
-/-- The stored chain end of a leaf of a built slice is the honest chain end. -/
-theorem memoCells_end (q : Position) (hq : Live (seeds0 mode S) q) (i : Fin 53) :
+/-- The stored chain end of a leaf of a built slice of a tree of the hypertree is the honest chain
+end. -/
+theorem memoCells_end (q : Position) (ht : T6B.Counts.InTree q) (hq : Live (seeds0 mode S) q)
+    (i : Fin 53) :
     (memoCells H S sec memo).chainValue q i chainSteps =
       (Cells.ofHashes (hk H S secs sib) (seeds0 mode S)).chainValue q i chainSteps := by
   obtain ⟨⟨c, d⟩, hc⟩ := Option.ne_none_iff_exists'.mp fun h => hne ⟨q, hq, h⟩
   have hm : memo q = some (some (c, Vector.ofFn fun i : Fin 53 =>
       Honest.chainValue (hk H S secs sib) (seeds0 mode S) q i d[i],
       Honest.chainEnds (hk H S secs sib) (seeds0 mode S) q)) := by
-    rw [hmemo q, honestAns, hc]
+    have hkey : T6B.Counts.InHypertree q := ⟨ht, lt_of_lt_of_le hq
+      (Nat.pow_le_pow_right (by decide) (builtHeight_le _ _))⟩
+    rw [hmemo q hkey, honestAns, hc]
     rfl
   rw [memoCells_chainValue H S sec memo q i _ _ _ _ hm, ofHashes_chainValue_run]
   simp [Honest.chainEnds]
@@ -273,7 +288,8 @@ theorem rootOf_eq :
   unfold rootOf
   rw [Cells.xmssRoot_congr_live (C := Cells.ofHashes (hk H S secs sib) (seeds0 mode S))
     (C' := memoCells H S sec memo) (treeRoles_hk H mode S sec secs sib) 2 0 fun j hj i =>
-      memoCells_end H mode S sec secs sib memo hmemo hne _
+      memoCells_end H mode S sec secs sib memo hmemo hne { layer := 2, tree := 0, leaf := _ }
+        (show (0 : UInt32).toNat < 2 ^ 0 from Nat.zero_lt_one)
         (live_toUInt32 (seeds0 mode S) 2 0 j hj) i,
     Cells.xmssRoot_ofHashes]
 

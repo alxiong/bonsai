@@ -81,6 +81,113 @@ hypertree. -/
 def Scoped (S : Node) (q : Query) : Prop :=
   ∃ c : Call, q.point = c.point ∧ Enc.OfSeed S c ∧ OnTree c
 
+/-! ## The one-time keys of the hypertree -/
+
+/-- The one-time key at `p` is a key of the hypertree: its tree is a tree of the hypertree and its
+leaf is a leaf of that tree. -/
+def InHypertree (p : Position) : Prop := InTree p ∧ p.leaf.toNat < 2 ^ height p.layer
+
+instance (p : Position) : Decidable (InHypertree p) := by
+  unfold InHypertree InTree
+  infer_instance
+
+/-- A 32-bit word is the word of its number. -/
+theorem toUInt32_toNat (J : UInt32) : J.toNat.toUInt32 = J := UInt32.ofNat_toNat
+
+/-- The one-time keys of the hypertree, as the image of ranges: one per layer, tree of the layer
+and leaf. -/
+@[irreducible] def keySet : Finset Position :=
+  Finset.univ.biUnion fun ℓ : Fin 3 =>
+    (Finset.range (2 ^ treeBits ℓ) ×ˢ Finset.range (2 ^ height ℓ)).image
+      fun x => (⟨ℓ, x.1.toUInt32, x.2.toUInt32⟩ : Position)
+
+theorem treeBits_add_height (ℓ : Fin 3) : treeBits ℓ + height ℓ ≤ 32 := by
+  revert ℓ
+  decide
+
+theorem mem_keySet_iff (p : Position) : p ∈ keySet ↔ InHypertree p := by
+  unfold keySet
+  rw [Finset.mem_biUnion]
+  constructor
+  · rintro ⟨ℓ, -, hp⟩
+    rw [Finset.mem_image] at hp
+    obtain ⟨⟨t, x⟩, hx, rfl⟩ := hp
+    rw [Finset.mem_product, Finset.mem_range, Finset.mem_range] at hx
+    have h32 := treeBits_add_height ℓ
+    have ht : t < 2 ^ 32 := lt_of_lt_of_le hx.1 (Nat.pow_le_pow_right (by decide) (by omega))
+    have hx' : x < 2 ^ 32 := lt_of_lt_of_le hx.2 (Nat.pow_le_pow_right (by decide) (by omega))
+    refine ⟨?_, ?_⟩
+    · show (t.toUInt32).toNat < 2 ^ treeBits ℓ
+      rw [Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt ht]
+      exact hx.1
+    · show (x.toUInt32).toNat < 2 ^ height ℓ
+      rw [Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hx']
+      exact hx.2
+  · rintro ⟨ht, hl⟩
+    refine ⟨p.layer, Finset.mem_univ _, ?_⟩
+    rw [Finset.mem_image]
+    refine ⟨(p.tree.toNat, p.leaf.toNat), ?_, ?_⟩
+    · rw [Finset.mem_product, Finset.mem_range, Finset.mem_range]
+      exact ⟨ht, hl⟩
+    · obtain ⟨ℓ, t, x⟩ := p
+      show (⟨ℓ, t.toNat.toUInt32, x.toNat.toUInt32⟩ : Position) = ⟨ℓ, t, x⟩
+      rw [toUInt32_toNat, toUInt32_toNat]
+
+/-- The positions on a path are keys of the hypertree. -/
+theorem inHypertree_pathPos (J : UInt32) (ℓ : Fin 3) : InHypertree (pathPos J ℓ) := by
+  refine ⟨?_, by rw [pathPos_layer]; exact pathPos_leaf_lt J ℓ⟩
+  unfold InTree
+  rw [pathPos_layer]
+  revert ℓ
+  refine forall_fin3.mpr ⟨pathPos_zero_tree_lt J, pathPos_one_tree_lt J, ?_⟩
+  show (pathPos J 2).tree.toNat < 2 ^ 0
+  rw [pathPos_two_tree]
+  decide
+
+/-- A leaf of the built slice of a tree of the hypertree is a key of the hypertree. -/
+theorem inHypertree_leaf (mode : Mode) (p : Position) (hp : InTree p) (j : ℕ)
+    (hj : j < 2 ^ builtHeight mode p.layer) : InHypertree { p with leaf := j.toUInt32 } := by
+  have hb := builtHeight_le mode p.layer
+  have h16 : ∀ ℓ : Fin 3, height ℓ ≤ 16 := by decide
+  have hj' : j < 2 ^ height p.layer := lt_of_lt_of_le hj (Nat.pow_le_pow_right (by decide) hb)
+  have hj32 : j < 2 ^ 32 :=
+    lt_of_lt_of_le hj' (Nat.pow_le_pow_right (by decide) ((h16 _).trans (by decide)))
+  refine ⟨hp, ?_⟩
+  show (j.toUInt32).toNat < 2 ^ height p.layer
+  rw [Nat.toUInt32, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hj32]
+  exact hj'
+
+/-- The number of a tree below a position: the tree shifted left by the height, joined with the
+leaf. -/
+theorem toNat_shiftLeft_or (t l : UInt32) (h : ℕ) (hh : h < 32) (ht : t.toNat * 2 ^ h < 2 ^ 32)
+    (hl : l.toNat < 2 ^ h) : (t <<< h.toUInt32 ||| l).toNat = t.toNat * 2 ^ h + l.toNat := by
+  rw [UInt32.toNat_or, UInt32.toNat_shiftLeft]
+  have e : h.toUInt32.toNat % 32 = h := by
+    rw [Nat.toUInt32, UInt32.toNat_ofNat']
+    omega
+  rw [e, Nat.shiftLeft_eq, Nat.mod_eq_of_lt ht, Nat.mul_comm,
+    ← Nat.two_pow_add_eq_or_of_lt hl]
+
+/-- The tree below a key of the hypertree at layer 1 is a tree of the hypertree. -/
+theorem inTree_below_one (tree leaf x : UInt32) (h : InHypertree ⟨1, tree, leaf⟩) :
+    InTree ⟨0, tree <<< (height 1).toUInt32 ||| leaf, x⟩ := by
+  obtain ⟨ht, hl⟩ := h
+  change tree.toNat < 2 ^ 16 at ht
+  change leaf.toNat < 2 ^ 8 at hl
+  show (tree <<< (8 : ℕ).toUInt32 ||| leaf).toNat < 2 ^ 24
+  rw [toNat_shiftLeft_or tree leaf 8 (by decide) (by omega) hl]
+  omega
+
+/-- The tree below a key of the hypertree at layer 2 is a tree of the hypertree. -/
+theorem inTree_below_two (tree leaf x : UInt32) (h : InHypertree ⟨2, tree, leaf⟩) :
+    InTree ⟨1, tree <<< (height 2).toUInt32 ||| leaf, x⟩ := by
+  obtain ⟨ht, hl⟩ := h
+  change tree.toNat < 2 ^ 0 at ht
+  change leaf.toNat < 2 ^ 16 at hl
+  show (tree <<< (16 : ℕ).toUInt32 ||| leaf).toNat < 2 ^ 16
+  rw [toNat_shiftLeft_or tree leaf 16 (by decide) (by omega) hl]
+  omega
+
 /-! ## The calls under the logging hashes -/
 
 section Calls

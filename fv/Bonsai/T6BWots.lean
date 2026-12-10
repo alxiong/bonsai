@@ -344,7 +344,7 @@ theorem prEvent_run_le (S : Node) (sec : Address → Node) (sib : Address → Ve
       exact hf
     have hwin := wins_of_forgery H mode S (mix sec T) sib
       (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1 _ _ _ hf'
-      (hmem _) hnd
+      (hmem _ (Counts.inHypertree_pathPos _ ℓ)) hnd
     have hcand : candidate H S (xmssRoot (hk H S (mix sec T) sib) (seeds0 mode S) 2 0).run
         (eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1 z.1.1.1 z.1.1.2 ℓ =
         some ((eagerRun H S T (body H mode sec sib) (fun _ => none) ([], [])).2.1.findIdx

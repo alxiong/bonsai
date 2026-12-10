@@ -1,6 +1,7 @@
 import Bonsai.T6BItsr
 import Bonsai.T6BSplitW
 import Bonsai.T6BPlant
+import Bonsai.T6BCountsScope
 import Bonsai.CellsNatural
 
 /-!
@@ -12,8 +13,10 @@ The adversary `redWots H mode A` against `d` instances of WOTS+C at Bonsai
 Plan: `fv/plans/proof-compositional.md` (what remains: the WOTS+C hop).
 
 **The first stage** (`Wots.choose`) has no public seed. It samples the tables `sec` and `sib` of
-`game3` and asks the signing oracle of the game once for every one-time key, with the node that
-the key signs.
+`game3` and asks the signing oracle of the game once for every one-time key of the hypertree
+(`Counts.InHypertree`, the list `Wots.keys`), with the node that the key signs. It asks no
+position outside the hypertree, so it makes at most `q_G` signing queries
+(`Bonsai/T6BCountsWots.lean`).
 
 - `Wots.SigSpec` is the signing oracle and the collection oracle, without uniform sampling.
   `Wots.signQ` and `Wots.collQ` are its queries.
@@ -23,10 +26,11 @@ the key signs.
 - `Wots.hq` is the hash family of the first stage, under the zero node as a placeholder seed: a
   call of H or T, read back from its bytes (`Wots.readH`, `Wots.readT`), is a collection query,
   and a derived sibling is read from `sib`.
-- `Wots.peekCells sec n` are the cells of pass `n`: a chain value at a position of layer `n − 1`
-  is the chain end of the stored answer, a FORS secret is read from `sec`, and a FORS leaf is a
-  collection query of F.
-- `Wots.pass n` asks the signing oracle at every position of layer `n`, with the node that
+- `Wots.peekCells sec n` are the cells of pass `n`: a chain value at a key of the hypertree of
+  layer `n − 1` is the chain end of the stored answer, a FORS secret is read from `sec`, and a
+  FORS leaf is a collection query of F.
+- `Wots.pass n` asks the signing oracle at every key of the hypertree of layer `n`, with the node
+  that
   `Cells.signedNode` computes over the cells of the pass: the FORS public key at layer 0, and the
   root of the tree below at layers 1 and 2. `Wots.body` is the three passes from layer 0.
 
@@ -118,24 +122,24 @@ def hq (H : Hashes Id) (sib : Address → Vector UInt8 64) : Hashes (OracleComp 
   blake2bKey40 _ _ := pure (Plant.extend zeroNode)
   blake2bKey20 key input := pure (Plant.localK20 H zeroNode sib key input)
 
-/-- **The cells of pass `n`.** A chain value at a position of layer `n − 1` is the chain end of
-the stored answer, read by a signing query with the zero node. A FORS secret is read from `sec`,
-and a FORS leaf is a collection query of F. -/
+/-- **The cells of pass `n`.** A chain value at a key of the hypertree of layer `n − 1` is the
+chain end of the stored answer, read by a signing query with the zero node. A FORS secret is read
+from `sec`, and a FORS leaf is a collection query of F. -/
 def peekCells (sec : Address → Node) (n : ℕ) : Cells (OracleComp SigSpec) where
   chainValue p i _ :=
-    if p.layer.val + 1 = n then (fun a => endOf a i) <$> signQ p zeroNode else pure zeroNode
+    if p.layer.val + 1 = n ∧ Counts.InHypertree p then (fun a => endOf a i) <$> signQ p zeroNode
+    else pure zeroNode
   forsSecret p x := pure (sec (p.forsSecret x))
   forsLeaf p x := collQ (.F (p.forsNode 0 x) (sec (p.forsSecret x)))
 
-/-- A list of every position of a one-time key. -/
-noncomputable def allPos : List Position :=
-  (List.finRange 3).flatMap fun layer =>
-    Plant.allPositions.flatMap fun tree => Plant.allPositions.map fun leaf => ⟨layer, tree, leaf⟩
+/-- The one-time keys of the hypertree, pairwise distinct: the elements of `Counts.keySet`. -/
+noncomputable def keys : List Position := Counts.keySet.toList
 
-theorem mem_allPos (p : Position) : p ∈ allPos := by
-  obtain ⟨layer, tree, leaf⟩ := p
-  simp only [allPos, List.mem_flatMap, List.mem_finRange, List.mem_map, true_and]
-  exact ⟨layer, tree, Plant.mem_allPositions tree, leaf, Plant.mem_allPositions leaf, rfl⟩
+theorem mem_keys {p : Position} (hp : Counts.InHypertree p) : p ∈ keys :=
+  Finset.mem_toList.mpr ((Counts.mem_keySet_iff p).mpr hp)
+
+theorem inHypertree_of_mem_keys {p : Position} (hp : p ∈ keys) : Counts.InHypertree p :=
+  (Counts.mem_keySet_iff p).mp (Finset.mem_toList.mp hp)
 
 /-- One step of pass `n`: at a position of layer `n`, the signing query with the node that the
 one-time key signs, computed over the cells of the pass. -/
@@ -147,10 +151,10 @@ def passStep (H : Hashes Id) (mode : Mode) (sec : Address → Node)
     pure ⟨⟩
   else pure ⟨⟩
 
-/-- Pass `n`: the signing queries of all positions of layer `n`. -/
+/-- Pass `n`: the signing queries of the keys of the hypertree of layer `n`. -/
 noncomputable def pass (H : Hashes Id) (mode : Mode) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) (n : ℕ) : OracleComp SigSpec PUnit :=
-  allPos.forM (passStep H mode sec sib n)
+  keys.forM (passStep H mode sec sib n)
 
 /-- The signing queries of the first stage: the three passes, from layer 0. -/
 noncomputable def body (H : Hashes Id) (mode : Mode) (sec : Address → Node)
@@ -163,8 +167,8 @@ noncomputable def body (H : Hashes Id) (mode : Mode) (sec : Address → Node)
 answers of the signing oracle by position. -/
 abbrev State := (Address → Node) × (Address → Vector UInt8 64) × Memo
 
-/-- **The first stage**: the tables of `game3`, and the signing queries of all positions under
-the memo. -/
+/-- **The first stage**: the tables of `game3`, and the signing queries of the keys of the
+hypertree under the memo. -/
 noncomputable def choose (H : Hashes Id) (mode : Mode) :
     OracleComp (unifSpec + SigSpec) State := do
   let sec ← ($ᵗ (Address → Node) : OracleComp (unifSpec + SigSpec) _)
