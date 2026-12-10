@@ -806,3 +806,19 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** `Refinement.key_gen_refines : Refinement.KeyGenRefines` states that `sign::key_gen` returns, for every mode, secret, public seed, number of workers and content of its slots, a key that satisfies `KeyBuilt`, is the key of `Surface.Spec.Concrete.keyGen` and holds the encoding of its public key, and that the secret and the slots it returns are zero bytes. `Refinement.signer_refines : Refinement.SignerRefines` composes it with `sign_encodes` and `sign_refines`: `sign_honest` on that key writes `Signature.encode` of the specification's signature, or fails an assertion when the specification returns `none`. Both are in `Refinement/Refinement/KeyGen.lean`, and `Audit.lean` registers them with the same gate. The earlier statements are unchanged. Read from the source: `SigningKey::build` and `SigningKey::sign` call `key_gen` and `sign_honest` on wiped slots and return their results.
 - **Reason:** with the seed derivation extracted, the hypothesis of `KeyBuildRefines` is a lemma, and one statement covers the signer from the secret to the bytes.
 - **Plan file updated:** yes, [rust-refinement.md](rust-refinement.md), [milestones.md](milestones.md), [roadblocks.md](roadblocks.md), [layout.md](layout.md) and [`fv/Refinement/README.md`](../Refinement/README.md#the-full-signer).
+
+## B6-C: the signed messages of the compression experiment
+
+- **Date:** 2026-12-10.
+- **Plan:** [stretch-b6.md](stretch-b6.md) bounded the BLAKE2b term by $(q_b^2 + 2 q_b)/2^{512}$ for $q_b$ BLAKE2b compressions in the run, signing included, and did not say what bounds the signer's share.
+- **Implementation:** `Compression.Adversary.QueryBound` has the field `signLength`: no signing query on a message of $2^{64}$ bytes or more. The loss `ROM.B6C.lossC` takes the BLAKE2b term at $q_b = q + 2^{96} q_s + 2^{64}$.
+- **Reason:** the signer hashes a message up to $2^{33}$ times, and its compressions grow with the length of the message, which $q$ and $q_s$ do not bound. Two long signed messages reach one chaining value inside the signer's chains with a probability that grows with their length, and the simulation loses that probability.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md#the-transfer).
+
+## B6-C: one table of presampled values for BLAKE2s
+
+- **Date:** 2026-12-10.
+- **Plan:** [stretch-b6.md](stretch-b6.md) sampled $h_S$ and the $N_S$ values $h_b$, rerouted final compressions at $h_S$ with counter 106 or 126 and at $h_b$ with counter 86, and gave G the loss $N_S (N_S - 1)/2^{257}$.
+- **Implementation:** the simulator (`ROM/B6CSim.lean`) samples the $N_S + 1$ values of the seed block of S and of $B_S$ as one table (`firstBlocks`), and reroutes a final compression at any of them that completes a message after its first block, whatever its counter (`decodeFinal`). The loss is the probability that the table is not injective, $\binom{N_S + 1}{2} 2^{-256} = (N_S + 1) N_S / 2^{257} < 2^{-160.98}$ (`ROM.B6C.lossC`).
+- **Reason:** one table and one event. A rerouting by the completed message is injective as soon as the table is, so the seed block needs no counter of its own.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md#in-lean).
