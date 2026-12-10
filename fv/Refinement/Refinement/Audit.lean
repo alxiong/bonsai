@@ -24,6 +24,7 @@ import Refinement.SignLayers
 import Refinement.Sign
 import Refinement.Encode
 import Refinement.KeyBuild
+import Refinement.LeafChunks
 
 /-!
 # Audit
@@ -126,3 +127,4 @@ end Refinement.Audit
 #refinement_release Refinement.sign_refines : Refinement.SignRefines
 #refinement_release Refinement.sign_encodes : Refinement.SignEncodes
 #refinement_release Refinement.key_build_refines : Refinement.KeyBuildRefines
+#refinement_release Refinement.leaf_chunks_refine : Refinement.LeafChunksRefine

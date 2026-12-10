@@ -27,6 +27,9 @@ with the primitives `Hashes.blake2`.
 - `KeyBuildRefines`: the key that `SigningKey::build` assembles from the derived seeds, with
   `sign::with_seeds` and `sign::prepare_top`, satisfies `KeyBuilt` and is the key of the
   specification's `keyGen`. `Refinement/KeyBuild.lean` proves it as `key_build_refines`.
+- `LeafChunksRefine`: the chunks that the threads of a custody build fill with
+  `SigningKey::fill_leaves` hold the leaves that one call on all of them writes.
+  `Refinement/LeafChunks.lean` proves it as `leaf_chunks_refine`.
 
 A model returns `ok v`, `fail e` (a panic or an arithmetic overflow) or `div` (divergence).
 `node`, `u32`, `positionOf` and `seedsOf` (`Refinement/Values.lean`) read a Rust node, word,
@@ -224,5 +227,44 @@ def KeyBuildRefines : Prop :=
         Result.ok (timings, key, ()) ∧
       KeyBuilt key ∧
       secretKeyOf key = Surface.Spec.Concrete.keyGen K (node pk_seed) (modeOf mode)
+
+/-! ## The leaves of the top tree on several threads -/
+
+/-- The chunks that `chunks_mut(size)` gives of a list: chunk `i` holds the elements from
+`i * size` up to `(i + 1) * size` or the end of the list, for every `i` with `i * size` below the
+length. -/
+def chunksOf {α : Type} (size : Nat) (l : List α) : List (List α) :=
+  (List.range ((l.length + size - 1) / size)).map fun i => (l.drop (i * size)).take size
+
+/-- The chunks that the threads of a custody build fill hold, in order, the leaves that one call
+of `fill_leaves` on all of them writes, for every chunk size, every key whose hashes are
+`Hashes::new` of its public seed, every position with a layer below 3 and every content of the
+leaves.
+
+With the `std` feature and more than one worker, `SigningKey::leaves` in `src/sign.rs` splits the
+leaves with `chunks_mut(size)` and runs, on its own thread for every chunk `i`,
+`self.fill_leaves(key, i * size, chunk)`. Without `std`, and with one worker, it runs
+`self.fill_leaves(key, 0, &mut leaves)`, whose model is the call of `sign.SigningKey.fill_leaves`
+with `0#usize`; that model is the one of `KeyBuilt` and `KeyBuildRefines`.
+
+- The call on all the leaves returns the slice `all`.
+- The call on chunk `i` at offset `i * size` returns the leaves `outs[i]`, without a panic, an
+  overflow or divergence.
+- The chunks of `outs`, one per chunk of `chunksOf size`, together are `all`. -/
+def LeafChunksRefine : Prop :=
+  ∀ (signer : sign.SigningKey) (key : hash.Position)
+    (leaves : Aeneas.Std.Slice (Aeneas.Std.Array U8 20#usize)) (size : Nat),
+    hash.Hashes.new signer.hashes.pk_seed = Result.ok signer.hashes → key.layer.val < 3 →
+    0 < size →
+    ∃ (all : Aeneas.Std.Slice (Aeneas.Std.Array U8 20#usize))
+      (outs : List (List (Aeneas.Std.Array U8 20#usize))),
+      sign.SigningKey.fill_leaves signer key 0#usize leaves = Result.ok all ∧
+      outs.length = (chunksOf size leaves.val).length ∧
+      outs.flatten = all.val ∧
+      ∀ i < outs.length, ∀ (start : Usize)
+        (chunk : Aeneas.Std.Slice (Aeneas.Std.Array U8 20#usize)),
+        start.val = i * size → chunk.val = (chunksOf size leaves.val)[i]! →
+        ∃ out, sign.SigningKey.fill_leaves signer key start chunk = Result.ok out ∧
+          out.val = outs[i]!
 
 end Refinement
