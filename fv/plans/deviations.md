@@ -878,3 +878,27 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** T7-B is not done. The notions stay standard-model experiments for a fixed hash family. T6-B is completed with them; the generic bounds would need the notions over a hash oracle, recorded as an option in [open-items.md](open-items.md). `Numerics/Num3C.lean` keeps the arithmetic of the constant.
 - **Reason:** classically T7-B would restate the direct finish with a worse constant, about 155.7 bits against the 158.91 and 158.51 bits of the proven shared-budget finish, and it needs a redesign of a reviewed surface file. T6-B has the shape that carries over to quantum statements, with the generic bounds as hypotheses.
 - **Plan file updated:** yes, [proof-compositional.md](proof-compositional.md#what-remains), [goals.md](goals.md), [open-items.md](open-items.md).
+
+## B6-C: the simulator keys its BLAKE2b chaining values by chain
+
+- **Date:** 2026-12-10.
+- **Plan:** [stretch-b6.md](stretch-b6.md#blake2b) had the simulator answer a nonfinal compression that extends a known chain with a fresh answer of its own, keyed by the compression query, which then becomes a known chain.
+- **Implementation:** the simulator's randomness is one lazily sampled table, `tapeSpec`: the hash oracles, its own answer at each compression query, and one chaining value for each chain of BLAKE2b blocks, keyed by the key length and the blocks. A nonfinal compression that extends a known chain reads the chaining value of the longer chain. The decoder also checks the key length of the chain's initial state.
+- **Reason:** keyed by chain, an honest BLAKE2b hash and the simulator read the same table entry for the same chain, so the eager game of the proof samples the chaining values inside an honest hash at the entries that the simulator reads, and the coupling needs no relabelling.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md#in-lean).
+
+## B6-C: one domination instead of per-role statements
+
+- **Date:** 2026-12-10.
+- **Plan:** [stretch-b6.md](stretch-b6.md#the-transfer) proved the simulation bound from one statement per role (the simulator, run on a composed role, answers as that role's oracle) and a coupling of the two experiments, with a BLAKE2b loss of $\sum_{i=1}^{q_b} (2i + 1)/2^{512}$.
+- **Implementation:** one experiment `xExp` runs under four handlers: the compression experiment, the experiment of the simulated adversary, and a lazy and an eager game between them. The lazy game projects to the simulated adversary, a fill of its listed entries intertwines it with the eager game, and the eager game dominates the compression experiment until a bad event (`DomE`, VCVio's `QueryImpl.DominatedUntilBad`), proven by query class rather than by role. The bad event is bounded in the lazy game followed by the fill, at most $k + 2$ forbidden values at the $k$-th event, which gives the same $(q_b^2 + 2 q_b)/2^{512}$. The two compression counts are weighted budgets of the experiment (`keyGen_charge`, `sign_charge`, `xExp_charge`).
+- **Reason:** the chaining values inside the honest hashes have no counterpart in the idealized run; the eager game samples them, and the lazy game shows that the adversary's view does not depend on them. A domination per query class covers every role at once.
+- **Plan file updated:** yes, [stretch-b6.md](stretch-b6.md#in-lean).
+
+## B6-C: release theorems of the compression model
+
+- **Date:** 2026-12-10.
+- **Plan:** [review-guide.md](review-guide.md#ci) accepted as release statements only `Completeness`, `CustodyBound` and `RegularBound` of `Surface/Statements.lean`.
+- **Implementation:** the gate of `Audit.lean` also accepts `CustodyBoundC` and `RegularBoundC` of `Surface/Compression.lean`, each checked against the module that declares it; the other checks are unchanged. `custody_releaseC` and `regular_releaseC` are release theorems, with the loss of B6-C written out in $\eta$.
+- **Reason:** the simulation bound is proven, so the release statements of the compression model are closed theorems. `Surface/Compression.lean` is a surface file not yet recorded in `REVIEWED`.
+- **Plan file updated:** yes, [review-guide.md](review-guide.md#ci), [goals.md](goals.md#security-level), [milestones.md](milestones.md).

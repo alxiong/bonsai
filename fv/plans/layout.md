@@ -175,7 +175,24 @@ fv/
     B6CBlake2.lean           -- the composition with `F` is BLAKE2: `hashWith_F`, `hashes_compression_F` (imports Surface.Compression)
     B6CRoles.lean            -- the roles as compressions: `hashWith_prefix`, `F_compression`, `H_compression`, `G_compression`, `T_compression`, `F_final_inj`, `H_final_inj`, `G_final_inj`, `digitQuery_mem` (imports Surface.Compression)
     B6CTransfer.lean         -- the transfer: `Simulation`, `boundC_of_simulation`, the losses `lossC`, `custody_eta_lossC_le`, `regular_eta_lossC_le`, `custodyBoundC_of_simulation`, `regularBoundC_of_simulation`
-    B6CSim.lean              -- the simulator: `decodeFinal`, `stepS`, `stepB`, `simImpl`, `simAdversary`; the cost relation `simAdversary_queryBound`; the loss of the presampled values `prEvent_firstBlocks_collision_le`; the open bound `Simulates`; `custodyBoundC_of_simulates`, `regularBoundC_of_simulates`
+    B6CSim.lean              -- the simulator over one table of randomness (`tapeSpec`): `decodeFinal`, `stepS`, `stepB`, `simImpl`, `simAdversary`; the cost relation `simAdversary_queryBound`; the loss of the presampled values `prEvent_firstBlocks_collision_le`; the bound `Simulates`; `custodyBoundC_of_simulates`, `regularBoundC_of_simulates`
+    B6CDecode.lean           -- the decoder reads back key and message: `decodeFinal_sound`, `decodeFinal_complete`, `blocks_inj`; `pointB`, `keyMsg`; `initState_injOn`
+    B6CUniform.lean          -- uniform views of chaining values: `wordsOf_bytes_evalDistEq`, `completeS_evalDistEq`
+    B6CGames.lean            -- the experiment of the proof `xExp` and its handlers: `implR` (compression experiment), `progI` (simulated adversary), `progL`, `progE` (lazy and eager games), `fill`, `viewR`, the bad event `Bad`, the weights `wtX`
+    B6CCouple.lean           -- the exact steps: `run_progL_proj`, `intertwines_fill`, `prEvent_progE_eq_progI`, `prEvent_progE_or_le`
+    B6CInv.lean              -- the invariant `InvE` of the eager game, `invE_init`, `preservesInv_bad`; the domination `DomE` as a statement
+    B6CInvE.lean             -- the eager game keeps its invariant: `preservesInv_invE`
+    B6CDomS.lean             -- the domination at uniform sampling and BLAKE2s: `domE_unif`, `domE_honS`, `domE_advS`
+    B6CDomH.lean             -- the domination at an honest BLAKE2b hash: `domE_honB`
+    B6CDomB.lean             -- the domination at an adversary's BLAKE2b compression: `domE_advB`
+    B6CBad.lean              -- the bad event of the eager game: `badBound`
+    B6CCount.lean            -- the compressions of key generation and of a signing query: `keyGen_charge`, `sign_charge`, `keyGen_good`, `sign_good`, `verify_good`
+    B6CCharge.lean           -- the budget of the experiment: `xExp_charge`, `xExp_good`
+    B6CEndR.lean             -- the compression end: `advantage_eq_implR`
+    B6CEndI.lean             -- the ideal end: `advantage_eq_progI`
+    B6CMain.lean             -- the assembly from the parts: `prEvent_run_implR_le`, `simulates_of`
+    B6CBudget.lean           -- the parts `chargeBound`, `endI`
+    B6CFinal.lean            -- the simulation bound `simulates`; `custodyBoundC`, `regularBoundC`
   Numerics/                  -- certified evaluation
     Num1.lean                -- NUM1: the size of the slice (53, 8, 232) and the acceptance probability of WOTS+C
     Num2.lean                -- NUM2: the coverage average of FORS, for custody and regular keys; the check at the parameters of [R3.1]
