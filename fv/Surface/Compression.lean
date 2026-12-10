@@ -1,4 +1,4 @@
-import Surface.Games
+import Surface.Statements
 
 /-!
 # Ideal compression functions
@@ -39,7 +39,21 @@ reads (`v[12]` and `v[13]` in section 3.2).
   the signing oracle and the final verification use `Hashes.compression`. `advantage` answers the
   compression queries with a lazily sampled random oracle.
 - `Adversary.QueryBound`: the cost model of `Surface/Games.lean`, with the cost counted in
-  compressions.
+  compressions, and a bound of `2^64` bytes on the messages of the signing queries.
+- `BoundC`, `SecurityLevelC`, `CustodyBoundC`, `RegularBoundC`: the statements of
+  `Surface/Statements.lean` for the compression experiment, with the same lower-order condition
+  `Statements.LowerOrder`.
+
+**Cost.** The cost `q` of an adversary is the number of its compression queries, including those
+of the verification of its output. A hash of the idealized model takes at least one compression,
+so `q` also bounds the number of hash queries that the adversary and the verification make when
+the hashes are composed. The signing oracle hashes the message of a query with BLAKE2b, about
+`|M| / 128` compressions per hash and up to `2^33` hashes per query, and these compressions are
+not counted in `q`. In the compression model two long signed messages can share a chaining value
+inside the signer's hashes, with a probability that grows with their length and that `q` and `qs`
+do not bound. So the cost model also bounds the messages of the signing queries: each has fewer
+than `2^64` bytes (`Adversary.QueryBound.signLength`). BLAKE2b itself accepts up to `2^128`
+bytes.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -193,13 +207,60 @@ def Adversary.forgeAndVerify (A : Adversary) (pk : Bytes) :
   let (M, sig) ← A.main pk
   verify Hashes.compression pk M sig
 
-/-- The adversary has cost at most `q` and makes at most `qs` signing queries, for every public
-key and on every execution path. The cost is the number of compression queries, repeated ones
-included, of the adversary followed by the verification of its output. -/
+/-- The bound on the length of the message of a signing query: `2^64` bytes. -/
+def signLengthBound : ℕ := 2 ^ 64
+
+/-- Whether a query of the adversary is a signing query on a message of `2^64` bytes or more. -/
+def isLongSignQuery : (gameSpec + Games.signSpec).Domain → Bool
+  | .inr M => decide (signLengthBound ≤ M.size)
+  | _ => false
+
+/-- The adversary has cost at most `q` and makes at most `qs` signing queries, each on a message
+of fewer than `2^64` bytes, for every public key and on every execution path. The cost is the
+number of compression queries, repeated ones included, of the adversary followed by the
+verification of its output. -/
 structure Adversary.QueryBound (A : Adversary) (q qs : ℕ) : Prop where
   /-- At most `q` compression queries, including those that verify the output. -/
   comp : ∀ pk, IsQueryBoundP (A.forgeAndVerify pk) (isCompQuery · = true) q
   /-- At most `qs` signing queries. -/
   sign : ∀ pk, IsQueryBoundP (A.main pk) (isSignQuery · = true) qs
+  /-- No signing query on a message of `2^64` bytes or more. -/
+  signLength : ∀ pk, IsQueryBoundP (A.main pk) (isLongSignQuery · = true) 0
+
+/-! ## Statements
+
+The release statements of `Surface/Statements.lean` for the compression experiment. They have the
+form of `Statements.Bound`, `Statements.SecurityLevel`, `Statements.CustodyBound` and
+`Statements.RegularBound`, with `advantage` and `Adversary.QueryBound` of this file in place of
+those of `Surface/Games.lean`, and the same lower-order condition `Statements.LowerOrder`: at most
+`2^-160` up to `2^160` compressions. The remarks of `Surface/Statements.lean` on reading a release
+statement apply unchanged. -/
+
+open NNReal in
+/-- The EU-CMA bound in the compression model for a key of mode `mode`. For every adversary of
+cost at most `q` (`Adversary.QueryBound`: compression queries, including the verification of its
+output) that makes at most `qs` signing queries, with `qs` within the signing budget
+(`SignerHyp`),
+
+  advantage ≤ c · (q + c₀) / 2^160 + η q qs. -/
+def BoundC (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+    advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
+
+open NNReal in
+/-- A key of mode `mode` has security level `160 − log₂ c` in the compression model: the bound
+holds with finite constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/
+def SecurityLevelC (mode : Mode) (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
+  BoundC mode c c₀ η ∧ Statements.LowerOrder mode η
+
+open NNReal in
+/-- The custody release statement in the compression model, at finite constants `c`, `c₀` and
+lower-order term `η`. -/
+def CustodyBoundC (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevelC .custody c c₀ η
+
+open NNReal in
+/-- The regular release statement in the compression model, at finite constants `c`, `c₀` and
+lower-order term `η`. -/
+def RegularBoundC (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop := SecurityLevelC .regular c c₀ η
 
 end Surface.Compression
