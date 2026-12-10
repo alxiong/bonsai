@@ -1,3 +1,4 @@
+import Surface.Spec.Counter
 import Surface.Spec.KeyGen
 
 /-!
@@ -10,8 +11,8 @@ Plan: `fv/plans/assumptions.md` (exhaustion semantics); spec section 5.
 `signDetail` computes the signature together with the intermediate values that the test vectors
 record, and `sign` is its signature. The definitions that `fv/plans/lemmas.md` names:
 
-- `smallestCounter` is the search over counters 0 to 2^32 − 1, used for the randomizer (step 1)
-  and for each one-time counter (step 3);
+- `smallestCounter` (`Counter.lean`) is the search over counters 0 to 2^32 − 1, used for the
+  randomizer (step 1) and for each one-time counter (step 3);
 - `otsCounter` is the smallest-counter search of one one-time key (OTS2);
 - `signedNode` is the node that the one-time key at a position signs (OTS1).
 -/
@@ -19,23 +20,6 @@ record, and `sign` is its signature. The definitions that `fv/plans/lemmas.md` n
 namespace Surface.Spec
 
 variable {m : Type → Type} [Monad m]
-
-/-! ## Counter search -/
-
-/-- The first counter among `c, c + 1, …` for which `attempt` gives a result, trying at most
-`fuel` counters. -/
-def searchFrom {α : Type} (attempt : UInt32 → m (Option α)) :
-    (fuel : Nat) → (c : UInt32) → m (Option (UInt32 × α))
-  | 0, _ => pure none
-  | fuel + 1, c => do
-    match ← attempt c with
-    | some result => return some (c, result)
-    | none => searchFrom attempt fuel (c + 1)
-
-/-- The smallest counter from 0 to 2^32 − 1 for which `attempt` gives a result, with that result.
-`none` if no counter does: the search is exhausted. -/
-def smallestCounter {α : Type} (attempt : UInt32 → m (Option α)) : m (Option (UInt32 × α)) :=
-  searchFrom attempt (2 ^ 32) 0
 
 /-! ## Step 1: the randomizer -/
 
