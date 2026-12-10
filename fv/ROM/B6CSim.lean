@@ -2,6 +2,7 @@ import ROM.B6CTransfer
 import ROM.B6CRoles
 import ROM.Bridge
 import VCVio.OracleComp.QueryTracking.SubSpec
+import VCVio.OracleComp.QueryTracking.QueryBound.Weighted
 
 /-!
 # B6-C: the simulator
@@ -16,17 +17,21 @@ Plan: `fv/plans/stretch-b6.md` (the simulator, the transfer).
   takes every value of its range (`first20s_wordsOf`, `digest_wordsOf`).
 - `decodeFinal`: the message that a final compression completes after a known chain of blocks,
   if any. A candidate is accepted only if its blocks and its counter are those of the query.
-- `SimState`: the presampled chaining values of BLAKE2s (`pre`: the seed block of S and the
-  first blocks of G), the known chains of BLAKE2b (`chains`), and the simulator's own answers
-  (`own`).
-- `stepS`, `stepB`: one BLAKE2s or BLAKE2b compression. A final compression after a known chain
-  is rerouted to the hash oracle at the message it completes; the 20-byte answer of BLAKE2s is
-  completed with 12 bytes of the simulator's own answer. A nonfinal BLAKE2b compression that
-  extends a known chain makes its fresh answer a known chain. Every other query gets the
-  simulator's own lazily sampled answer.
-- `simImpl`, `simAdversary`: the handler of the adversary's oracles, and the adversary of the
-  idealized model that samples the chaining values of BLAKE2s for the seed of its public key and
-  runs the compression adversary against `simImpl`.
+- `tapeSpec`: the hash oracles together with the simulator's own randomness (`innerSpec`): a
+  lazily sampled answer for each compression query, and a chaining value for each chain of
+  BLAKE2b blocks (`midSpec`).
+- `SimCore`: the presampled chaining values of BLAKE2s (`pre`: the seed block of S and the
+  first blocks of G) and the known chains of BLAKE2b (`chains`).
+- `stepS`, `stepB`, `simStep`: one BLAKE2s or BLAKE2b compression, as a program over `tapeSpec`.
+  A final compression after a known chain is rerouted to the hash oracle at the message it
+  completes; the 20-byte answer of BLAKE2s is completed with 12 bytes of the simulator's own
+  answer. A nonfinal BLAKE2b compression that extends a known chain gets the chaining value of
+  the longer chain, which becomes a known chain. Every other query gets the simulator's own
+  answer.
+- `innerImpl`, `simImpl`, `simAdversary`: the simulator's table inside an adversary of the
+  idealized model, the handler of the adversary's oracles, and the adversary of the idealized
+  model that samples the chaining values of BLAKE2s for the seed of its public key and runs the
+  compression adversary against `simImpl`.
 - `simAdversary_queryBound`: **the cost relation**. The adversary of the idealized model has the
   cost and the signing queries of the compression adversary: each compression query makes at
   most one hash query, and the verification of the idealized model makes one hash query for each
@@ -115,7 +120,8 @@ variable {W : Type} [Word W] [DecidableEq W]
 /-- The message, with its key, that a final compression with block `m` and counter `t` completes
 after the chain of blocks `P` from the initial state of key length `kk`, if any. The candidates
 are the messages of the bytes of `P` and `m` that end in the block `m`; a candidate is accepted
-if its blocks are `P` followed by `m` and its final counter is `t` (RFC 7693 section 3.3). -/
+if its key has `kk` bytes, its blocks are `P` followed by `m` and its final counter is `t`
+(RFC 7693 section 3.3). -/
 def decodeFinal (kk : ℕ) (P : List (Vector W 16)) (m : Vector W 16) (t : Fin (2 ^ (2 * w W))) :
     Option (Array UInt8 × Array UInt8) :=
   let d := P ++ [m]
@@ -125,7 +131,8 @@ def decodeFinal (kk : ℕ) (P : List (Vector W 16)) (m : Vector W 16) (t : Fin (
   let base := bb W * (d.length - (if kk = 0 then 0 else 1) - 1)
   (List.range (bb W + 1)).findSome? fun r =>
     let msg := B.extract start (start + base + r)
-    if blocks key msg = d ∧ counter (W := W) (if kk = 0 then msg.size else msg.size + bb W) = t
+    if key.size = kk ∧ blocks key msg = d ∧
+        counter (W := W) (if kk = 0 then msg.size else msg.size + bb W) = t
     then some (key, msg) else none
 
 end Decode
@@ -148,137 +155,177 @@ def outBytes : (p : Point) → p.Out → Array UInt8
 def completeS (r : Node) (v : Vector UInt32 8) : Vector UInt32 8 :=
   wordsOf UInt32 (r.toArray ++ (digest 32 v).toArray.extract 20 32)
 
-/-- The state of the simulator. -/
-structure SimState where
+/-! ### The simulator's randomness
+
+The simulator answers with the hash oracles and with randomness of its own. Its own randomness is
+a lazily sampled table (`innerSpec`): one entry for each compression query (`compSpec`), and one
+for each chain of BLAKE2b blocks (`midSpec`), the chaining value at the end of the chain. The
+steps of the simulator are written over the hash oracles and this table together (`tapeSpec`). -/
+
+/-- A chain of BLAKE2b-512: the key length of its initial state, and its blocks. -/
+abbrev ChainPt := ℕ × List (Vector UInt64 16)
+
+/-- The chaining values of the chains of BLAKE2b-512: one entry for each chain. -/
+abbrev midSpec : OracleSpec ChainPt := ChainPt →ₒ Vector UInt64 8
+
+/-- The simulator's own randomness: an answer for each compression query, and a chaining value
+for each chain of BLAKE2b-512. -/
+abbrev innerSpec := compSpec + midSpec
+
+/-- The hash oracles and the simulator's own randomness. -/
+abbrev tapeSpec := Oracle.hashSpec + innerSpec
+
+/-- A query to the hash oracles, in a step of the simulator. -/
+def tFin (p : Point) : OracleComp tapeSpec p.Out := liftM (tapeSpec.query (.inl p))
+
+/-- The simulator's own answer at a compression query. -/
+def tOwn (x : Compression.Query) : OracleComp tapeSpec x.Out :=
+  liftM (tapeSpec.query (.inr (.inl x)))
+
+/-- The simulator's chaining value at the end of a chain of BLAKE2b-512. -/
+def tMid (c : ChainPt) : OracleComp tapeSpec (Vector UInt64 8) :=
+  liftM (tapeSpec.query (.inr (.inr c)))
+
+/-- A query to the BLAKE2s oracle, in a step of the simulator. -/
+def tFinS (msg : Bytes) : OracleComp tapeSpec Node := tFin (.blake2s msg)
+
+/-- The simulator's own answer at a BLAKE2s compression. -/
+def tOwnS (x : Input UInt32) : OracleComp tapeSpec (Vector UInt32 8) := tOwn (.blake2s x)
+
+/-- The simulator's own answer at a BLAKE2b compression. -/
+def tOwnB (x : Input UInt64) : OracleComp tapeSpec (Vector UInt64 8) := tOwn (.blake2b x)
+
+/-- The state of the simulator, besides its own randomness. -/
+structure SimCore where
   /-- The presampled chaining values of BLAKE2s: a first block over the initial state of
   BLAKE2s-256, with counter 64 and not final, and its chaining value. -/
   pre : List (Vector UInt32 16 × Vector UInt32 8)
-  /-- The known chains of BLAKE2b-512: a chaining value, the key length of its initial state, and
-  the blocks from the initial state to it. -/
-  chains : Vector UInt64 8 → Option (ℕ × List (Vector UInt64 16))
-  /-- The simulator's own answers. -/
-  own : compSpec.QueryCache
+  /-- The known chains of BLAKE2b-512: a chaining value and the chain that ends in it. -/
+  chains : Vector UInt64 8 → Option ChainPt
 
 /-- The known chains at the start: the three initial states of BLAKE2b-512 in the specification,
 for key lengths 0, 20 and 40. -/
-def chains₀ (h : Vector UInt64 8) : Option (ℕ × List (Vector UInt64 16)) :=
+def chains₀ (h : Vector UInt64 8) : Option ChainPt :=
   if h = initState 0 64 then some (0, [])
   else if h = initState 20 64 then some (20, [])
   else if h = initState 40 64 then some (40, [])
   else none
 
-/-- The simulator's own answer at a query: the stored one, or a fresh uniform one, stored. -/
-def ownAnswer (x : Compression.Query) : StateT SimState (OracleComp advSpecH) x.Out := do
-  let s ← get
-  match s.own x with
-  | some y => pure y
-  | none =>
-    let y ← (liftM ($ᵗ x.Out : ProbComp x.Out) : OracleComp advSpecH x.Out)
-    set { s with own := s.own.cacheQuery x y }
-    pure y
-
-/-- A query to the BLAKE2s oracle. -/
-def hashS (msg : Bytes) : OracleComp advSpecH Node := hashQ (.blake2s msg)
-
-/-- The simulator's own answer at a BLAKE2s compression. -/
-def ownS (x : Input UInt32) : StateT SimState (OracleComp advSpecH) (Vector UInt32 8) :=
-  ownAnswer (.blake2s x)
-
-/-- The simulator's own answer at a BLAKE2b compression. -/
-def ownB (x : Input UInt64) : StateT SimState (OracleComp advSpecH) (Vector UInt64 8) :=
-  ownAnswer (.blake2b x)
-
-/-- A rerouted BLAKE2b compression: the query to the oracle at the point, read as a chaining
-value. -/
-def hashB (p : Point) : OracleComp advSpecH (Vector UInt64 8) := do
-  let r ← hashQ p
-  pure (wordsOf UInt64 (outBytes p r))
-
-/-- The simulator's stored answer at a BLAKE2b compression, if any. -/
-def SimState.ownB? (s : SimState) (x : Input UInt64) : Option (Vector UInt64 8) :=
-  s.own (.blake2b x)
-
-/-- A fresh uniform chaining value of BLAKE2b. -/
-def sampleB : OracleComp advSpecH (Vector UInt64 8) :=
-  liftM ($ᵗ Vector UInt64 8 : ProbComp (Vector UInt64 8))
-
 /-- One BLAKE2s compression. A first block with a presampled chaining value gets it. A final
 compression at a presampled chaining value that completes a message after its first block is
 rerouted to the BLAKE2s oracle at that message, and the answer is completed with the last 12
 bytes of the simulator's own answer. Every other query gets the simulator's own answer. -/
-def stepS (x : Input UInt32) : StateT SimState (OracleComp advSpecH) (Vector UInt32 8) := do
+def stepS (x : Input UInt32) : StateT SimCore (OracleComp tapeSpec) (Vector UInt32 8) := do
   let s ← get
   if x.h = initState 0 32 ∧ x.t = counter 64 ∧ x.f = false then
     match s.pre.lookup x.m with
     | some v => pure v
-    | none => ownS x
+    | none => tOwnS x
   else if x.f = true then
     match s.pre.find? (fun e => decide (e.2 = x.h)) with
     | some (b, _) =>
       match decodeFinal 0 [b] x.m x.t with
       | some (_, msg) => do
-        let r ← (hashS msg : OracleComp advSpecH Node)
-        let v ← ownS x
+        let r ← tFinS msg
+        let v ← tOwnS x
         pure (completeS r v)
-      | none => ownS x
-    | none => ownS x
-  else ownS x
+      | none => tOwnS x
+    | none => tOwnS x
+  else tOwnS x
+
+/-- A rerouted BLAKE2b compression: the query to the oracle at the point, read as a chaining
+value. -/
+def finB (p : Point) : OracleComp tapeSpec (Vector UInt64 8) :=
+  (fun r => wordsOf UInt64 (outBytes p r)) <$> tFin p
 
 /-- One BLAKE2b compression. A final compression after a known chain that completes a message is
 rerouted to the BLAKE2b oracle at that message. A nonfinal compression that extends a known chain
-gets the simulator's own answer, and a fresh answer becomes a known chain. Every other query gets
+gets the chaining value of the longer chain, which becomes a known chain. Every other query gets
 the simulator's own answer. -/
-def stepB (x : Input UInt64) : StateT SimState (OracleComp advSpecH) (Vector UInt64 8) := do
+def stepB (x : Input UInt64) : StateT SimCore (OracleComp tapeSpec) (Vector UInt64 8) := do
   let s ← get
   match s.chains x.h with
-  | none => ownB x
+  | none => tOwnB x
   | some (kk, P) =>
     if x.f = true then
       match (decodeFinal kk P x.m x.t).bind fun km => pointB km.1 km.2 with
-      | some p => (hashB p : OracleComp advSpecH (Vector UInt64 8))
-      | none => ownB x
-    else if x.t = counter (bb UInt64 * (P.length + 1)) then
-      match s.ownB? x with
-      | some y => pure y
+      | some p => finB p
+      | none => tOwnB x
+    else if x.t = counter (bb UInt64 * (P.length + 1)) then do
+      let y ← tMid (kk, P ++ [x.m])
+      if s.chains y = none then
+        set { s with chains := Function.update s.chains y (some (kk, P ++ [x.m])) }
+      pure y
+    else tOwnB x
+
+/-- One compression, answered by the simulator. -/
+def simStep : (x : Compression.Query) → StateT SimCore (OracleComp tapeSpec) x.Out
+  | .blake2s x => stepS x
+  | .blake2b x => stepB x
+
+/-- The simulator's own randomness inside an adversary of the idealized model: a hash query goes
+to the hash oracles, and an entry of the simulator's table is sampled the first time it is read
+and stored. -/
+def innerImpl : QueryImpl tapeSpec (StateT innerSpec.QueryCache (OracleComp advSpecH)) :=
+  ⟨fun t => match t with
+    | .inl p => (liftM (hashQ p) : StateT innerSpec.QueryCache (OracleComp advSpecH) p.Out)
+    | .inr t => do
+      let c ← get
+      match c t with
+      | some u => pure u
       | none => do
-        let y ← (sampleB : OracleComp advSpecH (Vector UInt64 8))
-        set { s with
-          own := s.own.cacheQuery (.blake2b x) y
-          chains := if s.chains y = none then Function.update s.chains y (some (kk, P ++ [x.m]))
-            else s.chains }
-        pure y
-    else ownB x
+        let u ← (liftM (liftM ($ᵗ innerSpec.Range t : ProbComp (innerSpec.Range t)) :
+          OracleComp advSpecH (innerSpec.Range t)) :
+            StateT innerSpec.QueryCache (OracleComp advSpecH) (innerSpec.Range t))
+        set (c.cacheQuery t u)
+        pure u⟩
+
+/-- The state of the simulator: its core and its table of own randomness. -/
+abbrev SimState := SimCore × innerSpec.QueryCache
 
 /-- The simulator as a handler of the compression adversary's oracles: uniform sampling and the
-signing oracle pass through, compressions are answered by `stepS` and `stepB`. -/
+signing oracle pass through, and a compression is answered by `simStep`, with the hash oracles
+and the simulator's table. -/
 def simImpl : QueryImpl advSpecC (StateT SimState (OracleComp advSpecH)) :=
   ⟨fun t => match t with
     | .inl (.inl n) => liftM (advSpecH.query (.inl (.inl n)))
-    | .inl (.inr (.blake2s x)) => stepS x
-    | .inl (.inr (.blake2b x)) => stepB x
+    | .inl (.inr x) => StateT.mk fun st => do
+      let r ← (simulateQ innerImpl ((simStep x).run st.1)).run st.2
+      pure (r.1.1, (r.1.2, r.2))
     | .inr M => liftM (advSpecH.query (.inr M))⟩
 
 /-- The first blocks of BLAKE2s whose chaining values the simulator samples in advance: the seed
 block of `S` (F and H) and the first blocks of G (`digitBlocks S`), without repetition. -/
-def firstBlocks (S : Node) : List (Vector UInt32 16) :=
+@[irreducible] def firstBlocks (S : Node) : List (Vector UInt32 16) :=
   (block (seedInput S) 0 :: digitBlocks S).dedup
 
-/-- The initial state of the simulator for the public seed `S`: independent uniform chaining
+/-- `firstBlocks` unfolded. The definition is irreducible: the list has about `2^48` entries. -/
+theorem firstBlocks_eq (S : Node) :
+    firstBlocks S = (block (seedInput S) 0 :: digitBlocks S).dedup := by
+  unfold firstBlocks
+  rfl
+
+/-- The core of the simulator with the presampled values `vals` for the first blocks of
+`firstBlocks S`, and the initial states of BLAKE2b as the known chains. -/
+def coreOf (S : Node) (vals : List (Vector UInt32 8)) : SimCore :=
+  { pre := (firstBlocks S).zip vals, chains := chains₀ }
+
+/-- The initial core of the simulator for the public seed `S`: independent uniform chaining
 values for the first blocks of `firstBlocks S`, and the initial states of BLAKE2b. -/
-def initSim (S : Node) : ProbComp SimState := do
+def initSim (S : Node) : ProbComp SimCore := do
   let vals ← sampleList (Vector UInt32 8) (firstBlocks S).length
-  pure { pre := (firstBlocks S).zip vals, chains := chains₀, own := ∅ }
+  pure (coreOf S vals)
 
 /-- The public seed of public-key bytes: the first 20 bytes. -/
 def pkSeed (pk : Bytes) : Node := Vector.ofFn fun i : Fin 20 => pk.getD i 0
 
 /-- **The simulated adversary.** The adversary of the idealized model that samples the initial
-state of the simulator for the seed of its public key and runs the compression adversary `A`
-against the simulator. -/
+core of the simulator for the seed of its public key and runs the compression adversary `A`
+against the simulator, from an empty table. -/
 def simAdversary (A : Compression.Adversary) : Games.Adversary where
   main pk := do
-    let st ← (liftM (initSim (pkSeed pk)) : OracleComp advSpecH SimState)
-    (simulateQ simImpl (A.main pk)).run' st
+    let st ← (liftM (initSim (pkSeed pk)) : OracleComp advSpecH SimCore)
+    (simulateQ simImpl (A.main pk)).run' (st, ∅)
 
 end ROM.B6C
 
@@ -366,65 +413,130 @@ theorem isQueryBoundP_liftM_probComp {p : advSpecH.Domain → Prop} [DecidablePr
   exact IsQueryBoundP.liftComp_subSpec (p := fun _ => False)
       (fun t => by simpa [SubSpec.onQuery] using hp t) (isQueryBoundP_false oa 0)
 
-variable {p : advSpecH.Domain → Prop} [DecidablePred p]
+/-- The hash queries among the queries of a step of the simulator. -/
+abbrev IsFinQ (t : tapeSpec.Domain) : Prop := t.isLeft = true
 
-/-- The simulator's own answer makes no query outside uniform sampling. -/
-theorem isQueryBoundP_ownAnswer (hp : ∀ n, ¬ p (.inl (.inl n))) (x : Compression.Query)
-    (s : SimState) : IsQueryBoundP ((ownAnswer x).run s) p 0 := by
-  unfold ownAnswer
-  simp only [StateT.run_bind, StateT.run_get, pure_bind]
-  split
-  · simp
-  · simp only [StateT.run_bind, StateT.run_monadLift, StateT.run_set, StateT.run_pure, bind_assoc, pure_bind]
-    exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftM_probComp hp _) fun _ => isQueryBoundP_pure _ _ _
+/-- A read of the simulator's table makes no hash query. -/
+theorem isQueryBoundP_tOwn (x : Compression.Query) : IsQueryBoundP (tOwn x) IsFinQ 0 :=
+  (isQueryBoundP_query_iff _ _ _).2 fun h => by simp [IsFinQ] at h
+
+/-- A program without state, lifted to the steps of the simulator, makes the queries of the
+program. -/
+theorem isQueryBoundP_lift_run {α : Type} {oa : OracleComp tapeSpec α} {n : ℕ}
+    (h : IsQueryBoundP oa IsFinQ n) (s : SimCore) :
+    IsQueryBoundP ((liftM oa : StateT SimCore (OracleComp tapeSpec) α).run s) IsFinQ n := by
+  simp only [StateT.run_monadLift]
+  rw [← Nat.add_zero n]
+  exact isQueryBoundP_bind h fun _ _ => isQueryBoundP_pure _ _ _
+
+/-- A rerouted BLAKE2b compression makes one hash query. -/
+theorem isQueryBoundP_finB (p : Point) : IsQueryBoundP (finB p) IsFinQ 1 := by
+  unfold finB
+  rw [isQueryBoundP_map_iff]
+  exact (isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos
 
 /-- A BLAKE2s step of the simulator makes at most one hash query. -/
-theorem isQueryBoundP_stepS (hp : ∀ n, ¬ p (.inl (.inl n))) {c : ℕ}
-    (hq : ∀ pt, IsQueryBoundP (hashQ pt) p c) (x : Input UInt32)
-    (s : SimState) : IsQueryBoundP ((stepS x).run s) p c := by
-  have ho0 : ∀ y s, IsQueryBoundP ((ownS y).run s) p 0 := fun y s => isQueryBoundP_ownAnswer hp _ s
-  have ho : ∀ y s, IsQueryBoundP ((ownS y).run s) p c := fun y s =>
-    (ho0 y s).mono (Nat.zero_le _)
+theorem isQueryBoundP_stepS (x : Input UInt32) (s : SimCore) :
+    IsQueryBoundP ((stepS x).run s) IsFinQ 1 := by
+  have ho : ∀ (y : Input UInt32) (s : SimCore),
+      IsQueryBoundP ((liftM (tOwnS y) : StateT SimCore (OracleComp tapeSpec) _).run s)
+        IsFinQ 1 := fun y s =>
+    isQueryBoundP_lift_run ((isQueryBoundP_tOwn (.blake2s y)).mono (Nat.zero_le _)) s
   unfold stepS
   simp only [StateT.run_bind, StateT.run_get, pure_bind]
   split_ifs
   · split
-    · simp
-    · exact ho _ _
+    · exact isQueryBoundP_pure _ _ _
+    · exact ho x _
   · split
     · split
       · simp only [StateT.run_bind, StateT.run_monadLift, bind_assoc, pure_bind]
-        rw [← Nat.add_zero c]
-        exact isQueryBoundP_bind (hq (.blake2s _)) fun r _ =>
-          isQueryBoundP_bind_zero_right (ho0 _ _) fun _ => isQueryBoundP_pure _ _ _
-      · exact ho _ _
-    · exact ho _ _
-  · exact ho _ _
+        rw [← Nat.add_zero 1]
+        exact isQueryBoundP_bind
+          (show IsQueryBoundP (tFinS _) IsFinQ 1 from
+            (isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos)
+          fun r _ => isQueryBoundP_bind_zero_right
+            (show IsQueryBoundP (tOwnS _) IsFinQ 0 from isQueryBoundP_tOwn _)
+            fun _ => isQueryBoundP_pure _ _ _
+      · exact ho x _
+    · exact ho x _
+  · exact ho x _
 
 /-- A BLAKE2b step of the simulator makes at most one hash query. -/
-theorem isQueryBoundP_stepB (hp : ∀ n, ¬ p (.inl (.inl n))) {c : ℕ}
-    (hq : ∀ pt, IsQueryBoundP (hashQ pt) p c) (x : Input UInt64)
-    (s : SimState) : IsQueryBoundP ((stepB x).run s) p c := by
-  have ho : ∀ y s, IsQueryBoundP ((ownB y).run s) p c := fun y s =>
-    (isQueryBoundP_ownAnswer hp _ s).mono (Nat.zero_le _)
+theorem isQueryBoundP_stepB (x : Input UInt64) (s : SimCore) :
+    IsQueryBoundP ((stepB x).run s) IsFinQ 1 := by
+  have ho : ∀ (y : Input UInt64) (s : SimCore),
+      IsQueryBoundP ((liftM (tOwnB y) : StateT SimCore (OracleComp tapeSpec) _).run s)
+        IsFinQ 1 := fun y s =>
+    isQueryBoundP_lift_run ((isQueryBoundP_tOwn (.blake2b y)).mono (Nat.zero_le _)) s
   unfold stepB
   simp only [StateT.run_bind, StateT.run_get, pure_bind]
   split
-  · exact ho _ _
+  · exact ho x _
   · split_ifs
     · split
-      · show IsQueryBoundP (hashB _ >>= fun a => pure (a, s)) p c
-        unfold hashB
-        rw [bind_assoc]
-        rw [← Nat.add_zero c]
-        exact isQueryBoundP_bind (hq _) fun _ _ => isQueryBoundP_pure _ _ _
-      · exact ho _ _
-    · split
-      · simp
-      · simp only [StateT.run_bind, StateT.run_monadLift, bind_assoc, pure_bind, StateT.run_set]
-        exact (isQueryBoundP_bind (n := 0) (m := c) (isQueryBoundP_liftM_probComp hp _)
-          fun _ _ => isQueryBoundP_pure _ _ c).mono (by omega)
-    · exact ho _ _
+      · exact isQueryBoundP_lift_run (isQueryBoundP_finB _) _
+      · exact ho x _
+    · simp only [StateT.run_bind, StateT.run_monadLift, bind_assoc, pure_bind]
+      refine (isQueryBoundP_bind_zero _ _
+        (show IsQueryBoundP (tMid _) IsFinQ 0 from
+          (isQueryBoundP_query_iff _ _ _).2 fun h => by simp [IsFinQ] at h)
+        fun y => ?_).mono (Nat.zero_le _)
+      split_ifs
+      · simp only [StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind]
+        exact isQueryBoundP_pure _ _ _
+      · exact isQueryBoundP_pure _ _ _
+    · exact ho x _
+
+/-- A step of the simulator makes at most one hash query. -/
+theorem isQueryBoundP_simStep (x : Compression.Query) (s : SimCore) :
+    IsQueryBoundP ((simStep x).run s) IsFinQ 1 := by
+  cases x with
+  | blake2s x => exact isQueryBoundP_stepS x s
+  | blake2b x => exact isQueryBoundP_stepB x s
+
+variable {p : advSpecH.Domain → Prop} [DecidablePred p]
+
+/-- A step of the simulator's table: a hash query for a hash query, and uniform sampling
+otherwise. -/
+theorem isQueryBoundP_innerImpl (hp : ∀ n, ¬ p (.inl (.inl n))) {c : ℕ}
+    (hq : ∀ pt, IsQueryBoundP (hashQ pt) p c) (t : tapeSpec.Domain)
+    (ic : innerSpec.QueryCache) :
+    IsQueryBoundP ((innerImpl t).run ic) p (if IsFinQ t then c else 0) := by
+  rcases t with pt | t
+  · simp only [innerImpl, StateT.run_monadLift, IsFinQ, Sum.isLeft_inl, ite_true]
+    rw [← Nat.add_zero c]
+    exact isQueryBoundP_bind (hq pt) fun _ _ => isQueryBoundP_pure _ _ _
+  · simp only [innerImpl, StateT.run_bind, StateT.run_get, pure_bind, IsFinQ, Sum.isLeft_inr,
+      Bool.false_eq_true, ite_false]
+    split
+    · simp
+    · simp only [StateT.run_bind, StateT.run_monadLift, StateT.run_set, StateT.run_pure,
+        bind_assoc, pure_bind]
+      exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftM_probComp hp _)
+        fun _ => isQueryBoundP_pure _ _ _
+
+/-- A compression answered by the simulator makes at most one hash query. -/
+theorem isQueryBoundP_simImpl_comp (hp : ∀ n, ¬ p (.inl (.inl n)))
+    (hq : ∀ pt, IsQueryBoundP (hashQ pt) p 1) (x : Compression.Query) (st : SimState) :
+    IsQueryBoundP ((simImpl (.inl (.inr x))).run st) p 1 := by
+  have h := IsQueryBoundP.simulateQ_run_StateT_of_step (impl := innerImpl) (q := p)
+    (isQueryBoundP_simStep x st.1) (fun t ic => isQueryBoundP_innerImpl hp hq t ic) st.2
+  simp only [simImpl, StateT.run_mk]
+  rw [← Nat.add_zero 1]
+  exact isQueryBoundP_bind h fun _ _ => isQueryBoundP_pure _ _ _
+
+/-- A compression answered by the simulator makes no query of a kind that neither uniform
+sampling nor a hash query makes. -/
+theorem isQueryBoundP_simImpl_comp_zero (hp : ∀ n, ¬ p (.inl (.inl n)))
+    (hq : ∀ pt, IsQueryBoundP (hashQ pt) p 0) (x : Compression.Query) (st : SimState) :
+    IsQueryBoundP ((simImpl (.inl (.inr x))).run st) p 0 := by
+  have h := IsQueryBoundP.simulateQ_run_StateT_of_step (impl := innerImpl) (q := p)
+    (p := fun _ => False) (isQueryBoundP_false ((simStep x).run st.1) 0)
+    (fun t ic => by simpa using isQueryBoundP_innerImpl hp hq t ic) st.2
+  simp only [simImpl, StateT.run_mk]
+  exact isQueryBoundP_bind_zero _ _ h fun _ => isQueryBoundP_pure _ _ _
+
 end Steps
 
 end ROM.B6C
@@ -456,13 +568,12 @@ theorem isQueryBoundP_simImpl_hash (t : advSpecC.Domain) (s : SimState) :
   have hp : ∀ n, ¬ IsHashQ (.inl (.inl n)) := fun n => by simp [IsHashQ, Games.isHashQuery]
   have hq : ∀ pt, IsQueryBoundP (hashQ pt) IsHashQ 1 := fun pt =>
     (isQueryBoundP_query_iff _ _ _).2 fun _ => Nat.one_pos
-  rcases t with (n | (x | x)) | M
+  rcases t with (n | x) | M
   · simp only [IsCompQ, Compression.isCompQuery]
     simp only [simImpl, StateT.run_monadLift]
     exact isQueryBoundP_bind_zero _ _ ((isQueryBoundP_query_iff _ _ _).2 fun h => by
       simp [IsHashQ, Games.isHashQuery] at h) fun _ => isQueryBoundP_pure _ _ _
-  · exact isQueryBoundP_stepS hp hq x s
-  · exact isQueryBoundP_stepB hp hq x s
+  · exact isQueryBoundP_simImpl_comp hp hq x s
   · simp only [IsCompQ, Compression.isCompQuery]
     simp only [simImpl, StateT.run_monadLift]
     exact isQueryBoundP_bind_zero _ _ ((isQueryBoundP_query_iff _ _ _).2 fun h => by
@@ -474,13 +585,12 @@ theorem isQueryBoundP_simImpl_sign (t : advSpecC.Domain) (s : SimState) :
   have hp : ∀ n, ¬ IsSignQH (.inl (.inl n)) := fun n => by simp [IsSignQH, Games.isSignQuery]
   have hq : ∀ pt, IsQueryBoundP (hashQ pt) IsSignQH 0 := fun pt =>
     (isQueryBoundP_query_iff _ _ _).2 fun h => by simp [IsSignQH, Games.isSignQuery] at h
-  rcases t with (n | (x | x)) | M
+  rcases t with (n | x) | M
   · simp only [IsSignQC, Compression.isSignQuery]
     simp only [simImpl, StateT.run_monadLift]
     exact isQueryBoundP_bind_zero _ _ ((isQueryBoundP_query_iff _ _ _).2 fun h => by
       simp [IsSignQH, Games.isSignQuery] at h) fun _ => isQueryBoundP_pure _ _ _
-  · exact isQueryBoundP_stepS hp hq x s
-  · exact isQueryBoundP_stepB hp hq x s
+  · exact isQueryBoundP_simImpl_comp_zero hp hq x s
   · simp only [IsSignQC, Compression.isSignQuery]
     simp only [simImpl, StateT.run_monadLift]
     simp
@@ -630,17 +740,23 @@ theorem simAdversary_queryBound {A : Compression.Adversary} {q qs : ℕ} (hA : A
     have h := isQueryBoundP_run'_bind isQueryBoundP_simImpl_hash hv (A.main pk) (hA.comp pk)
     unfold Games.Adversary.forgeAndVerify simAdversary
     rw [bind_assoc]
-    simpa using isQueryBoundP_bind (n := 0) (m := q)
-      (isQueryBoundP_liftM_probComp (fun n => by simp [IsHashQ, Games.isHashQuery]) _)
-      fun st _ => h st
+    have h0 : IsQueryBoundP (liftM (initSim (pkSeed pk)) : OracleComp advSpecH SimCore)
+        IsHashQ 0 :=
+      isQueryBoundP_liftM_probComp (fun n => by simp [IsHashQ, Games.isHashQuery]) _
+    have h' := isQueryBoundP_bind h0 fun st _ => h (st, ∅)
+    exact h'.mono (by omega)
   sign pk := by
     have h := isQueryBoundP_run'_bind (g := fun x => (pure x : OracleComp advSpecC _))
       (g' := fun x => (pure x : OracleComp advSpecH _)) isQueryBoundP_simImpl_sign
       (fun x n _ => isQueryBoundP_pure _ _ _) (A.main pk) (by simpa using hA.sign pk)
     unfold simAdversary
-    simpa using isQueryBoundP_bind (n := 0) (m := qs)
-      (isQueryBoundP_liftM_probComp (fun n => by simp [Games.isSignQuery]) _)
-      fun st _ => by simpa using h st
+    have h0 : IsQueryBoundP (liftM (initSim (pkSeed pk)) : OracleComp advSpecH SimCore)
+        IsSignQH 0 :=
+      isQueryBoundP_liftM_probComp (fun n => by simp [IsSignQH, Games.isSignQuery]) _
+    have h1 : ∀ st : SimCore, IsQueryBoundP ((simulateQ simImpl (A.main pk)).run' (st, ∅))
+        IsSignQH qs := fun st => by simpa using h (st, ∅)
+    have h' := isQueryBoundP_bind h0 fun st _ => h1 st
+    exact h'.mono (by omega)
 
 end Cost
 
@@ -680,6 +796,7 @@ theorem regularBoundC_of_simulates (h : Simulates .regular) :
 theorem length_firstBlocks_le (S : Node) : (firstBlocks S).length ≤ digitBlockCount + 1 := by
   have h := (List.dedup_sublist (block (seedInput S) 0 :: digitBlocks S)).length_le
   rw [List.length_cons, length_digitBlocks] at h
+  rw [firstBlocks_eq]
   exact h
 
 /-- **The loss of the presampled values.** The chaining values that the simulated adversary
