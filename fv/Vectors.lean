@@ -25,7 +25,7 @@ namespace Vectors
 
 /-- The 40-byte secret K and the 20-byte public seed S of a test key. -/
 structure KeyInputs where
-  secret : Vector UInt8 40
+  secret : MasterKey
   pkSeed : Node
 
 /-- Inputs of the Ledger fixture keys. Byte `i` of a 20-byte block with role byte `role` is
@@ -35,7 +35,7 @@ def ledgerInputs (number : UInt32) (roles : Array UInt8) : KeyInputs :=
   let counter : Array UInt8 :=
     #[number.toUInt8, (number >>> 8).toUInt8, (number >>> 16).toUInt8, (number >>> 24).toUInt8]
   let byte (role : UInt8) (i : Nat) : UInt8 := role ^^^ counter.getD (i % 4) 0 ^^^ i.toUInt8 * 29
-  { secret := Vector.ofFn fun i => byte (roles.getD (i.val / 20) 0) (i.val % 20)
+  { secret := ⟨Vector.ofFn fun i => byte (roles.getD (i.val / 20) 0) (i.val % 20)⟩
     pkSeed := Vector.ofFn fun i => byte (roles.getD 2 0) i.val }
 
 /-- Inputs of fixture key `keyNumber`: the Ledger inputs with role bytes `0xc5`, `0xc6`, `0xc7`. -/
@@ -48,12 +48,12 @@ def fixtureMessage (number : UInt32) : Bytes :=
 
 /-- K is the bytes 0 to 39 and S the bytes 40 to 59. -/
 def countingInputs : KeyInputs :=
-  { secret := Vector.ofFn fun i => i.val.toUInt8
+  { secret := ⟨Vector.ofFn fun i => i.val.toUInt8⟩
     pkSeed := Vector.ofFn fun i => (40 + i.val).toUInt8 }
 
 /-- K and S are all zero. -/
 def zeroInputs : KeyInputs :=
-  { secret := Vector.replicate 40 0, pkSeed := Vector.replicate 20 0 }
+  { secret := ⟨Vector.replicate 40 0⟩, pkSeed := Vector.replicate 20 0 }
 
 /-- Key generation from `inputs`. The attributes keep the compiler from evaluating a call with
 constant arguments as a closed term at start-up, so that each call runs in its task. -/
@@ -322,7 +322,7 @@ def Case.fields (c : Case) : Array (String × String) :=
           ("omitted_siblings", nodeList sig.omittedSiblings.toList)]
       | .custody => #[("mode", quoted "custody")]
     common ++ modeFields ++ #[
-      ("secret", quoted (hex h.inputs.secret.toArray)),
+      ("secret", quoted (hex h.inputs.secret.bytes.toArray)),
       ("pk_seed", quoted (hex h.inputs.pkSeed.toArray)),
       ("derived_sk_seed", quoted (hex h.sk.skSeed.toArray)),
       ("derived_sk_prf", quoted (hex h.sk.skPrf.toArray)),

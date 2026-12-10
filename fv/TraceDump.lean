@@ -144,7 +144,7 @@ def usage : String :=
   "usage: tracedump [--stream] (regular|custody) K S [sign:M | at:R:J:I0,...,I17]..."
 
 /-- Runs key generation and the operations, writing the dump to `out`. -/
-def dump (out : IO.FS.Stream) (stream : Bool) (mode : Mode) (K : Vector UInt8 40) (S : Node)
+def dump (out : IO.FS.Stream) (stream : Bool) (mode : Mode) (K : MasterKey) (S : Node)
     (ops : List (String × Signing)) : IO Unit := do
   out.putStrLn "op keygen"
   let sk ← run stream out fun H => Surface.Spec.keyGen H K S mode
@@ -167,14 +167,14 @@ def main (args : List String) : IO UInt32 := do
   let (stream, args) := match args with
     | "--stream" :: rest => (true, rest)
     | rest => (false, rest)
-  let parsed : Option (Mode × Vector UInt8 40 × Node × List (String × Signing)) := do
+  let parsed : Option (Mode × MasterKey × Node × List (String × Signing)) := do
     let mode :: K :: S :: ops := args | none
     let mode ← match mode with
       | "regular" => some Mode.regular
       | "custody" => some Mode.custody
       | _ => none
     let ops ← ops.mapM fun text => (text, ·) <$> parseOp text
-    return (mode, ← parseVector 40 K, ← parseVector 20 S, ops)
+    return (mode, ⟨← parseVector 40 K⟩, ← parseVector 20 S, ops)
   let some (mode, K, S, ops) := parsed
     | IO.eprintln usage
       return 2

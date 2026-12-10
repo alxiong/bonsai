@@ -42,9 +42,9 @@ query answered by the table.** Uniform sampling is passed on. -/
 theorem experiment_eq_simulateQ (f : QueryImpl hashSpec Id) (mode : Mode) (A : Games.Adversary) :
     T6B.experiment (Hashes.ofTable f) mode (toStandard A) =
       simulateQ (unifFwdAnswerImpl f) (Games.experiment mode A) := by
-  have hk : ∀ K S, simulateQ (unifFwdAnswerImpl f) (keyGen Hashes.oracle K S mode) =
-      pure (keyGen (Hashes.ofTable f) K S mode).run :=
-    fun K S => (natural_keyGen K S mode).simulateQ_oracle_table f
+  have hk : ∀ K S, simulateQ (unifFwdAnswerImpl f) (keyGen Hashes.oracle ⟨K⟩ S mode) =
+      pure (keyGen (Hashes.ofTable f) ⟨K⟩ S mode).run :=
+    fun K S => (natural_keyGen ⟨K⟩ S mode).simulateQ_oracle_table f
   have hv : ∀ pk M sig, simulateQ (unifFwdAnswerImpl f) (verify Hashes.oracle pk M sig) =
       pure (verify (Hashes.ofTable f) pk M sig).run :=
     fun pk M sig => (natural_verify pk M sig).simulateQ_oracle_table f

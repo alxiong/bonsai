@@ -366,7 +366,7 @@ theorem prefix_not_msg {mode : Mode}
   intro e he
   have hp := directPrefix_facts hy
   rcases hp.evaluated (tableOf_agrees y.2.cache) e he with ⟨q, hq, hqp⟩ | ⟨q, hq, hqp⟩
-  · have := not_msg_keyGen (Hashes.ofTable (tableOf y.2.cache)) y.1.1 y.1.2.1 mode q hq
+  · have := not_msg_keyGen (Hashes.ofTable (tableOf y.2.cache)) ⟨y.1.1⟩ y.1.2.1 mode q hq
     rwa [hqp, ← hp.S_mode.1] at this
   · have := not_msg_structureOn (Hashes.ofTable (tableOf y.2.cache)) y.1.2.2.toSeeds allPositions
       q hq

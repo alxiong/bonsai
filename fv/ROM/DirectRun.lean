@@ -229,11 +229,11 @@ structure PrefixFacts (mode : Mode)
   settled : ∀ J : UInt32, structureAt (Hashes.ofCache y.2.cache) y.1.2.2.toSeeds J = some ()
   /-- Under a table that agrees with the cache, key generation gives the key. -/
   key : ∀ {f : QueryImpl hashSpec Id}, y.2.cache.AgreesWithFn f →
-    (keyGen (Hashes.ofTable f) y.1.1 y.1.2.1 mode).run = y.1.2.2
+    (keyGen (Hashes.ofTable f) ⟨y.1.1⟩ y.1.2.1 mode).run = y.1.2.2
   /-- Under a table that agrees with the cache, every logged point is an evaluation of key
   generation or of the honest structure. -/
   evaluated : ∀ {f : QueryImpl hashSpec Id}, y.2.cache.AgreesWithFn f → ∀ e ∈ y.2.log,
-    (∃ q ∈ trace (keyGen (Hashes.ofTable f).logging y.1.1 y.1.2.1 mode), q.point = e.2) ∨
+    (∃ q ∈ trace (keyGen (Hashes.ofTable f).logging ⟨y.1.1⟩ y.1.2.1 mode), q.point = e.2) ∨
     ∃ q ∈ trace (honestStructure y.1.2.2 (StateT (Array Query) Id) (Hashes.ofTable f).logging),
       q.point = e.2
 
@@ -292,7 +292,7 @@ theorem directPrefix_facts
   · rcases hmem e he with h | h
     · exact .inr ((natural_honestStructure sk).sampled_mem_trace hprun hf (hownp e h).2
         (hlogged e he))
-    · exact .inl ((natural_keyGen K S mode).sampled_mem_trace hkrun (agreesWithFn_of_le hle hf)
+    · exact .inl ((natural_keyGen ⟨K⟩ S mode).sampled_mem_trace hkrun (agreesWithFn_of_le hle hf)
         (hownk e h).2 (hl₁ e (by rw [hextk]; exact List.mem_append_left _ h)))
 
 /-! ## From the adversary on -/
@@ -375,7 +375,7 @@ theorem sk_S_mode_of_mem_support {pre : SecretKey → OracleComp gameSpec Unit}
     (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
       (instrumented mode A pre post)).run OwnedCache.empty)) :
     z.1.sk.S = z.1.S ∧ z.1.sk.mode = mode := by
-  have hk : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run = z.1.sk :=
+  have hk : (keyGen (Hashes.ofTable (tableOf z.2.cache)) ⟨z.1.K⟩ z.1.S mode).run = z.1.sk :=
     (natural_keyGen _ _ _).ofTable_of_ofCache
       (transcriptWith_reads_cache (mem_support_run_transcriptWith hz)).1 (tableOf_agrees _)
   rw [← hk]
@@ -385,14 +385,14 @@ theorem sk_S_mode_of_mem_support {pre : SecretKey → OracleComp gameSpec Unit}
 transcript. -/
 theorem keyGen_of_agrees {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directRun mode A)) {f : QueryImpl hashSpec Id}
-    (hf : z.2.cache.AgreesWithFn f) : (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run = z.1.sk :=
+    (hf : z.2.cache.AgreesWithFn f) : (keyGen (Hashes.ofTable f) ⟨z.1.K⟩ z.1.S mode).run = z.1.sk :=
   (natural_keyGen _ _ _).ofTable_of_ofCache
     (transcriptWith_reads_cache (mem_support_run_transcriptWith hz)).1 hf
 
 /-- Under the table of the final cache, key generation gives the key of the transcript. -/
 theorem keyGen_tableOf {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directRun mode A)) :
-    (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run = z.1.sk :=
+    (keyGen (Hashes.ofTable (tableOf z.2.cache)) ⟨z.1.K⟩ z.1.S mode).run = z.1.sk :=
   keyGen_of_agrees hz (tableOf_agrees _)
 
 /-- **The cache at the end of the phase before the adversary.** In a run of the direct finish
@@ -420,7 +420,7 @@ theorem honest_point_mem_trace {z : Transcript × OwnedCache Owner hashSpec}
     (hz : z ∈ support (directRun mode A)) {f : QueryImpl hashSpec Id}
     (hf : z.2.cache.AgreesWithFn f) {o : Owner} {point : Point}
     (hmem : (o, point) ∈ z.2.log) (ho : o.honest = true) :
-    (∃ q ∈ trace (keyGen (Hashes.ofTable f).logging z.1.K z.1.S mode), q.point = point) ∨
+    (∃ q ∈ trace (keyGen (Hashes.ofTable f).logging ⟨z.1.K⟩ z.1.S mode), q.point = point) ∨
     (∃ q ∈ trace (honestStructure z.1.sk (StateT (Array Query) Id) (Hashes.ofTable f).logging),
       q.point = point) ∨
     ∃ M, ∃ q ∈ trace (sign (Hashes.ofTable f).logging z.1.sk M), q.point = point := by
@@ -495,7 +495,7 @@ theorem verifySignature_of_wins {z : Transcript × OwnedCache Owner hashSpec}
   have hk := keyGen_of_agrees hz hf
   obtain ⟨hver, -⟩ := forgery_of_wins_instrumented hz hwin hf
   obtain ⟨pk, σ', hpk, hσ', hvs⟩ := verify_run_true _ _ _ _ hver
-  obtain rfl : (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run.publicKey = pk :=
+  obtain rfl : (keyGen (Hashes.ofTable f) ⟨z.1.K⟩ z.1.S mode).run.publicKey = pk :=
     Option.some.inj ((Bonsai.SpecLemmas.PublicKey.decode_encode _).symm.trans hpk)
   obtain rfl : σ = σ' := Option.some.inj (hσ.symm.trans hσ')
   rw [hk] at hvs

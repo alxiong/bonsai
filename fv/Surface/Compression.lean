@@ -178,7 +178,7 @@ from the compression oracles. It returns whether the adversary wins. -/
 def experiment (mode : Mode) (A : Adversary) : OracleComp gameSpec Bool := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← keyGen Hashes.compression K S mode
+  let sk ← keyGen Hashes.compression ⟨K⟩ S mode
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ← runWithLoggedOracle (signingOracle sk) (A.main pk)
   let valid ← verify Hashes.compression pk M sig

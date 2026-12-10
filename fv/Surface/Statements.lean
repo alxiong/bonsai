@@ -83,7 +83,7 @@ def RegularBound (c c₀ : ℝ≥0) (η : ℕ → ℕ → ℝ≥0∞) : Prop := 
 public key of that key. Signing may end without a signature (`none`); the statement is about the
 signatures it produces. -/
 def Complete (mode : Mode) : Prop :=
-  ∀ (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (M : Bytes) (sig : Signature),
+  ∀ (H : Hashes Id) (K : MasterKey) (S : Node) (M : Bytes) (sig : Signature),
     let sk := (keyGen H K S mode).run
     (sign H sk M).run = some sig → (verify H sk.publicKey.encode M sig.encode).run = true
 

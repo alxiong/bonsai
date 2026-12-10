@@ -190,7 +190,7 @@ def bodyH (H : Owner → Hashes (OracleComp ownedGameSpec))
 functions of the owners. -/
 theorem instrumentedBody_eq_bodyH (mode : Mode) (A : Adversary) (K : Vector UInt8 40) (S : Node) :
     directBody mode A K S =
-      bodyH ownedHashes (keyGen (ownedHashes .keyGen) K S mode) A K S := by
+      bodyH ownedHashes (keyGen (ownedHashes .keyGen) ⟨K⟩ S mode) A K S := by
   have hs : ∀ sk, ownedSigningOracle sk =
       ⟨fun M => (·.map Signature.encode) <$> sign (ownedHashes .sign) sk M⟩ := fun sk => by
     ext M : 1
@@ -199,7 +199,7 @@ theorem instrumentedBody_eq_bodyH (mode : Mode) (A : Adversary) (K : Vector UInt
     change tagged Owner.sign (signingOracle sk M) = _
     rw [h]
     exact (natural_signingOracle sk M).tagged_eq Owner.sign
-  simp only [instrumentedBody, bodyH, bodyWith, (natural_keyGen K S mode).tagged_eq,
+  simp only [instrumentedBody, bodyH, bodyWith, (natural_keyGen ⟨K⟩ S mode).tagged_eq,
     (natural_honestStructure _).tagged_eq, hs, tagged_pure, pure_bind]
 
 /-- The labels `K` and `S` of the transcript do not enter the computation. -/
@@ -410,10 +410,10 @@ def keyGenTail (H : Hashes m) (mode : Mode) (S s prf : Node) : m SecretKey := do
 /-- Key generation is the parameter hash, the two seed derivations and `keyGenTail`. -/
 theorem keyGen_eq_tail [LawfulMonad m] (H : Hashes m) (K : Vector UInt8 40) (S : Node)
     (mode : Mode) :
-    keyGen H K S mode = (do
+    keyGen H ⟨K⟩ S mode = (do
       let hashP ← H.paramHash
-      let s ← H.seed K mode .seed hashP
-      let prf ← H.seed K mode .prf hashP
+      let s ← H.seed ⟨K⟩ mode 0 hashP
+      let prf ← H.seed ⟨K⟩ mode 1 hashP
       keyGenTail H mode S s prf) := by
   simp [keyGen, deriveSeeds, keyGenTail]
 
@@ -443,15 +443,15 @@ queries at points with a 40-byte key forced to `K`, is the experiment with key g
 `K`. -/
 theorem simulateQ_force40_bodyH (K Kl : Vector UInt8 40) (S : Node) :
     simulateQ (forceImpl key40Class K)
-        (bodyH ownedHashes (keyGen (ownedHashes .keyGen) zeroKey S mode) A Kl S) =
-      bodyH ownedHashes (keyGen (ownedHashes .keyGen) K S mode) A Kl S := by
+        (bodyH ownedHashes (keyGen (ownedHashes .keyGen) ⟨zeroKey⟩ S mode) A Kl S) =
+      bodyH ownedHashes (keyGen (ownedHashes .keyGen) ⟨K⟩ S mode) A Kl S := by
   have hΦ := fixesOthers_forceImpl key40Class K
-  have hkg : simulateQ (forceImpl key40Class K) (keyGen (ownedHashes .keyGen) zeroKey S mode) =
-      keyGen (ownedHashes .keyGen) K S mode := by
-    rw [← simulateQ'_apply, (natural_keyGen zeroKey S mode).map_eq,
+  have hkg : simulateQ (forceImpl key40Class K) (keyGen (ownedHashes .keyGen) ⟨zeroKey⟩ S mode) =
+      keyGen (ownedHashes .keyGen) ⟨K⟩ S mode := by
+    rw [← simulateQ'_apply, (natural_keyGen ⟨zeroKey⟩ S mode).map_eq,
       ownedHashes_map_force key40Class K rfl]
-    have hd : deriveSeeds (ownedHashesAt (key40Class.force K) .keyGen) zeroKey mode =
-        deriveSeeds (ownedHashes .keyGen) K mode := rfl
+    have hd : deriveSeeds (ownedHashesAt (key40Class.force K) .keyGen) ⟨zeroKey⟩ mode =
+        deriveSeeds (ownedHashes .keyGen) ⟨K⟩ mode := rfl
     simp only [keyGen, hd, (sim_force40 K .keyGen _).xmssRoot_eq]
   rw [hΦ.simulateQ_bodyH, hkg]
   simp only [bodyH, ownedHashes_map_force key40Class K (o := Owner.pre) rfl,
@@ -517,8 +517,8 @@ theorem isQueryBoundP_bodyH (hA : A.QueryBound q qs) {kg : OracleComp ownedGameS
 
 /-- Key generation by the owner `keyGen` makes no hash query with a non-honest owner. -/
 theorem isQueryBoundP_keyGen_owned (K : Vector UInt8 40) (S : Node) (mode : Mode) :
-    IsQueryBoundP (keyGen (ownedHashes .keyGen) K S mode) (IsOtherQuery Owner.honest) 0 := by
-  rw [← (natural_keyGen K S mode).tagged_eq]
+    IsQueryBoundP (keyGen (ownedHashes .keyGen) ⟨K⟩ S mode) (IsOtherQuery Owner.honest) 0 := by
+  rw [← (natural_keyGen ⟨K⟩ S mode).tagged_eq]
   exact isQueryBoundP_tagged_of_honest _ rfl _
 
 /-- `keyGenTail` by the owner `keyGen` makes no hash query with a non-honest owner. -/
@@ -568,7 +568,7 @@ theorem prEvent_key40_eq (K' : Vector UInt8 40) :
 under the zero key. -/
 def oblBody (mode : Mode) (A : Adversary) (Kl : Vector UInt8 40) (S : Node) :
     OracleComp ownedGameSpec Transcript :=
-  bodyH ownedHashes (keyGen (ownedHashes .keyGen) zeroKey S mode) A Kl S
+  bodyH ownedHashes (keyGen (ownedHashes .keyGen) ⟨zeroKey⟩ S mode) A Kl S
 
 theorem isQueryBoundP_oblBody (hA : A.QueryBound q qs) (mode : Mode) (Kl : Vector UInt8 40)
     (S : Node) : IsQueryBoundP (oblBody mode A Kl S) (IsOtherQuery Owner.honest) q :=
@@ -582,10 +582,10 @@ theorem prEvent_key40_body_eq (mode : Mode) (A : Adversary) (K : Vector UInt8 40
         SecretQueried key40Class K z.2.2.2] := by
   rw [instrumentedBody_eq_bodyH]
   have h1 : Pr{let z ← (simulateQ logImplQ (bodyH ownedHashes
-        (keyGen (ownedHashes .keyGen) K S mode) A K S)).run (∅, [])}[
+        (keyGen (ownedHashes .keyGen) ⟨K⟩ S mode) A K S)).run (∅, [])}[
           SecretQueried key40Class z.1.K z.2.2] =
       Pr{let z ← (simulateQ logImplQ (bodyH ownedHashes
-        (keyGen (ownedHashes .keyGen) K S mode) A K S)).run (∅, [])}[
+        (keyGen (ownedHashes .keyGen) ⟨K⟩ S mode) A K S)).run (∅, [])}[
           SecretQueried key40Class K z.2.2] :=
     prEvent_congr_of_support _ _ _ fun z hz => by rw [(of_mem_support_run_bodyWith hz).1]
   rw [h1, ← simulateQ_force40_bodyH K K S,
@@ -770,17 +770,17 @@ theorem simulateQ_drop40_bodyH (S s prf : Node) (Kl : Vector UInt8 40) :
 
 /-- The two seed derivations are at different points. -/
 theorem seed_point_ne (K : Vector UInt8 40) (mode : Mode) (hashP : Vector UInt8 64) :
-    (Call.seed K mode .seed hashP).point ≠ (Call.seed K mode .prf hashP).point := by
+    (Call.seed ⟨K⟩ mode 0 hashP).point ≠ (Call.seed ⟨K⟩ mode 1 hashP).point := by
   intro h
-  have h₂ := Enc.decode_seed (Vector.replicate 20 0) K mode .seed hashP
-  have h₃ := Enc.decode_seed (Vector.replicate 20 0) K mode .prf hashP
+  have h₂ := Enc.decode_seed (Vector.replicate 20 0) ⟨K⟩ mode 0 hashP
+  have h₃ := Enc.decode_seed (Vector.replicate 20 0) ⟨K⟩ mode 1 hashP
   rw [h, h₃] at h₂
   cases h₂
 
 /-- The canonical points of the two seed derivations are different. -/
 theorem canon_seed_point_ne (K : Vector UInt8 40) (mode : Mode) (hashP : Vector UInt8 64) :
-    key40Class.canon.app (Call.seed K mode .prf hashP).point ≠
-      key40Class.canon.app (Call.seed K mode .seed hashP).point := by
+    key40Class.canon.app (Call.seed ⟨K⟩ mode 1 hashP).point ≠
+      key40Class.canon.app (Call.seed ⟨K⟩ mode 0 hashP).point := by
   intro h
   refine seed_point_ne K mode hashP ?_
   simp only [Call.point, PointMap.app, key40Class, Point.blake2bKey40.injEq, true_and] at h ⊢
@@ -800,13 +800,13 @@ theorem run_oblImpl_oblBody (mode : Mode) (A : Adversary) (Kl : Vector UInt8 40)
           (keyGenTail (ownedHashes .keyGen) mode S (first20 a) (first20 b)) A Kl S)).run
           ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h, side h a b, [])) := by
   refine ⟨fun h a b => key40Class.canon.write
-    (key40Class.canon.write ∅ (Call.seed zeroKey mode .seed h).point a)
-    (Call.seed zeroKey mode .prf h).point b, ?_⟩
+    (key40Class.canon.write ∅ (Call.seed ⟨zeroKey⟩ mode 0 h).point a)
+    (Call.seed ⟨zeroKey⟩ mode 1 h).point b, ?_⟩
   have hbody : oblBody mode A Kl S =
       liftM (ownedGameSpec.query (.inr (Owner.keyGen, Call.paramHash.point))) >>= fun hashP =>
-      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed zeroKey mode .seed hashP).point)))
+      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed ⟨zeroKey⟩ mode 0 hashP).point)))
         >>= fun a =>
-      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed zeroKey mode .prf hashP).point)))
+      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed ⟨zeroKey⟩ mode 1 hashP).point)))
         >>= fun b =>
       bodyH ownedHashes (keyGenTail (ownedHashes .keyGen) mode S (first20 a) (first20 b))
         A Kl S := by

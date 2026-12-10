@@ -387,7 +387,7 @@ variable {mode : Mode} {A : Adversary} {q qs : ℕ}
 def instrumentedBody (mode : Mode) (A : Adversary) (pre : SecretKey → OracleComp gameSpec Unit)
     (post : Transcript → OracleComp gameSpec Unit) (K : Vector UInt8 40) (S : Node) :
     OracleComp ownedGameSpec Transcript := do
-  let sk ← tagged .keyGen (keyGen Hashes.oracle K S mode)
+  let sk ← tagged .keyGen (keyGen Hashes.oracle ⟨K⟩ S mode)
   tagged .pre (pre sk)
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ←

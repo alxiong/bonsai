@@ -361,7 +361,7 @@ the adversary, and for each hash of the final verification its chaining values, 
 compressions bound. -/
 theorem xExp_charge {mode : Mode} {A : Compression.Adversary} {q qs : ℕ}
     (hK : ∀ (K : Vector UInt8 40) (S : Node) (mode : Mode), PFunctor.FreeM.IsChargeBound
-      (keyGen Hashes.oracle K S mode : OracleComp Games.gameSpec SecretKey) wtH (2 ^ 64))
+      (keyGen Hashes.oracle ⟨K⟩ S mode : OracleComp Games.gameSpec SecretKey) wtH (2 ^ 64))
     (hS : ∀ (sk : SecretKey) (M : Bytes), M.size < 2 ^ 64 → PFunctor.FreeM.IsChargeBound
       (sign Hashes.oracle sk M : OracleComp Games.gameSpec (Option Signature)) wtH (2 ^ 96))
     (hA : A.QueryBound q qs) (K : Vector UInt8 40) (S : Node) :
@@ -378,7 +378,7 @@ BLAKE2s only at calls of F, H or G of the key with their public seed, then every
 query of the experiment is such a call for the public seed `S`. -/
 theorem xExp_good {mode : Mode} {A : Compression.Adversary}
     (hK : ∀ (K : Vector UInt8 40) (S : Node) (mode : Mode),
-      AllQueriesSatisfy (keyGen Hashes.oracle K S mode : OracleComp Games.gameSpec SecretKey)
+      AllQueriesSatisfy (keyGen Hashes.oracle ⟨K⟩ S mode : OracleComp Games.gameSpec SecretKey)
         (GoodH S))
     (hS : ∀ (sk : SecretKey) (M : Bytes),
       AllQueriesSatisfy (sign Hashes.oracle sk M : OracleComp Games.gameSpec (Option Signature))

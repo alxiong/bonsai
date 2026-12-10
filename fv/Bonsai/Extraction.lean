@@ -626,14 +626,14 @@ theorem extraction (H : Hashes Id) (k : Seeds) (pk : PublicKey) (hS : pk.S = k.S
     (hroot ▸ verifySignature_climb H k pk hS M σ hverify)
 
 /-- The root of a generated key is the root of the top tree for the seeds of the key. -/
-theorem keyGen_run_root (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem keyGen_run_root (H : Hashes Id) (K : MasterKey) (S : Node) (mode : Mode) :
     (keyGen H K S mode).run.root = (xmssRoot H (keyGen H K S mode).run.toSeeds 2 0).run := rfl
 
 /-- **Extraction for a generated key.** Every signature that verifies under the public key of
 `keyGen` shows one of the events of `Event` against the honest structure of the seeds of that
 key. -/
 @[roadmap "RB-CLASS"]
-theorem extraction_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode : Mode)
+theorem extraction_keyGen (H : Hashes Id) (K : MasterKey) (S : Node) (mode : Mode)
     (M : Bytes) (σ : Signature)
     (hverify : (verifySignature H (keyGen H K S mode).run.publicKey M σ).run = true) :
     Event H (keyGen H K S mode).run.toSeeds

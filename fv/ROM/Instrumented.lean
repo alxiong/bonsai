@@ -96,7 +96,7 @@ def instrumented (mode : Mode) (A : Adversary) (pre : SecretKey → OracleComp g
     (post : Transcript → OracleComp gameSpec Unit) : OracleComp ownedGameSpec Transcript := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← tagged .keyGen (keyGen Hashes.oracle K S mode)
+  let sk ← tagged .keyGen (keyGen Hashes.oracle ⟨K⟩ S mode)
   tagged .pre (pre sk)
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ←
@@ -111,7 +111,7 @@ def transcriptWith (mode : Mode) (A : Adversary) (pre : SecretKey → OracleComp
     (post : Transcript → OracleComp gameSpec Unit) : OracleComp gameSpec Transcript := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← keyGen Hashes.oracle K S mode
+  let sk ← keyGen Hashes.oracle ⟨K⟩ S mode
   pre sk
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ← runWithLoggedOracle (signingOracle sk) (A.main pk)
@@ -223,7 +223,7 @@ theorem exists_stages_of_mem_support_run_transcriptWith {z : Transcript × hashS
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcriptWith mode A pre post)).run cache)) :
     ∃ c₁ c₁' c₂ c₃ : hashSpec.QueryCache,
       (z.1.sk, c₁) ∈ support
-        ((simulateQ hashSpec.romImpl (keyGen Hashes.oracle z.1.K z.1.S mode)).run cache) ∧
+        ((simulateQ hashSpec.romImpl (keyGen Hashes.oracle ⟨z.1.K⟩ z.1.S mode)).run cache) ∧
       ((), c₁') ∈ support ((simulateQ hashSpec.romImpl (pre z.1.sk)).run c₁) ∧
       (((z.1.M, z.1.sig), z.1.signed), c₂) ∈ support
         ((simulateQ hashSpec.romImpl
@@ -245,7 +245,7 @@ transcript, `sign` returns every answer of the signing oracle, and `verify` retu
 the transcript. -/
 theorem transcriptWith_reads_cache {z : Transcript × hashSpec.QueryCache}
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcriptWith mode A pre post)).run cache)) :
-    keyGen (Hashes.ofCache z.2) z.1.K z.1.S mode = some z.1.sk ∧
+    keyGen (Hashes.ofCache z.2) ⟨z.1.K⟩ z.1.S mode = some z.1.sk ∧
     (∀ e ∈ z.1.signed,
       (·.map Signature.encode) <$> sign (Hashes.ofCache z.2) z.1.sk e.1 = some e.2) ∧
     verify (Hashes.ofCache z.2) z.1.pk z.1.M z.1.sig = some z.1.valid := by
@@ -303,7 +303,7 @@ theorem forgery_of_wins_instrumented {z : Transcript × OwnedCache Owner hashSpe
     (hz : z ∈ support ((simulateQ (ownedRomImpl Owner hashSpec)
       (instrumented mode A pre post)).run OwnedCache.empty))
     (hwin : z.1.wins = true) {f : QueryImpl hashSpec Id} (hf : z.2.cache.AgreesWithFn f) :
-    let sk := (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run
+    let sk := (keyGen (Hashes.ofTable f) ⟨z.1.K⟩ z.1.S mode).run
     (verify (Hashes.ofTable f) sk.publicKey.encode z.1.M z.1.sig).run = true ∧
     ∀ e ∈ z.1.signed, e.1 ≠ z.1.M ∧
       (sign (Hashes.ofTable f) sk e.1).run.map Signature.encode = e.2 := by
@@ -558,7 +558,7 @@ def instrumentedPrefix (mode : Mode) (pre : SecretKey → OracleComp gameSpec Un
     OracleComp ownedGameSpec (Vector UInt8 40 × Node × SecretKey) := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← tagged .keyGen (keyGen Hashes.oracle K S mode)
+  let sk ← tagged .keyGen (keyGen Hashes.oracle ⟨K⟩ S mode)
   tagged .pre (pre sk)
   return (K, S, sk)
 

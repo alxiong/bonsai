@@ -227,9 +227,9 @@ theorem xmssRoot_within {k : Seeds} (hR : Roles P k.S)
 derivations and the top tree, when these calls satisfy `P`. -/
 theorem keyGen_within {K : Vector UInt8 40} {S : Node} {mode : Mode} (hR : Roles P S)
     (hpar : P (.inr Call.paramHash.point))
-    (hseed : ∀ role hashP, P (.inr (Call.seed K mode role hashP).point))
+    (hseed : ∀ role hashP, P (.inr (Call.seed ⟨K⟩ mode role hashP).point))
     (hsib : ∀ prf A, P (.inr (Call.sibling prf S A).point)) :
-    Within P (3 + 2 ^ 16 * 427) (keyGen orc K S mode) := by
+    Within P (3 + 2 ^ 16 * 427) (keyGen orc ⟨K⟩ S mode) := by
   unfold keyGen deriveSeeds
   refine Within.bind_le ((Within.query hpar).bind fun _ =>
     (Within.map _ (Within.query (hseed _ _))).bind fun _ =>
@@ -327,7 +327,7 @@ theorem good_G (S : Node) (J : UInt32) (ℓ : Fin 3) (V : Node) (c : UInt32) :
 of at most 1,210 bytes and so of at most ten chaining values of BLAKE2b: far below `2^64`. -/
 theorem keyGen_charge (K : Vector UInt8 40) (S : Node) (mode : Mode) :
     PFunctor.FreeM.IsChargeBound
-      (keyGen Hashes.oracle K S mode : OracleComp Games.gameSpec SecretKey) wtH (2 ^ 64) := by
+      (keyGen Hashes.oracle ⟨K⟩ S mode : OracleComp Games.gameSpec SecretKey) wtH (2 ^ 64) := by
   have hc := keyGen_within (P := SizeLE 1210) (K := K) (mode := mode) (roles_sizeLE le_rfl S)
     (Bonsai.Enc.paramHash_size.trans_le (by norm_num))
     (fun _ _ => (Bonsai.Enc.seed_size _ _ _ _).trans_le (by norm_num))
@@ -338,7 +338,7 @@ theorem keyGen_charge (K : Vector UInt8 40) (S : Node) (mode : Mode) :
 /-- **Key generation asks good BLAKE2s queries.** Every BLAKE2s query of key generation is F or H
 under the public seed `S`; key generation evaluates no G. -/
 theorem keyGen_good (K : Vector UInt8 40) (S : Node) (mode : Mode) :
-    AllQueriesSatisfy (keyGen Hashes.oracle K S mode : OracleComp Games.gameSpec SecretKey)
+    AllQueriesSatisfy (keyGen Hashes.oracle ⟨K⟩ S mode : OracleComp Games.gameSpec SecretKey)
       (GoodH S) :=
   (keyGen_within (roles_good S) trivial (fun _ _ => trivial) fun _ _ => trivial).2
 

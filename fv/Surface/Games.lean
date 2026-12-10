@@ -67,12 +67,13 @@ the signature encoded. `none` is an exhausted counter search. -/
 def signingOracle (sk : SecretKey) : QueryImpl signSpec (OracleComp gameSpec) :=
   ⟨fun M => do return (← sign Hashes.oracle sk M).map Signature.encode⟩
 
-/-- The EU-CMA experiment for a key of mode `mode`. It returns whether the adversary wins.
-`signed` is the log of the signing queries with their answers. -/
+/-- The EU-CMA experiment for a key of mode `mode`. It returns whether the adversary wins. The
+secret `K` of key generation is the master key of 40 uniform bytes. `signed` is the log of the
+signing queries with their answers. -/
 def experiment (mode : Mode) (A : Adversary) : OracleComp gameSpec Bool := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← keyGen Hashes.oracle K S mode
+  let sk ← keyGen Hashes.oracle ⟨K⟩ S mode
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ← runWithLoggedOracle (signingOracle sk) (A.main pk)
   let valid ← verify Hashes.oracle pk M sig

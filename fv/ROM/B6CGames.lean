@@ -79,7 +79,7 @@ def xBody (A : Compression.Adversary) (sk : SecretKey) : OracleComp xSpec Bool :
 `xBody` for its key. The public seed of the key is `S`. -/
 def xExp (mode : Mode) (A : Compression.Adversary) (K : Vector UInt8 40) (S : Node) :
     OracleComp xSpec Bool := do
-  let sk ← simulateQ embH (keyGen Hashes.oracle K S mode)
+  let sk ← simulateQ embH (keyGen Hashes.oracle ⟨K⟩ S mode)
   xBody A { sk with S := S }
 
 /-! ## The compression experiment -/

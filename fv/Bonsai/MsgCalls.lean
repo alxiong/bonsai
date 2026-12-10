@@ -165,7 +165,7 @@ theorem structureOn_congr (positions : List UInt32) :
 
 omit h in
 /-- `keyGen` uses no message-dependent call. -/
-theorem keyGen_congr {S : Node} (h : AgreeOffMsg S H₁ H₂) (K : Vector UInt8 40) (mode : Mode) :
+theorem keyGen_congr {S : Node} (h : AgreeOffMsg S H₁ H₂) (K : MasterKey) (mode : Mode) :
     keyGen H₁ K S mode = keyGen H₂ K S mode := by
   have hx : ∀ skSeed skPrf : Node,
       xmssRoot H₁ ({ mode, S, skSeed, skPrf } : Seeds) 2 0 =
@@ -381,7 +381,7 @@ theorem msg_sign_custody (sk : SecretKey) (hmode : sk.mode = .custody) (M : Byte
   exact h
 
 /-- Key generation evaluates no message-dependent call. -/
-theorem not_msg_keyGen (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem not_msg_keyGen (K : MasterKey) (S : Node) (mode : Mode) :
     ∀ q ∈ trace (keyGen H.logging K S mode), isMsgPoint S q.point = false :=
   (logs_of_congr S H (natural_keyGen K S mode) (keyGen_congr (agreeOffMsg_quiet S H) K mode)
     (P := fun q => isMsgPoint S q.point = false) fun _ h => h).trace

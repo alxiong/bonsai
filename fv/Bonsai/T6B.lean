@@ -110,7 +110,7 @@ message was never a signing query. -/
 def experiment (H : Hashes Id) (mode : Mode) (A : Adversary) : ProbComp Bool := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk := (keyGen H K S mode).run
+  let sk := (keyGen H ⟨K⟩ S mode).run
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ← (simulateQ (advImpl (QueryImpl.id' unifSpec) H fun M =>
     pure (((sign H sk M).run).map Signature.encode)) (A.main pk)).run
@@ -174,7 +174,7 @@ theorem experiment_eq (H : Hashes Id) (mode : Mode) (A : Adversary) :
     experiment H mode A = (do
       let K ← $ᵗ Vector UInt8 40
       let S ← $ᵗ Node
-      attack (QueryImpl.id' unifSpec) H (lifted H) A (keyGen H K S mode).run) := by
+      attack (QueryImpl.id' unifSpec) H (lifted H) A (keyGen H ⟨K⟩ S mode).run) := by
   have hs : ∀ (sk : SecretKey) (M : Bytes),
       (·.map Signature.encode) <$> sign (lifted H : Hashes ProbComp) sk M =
         pure (((sign H sk M).run).map Signature.encode) := fun sk M => by
@@ -210,7 +210,7 @@ end Sim
 /-- Key generation followed by the attack is the seed derivations followed by `seedsGame`. -/
 theorem keyGen_bind_attack {m : Type → Type} [Monad m] [LawfulMonad m]
     (unif : QueryImpl unifSpec m) (H : Hashes Id) (Hs : Hashes m) (A : Adversary)
-    (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+    (K : MasterKey) (S : Node) (mode : Mode) :
     keyGen Hs K S mode >>= attack unif H Hs A = (do
       let s ← deriveSeeds Hs K mode
       seedsGame unif H Hs A { mode, S, skSeed := s.1, skPrf := s.2 }) := by

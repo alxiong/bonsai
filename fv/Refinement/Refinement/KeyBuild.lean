@@ -161,7 +161,7 @@ theorem prepare_top_spec (key : sign.SigningKey) (k : Seeds) (hsk : KeyRel key k
 /-! ## The built key -/
 
 /-- Key generation of the specification, from the seeds that `deriveSeeds` returns. -/
-theorem keyGen_run (K : Vector UInt8 40) (S : Node) (mode : Mode) (skSeed skPrf : Node)
+theorem keyGen_run (K : MasterKey) (S : Node) (mode : Mode) (skSeed skPrf : Node)
     (hd : (deriveSeeds Hashes.blake2 K mode).run = (skSeed, skPrf)) :
     Surface.Spec.Concrete.keyGen K S mode =
       { mode, S, skSeed, skPrf,

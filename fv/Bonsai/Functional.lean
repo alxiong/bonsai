@@ -105,15 +105,15 @@ layer 2, tree 0. Every key of `keyGen` is well formed. -/
 def WellFormed (sk : SecretKey) : Prop := sk.root = (xmssRoot H sk.toSeeds 2 0).run
 
 /-- `keyGen` returns a well-formed key. -/
-theorem keyGen_wellFormed (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem keyGen_wellFormed (K : MasterKey) (S : Node) (mode : Mode) :
     WellFormed H (keyGen H K S mode).run := rfl
 
 /-- `keyGen` returns a key of the given mode. -/
-theorem keyGen_mode (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem keyGen_mode (K : MasterKey) (S : Node) (mode : Mode) :
     (keyGen H K S mode).run.mode = mode := rfl
 
 /-- `keyGen` returns a key with the given public seed. -/
-theorem keyGen_S (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem keyGen_S (K : MasterKey) (S : Node) (mode : Mode) :
     (keyGen H K S mode).run.S = S := rfl
 
 /-- Completeness for the signature of `signDetail`, under any well-formed key of either mode. -/
@@ -155,7 +155,7 @@ theorem verifySignature_sign (sk : SecretKey) (hsk : WellFormed H sk) (M : Bytes
 /-- **Completeness, both modes.** For every secret `K`, public seed `S`, mode and message `M`:
 a signature that `sign` returns under the key of `keyGen` is accepted by `verifySignature` under
 its public key. -/
-theorem sign_complete (K : Vector UInt8 40) (S : Node) (mode : Mode) (M : Bytes)
+theorem sign_complete (K : MasterKey) (S : Node) (mode : Mode) (M : Bytes)
     (sig : Signature) (h : (sign H (keyGen H K S mode).run M).run = some sig) :
     (verifySignature H (keyGen H K S mode).run.publicKey M sig).run = true :=
   verifySignature_sign H _ (keyGen_wellFormed H K S mode) M sig h
@@ -164,7 +164,7 @@ theorem sign_complete (K : Vector UInt8 40) (S : Node) (mode : Mode) (M : Bytes)
 message `M`: the 7,812 bytes of a signature that `sign` returns under the key of `keyGen` are
 accepted by `verify` under the 40 bytes of its public key. -/
 @[roadmap "FUNC"]
-theorem verify_sign (K : Vector UInt8 40) (S : Node) (mode : Mode) (M : Bytes)
+theorem verify_sign (K : MasterKey) (S : Node) (mode : Mode) (M : Bytes)
     (sig : Signature) (h : (sign H (keyGen H K S mode).run M).run = some sig) :
     (verify H (keyGen H K S mode).run.publicKey.encode M sig.encode).run = true := by
   rw [verify_encode]
@@ -187,7 +187,7 @@ theorem sign_deterministic (sk : SecretKey) (M : Bytes) (sig₁ sig₂ : Signatu
   Option.some.inj (h₁.symm.trans h₂)
 
 /-- Key generation is deterministic in the same sense. -/
-theorem keyGen_deterministic (K : Vector UInt8 40) (S : Node) (mode : Mode) (sk₁ sk₂ : SecretKey)
+theorem keyGen_deterministic (K : MasterKey) (S : Node) (mode : Mode) (sk₁ sk₂ : SecretKey)
     (h₁ : (keyGen H K S mode).run = sk₁) (h₂ : (keyGen H K S mode).run = sk₂) : sk₁ = sk₂ :=
   h₁.symm.trans h₂
 
@@ -210,7 +210,7 @@ theorem verify_mode_independent (sk₁ sk₂ : SecretKey) (hS : sk₁.S = sk₂.
 /-- One verifier for both modes: the signatures of a regular key and of a custody key are
 accepted by the same function `verify`, which has no mode argument. This is `verify_sign` at the
 two modes. -/
-theorem verify_sign_both_modes (K : Vector UInt8 40) (S : Node) (M : Bytes) :
+theorem verify_sign_both_modes (K : MasterKey) (S : Node) (M : Bytes) :
     (∀ sig, (sign H (keyGen H K S .regular).run M).run = some sig →
       (verify H (keyGen H K S .regular).run.publicKey.encode M sig.encode).run = true) ∧
     (∀ sig, (sign H (keyGen H K S .custody).run M).run = some sig →

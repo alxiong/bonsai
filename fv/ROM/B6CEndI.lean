@@ -289,7 +289,7 @@ theorem run_runWithLoggedOracle_liftM_bind (sk : SecretKey) {β γ : Type} (X : 
 /-- Key generation returns a key whose public seed is the seed it is given. -/
 theorem map_withSeed_keyGen {m : Type → Type} [Monad m] [LawfulMonad m] (H : Hashes m)
     (K : Vector UInt8 40) (S : Node) (mode : Mode) :
-    (fun sk => ({ sk with S := S } : SecretKey)) <$> keyGen H K S mode = keyGen H K S mode := by
+    (fun sk => ({ sk with S := S } : SecretKey)) <$> keyGen H ⟨K⟩ S mode = keyGen H ⟨K⟩ S mode := by
   simp [keyGen]
 
 /-- The public seed read from the bytes of a public key is the seed of the key. -/
@@ -353,7 +353,7 @@ theorem advantage_eq_progI (mode : Mode) (A : Compression.Adversary) :
   refine EvalDistEq.bind_right _ fun K => ?_
   rw [run'_hashRom_liftM_bind]
   refine EvalDistEq.bind_right _ fun S => ?_
-  show (simulateQ Oracle.hashSpec.romImpl (keyGen Hashes.oracle K S mode >>= fun sk =>
+  show (simulateQ Oracle.hashSpec.romImpl (keyGen Hashes.oracle ⟨K⟩ S mode >>= fun sk =>
       runWithLoggedOracle (Games.signingOracle sk) ((simAdversary A).main sk.publicKey.encode)
         >>= verifyFresh sk.publicKey.encode)).run' ∅ =ᵈ _
   rw [← map_withSeed_keyGen Hashes.oracle K S mode, bind_map_left, run'_simulateQ_bind]

@@ -54,7 +54,8 @@ theorem collisionWin_or_residualWin {z : Transcript × OwnedCache Owner hashSpec
   have hk := keyGen_tableOf hz
   obtain ⟨hver, -⟩ := forgery_of_wins_instrumented hz hwin (tableOf_agrees z.2.cache)
   obtain ⟨pk, σ, hpk, hσ, hvs⟩ := verify_run_true _ _ _ _ hver
-  obtain rfl : (keyGen (Hashes.ofTable (tableOf z.2.cache)) z.1.K z.1.S mode).run.publicKey = pk :=
+  obtain rfl :
+      (keyGen (Hashes.ofTable (tableOf z.2.cache)) ⟨z.1.K⟩ z.1.S mode).run.publicKey = pk :=
     Option.some.inj ((Bonsai.SpecLemmas.PublicKey.decode_encode _).symm.trans hpk)
   have hev := extraction_keyGen _ _ _ _ _ _ hvs
   rw [hk] at hev hvs

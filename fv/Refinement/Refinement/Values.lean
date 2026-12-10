@@ -57,6 +57,6 @@ def secretKeyOf (signer : sign.SigningKey) : SecretKey :=
   { toSeeds := seedsOf signer, root := nodeAt (ofArray signer.public_key) 20 }
 
 /-- A Rust `[u8; 40]` as the 40-byte secret `K` of key generation: the same bytes. -/
-def secretOf (a : Aeneas.Std.Array U8 40#usize) : Vector UInt8 40 := ⟨ofArray a, size_ofArray a⟩
+def secretOf (a : Aeneas.Std.Array U8 40#usize) : MasterKey := ⟨⟨ofArray a, size_ofArray a⟩⟩
 
 end Refinement

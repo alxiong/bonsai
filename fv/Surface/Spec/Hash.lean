@@ -63,18 +63,12 @@ structure PublicKey where
 /-- The 40 bytes `S || PK.root`. -/
 def PublicKey.encode (pk : PublicKey) : Bytes := pk.S.toArray ++ pk.root.toArray
 
-/-- Which secret a seed derivation gives (spec section 4). -/
-inductive SeedRole where
-  /-- Role 0: SK.seed. -/
-  | seed
-  /-- Role 1: SK.prf. -/
-  | prf
-  deriving DecidableEq, Repr
-
-/-- The role byte. -/
-def SeedRole.byte : SeedRole → UInt8
-  | .seed => 0
-  | .prf => 1
+/-- The 40-byte secret K that key generation takes (spec section 4). SK.seed and SK.prf are
+derived from it, with `MasterKey.skSeed` and `MasterKey.skPrf`, and nothing else uses it. It is a
+type of its own so that no other 40 bytes pass for the secret. -/
+structure MasterKey where
+  bytes : Vector UInt8 40
+  deriving DecidableEq
 
 /-- The ten calls of the table, each with its arguments. `S` is the public seed. -/
 inductive Call where
@@ -92,8 +86,9 @@ inductive Call where
   | D (R : Node) (S : Node) (digestI : Vector UInt8 64)
   /-- Parameter hash. -/
   | paramHash
-  /-- Secret seeds, from the secret `K` and the parameter hash `hashP`. -/
-  | seed (K : Vector UInt8 40) (mode : Mode) (role : SeedRole) (hashP : Vector UInt8 64)
+  /-- Secret seeds, from the secret `K` and the parameter hash `hashP`. The role byte `role` is
+  0 for SK.seed and 1 for SK.prf. -/
+  | seed (K : MasterKey) (mode : Mode) (role : UInt8) (hashP : Vector UInt8 64)
   /-- Randomizer R, from SK.prf, the message `M` and the counter `c`. -/
   | randomizer (prf : Node) (S : Node) (M : Bytes) (c : UInt32)
   /-- Derived sibling, from SK.prf. -/
@@ -110,7 +105,7 @@ def Call.point : Call → Point
   | .D R S digestI => .blake2b (digestLabel ++ R.toArray ++ S.toArray ++ digestI.toArray ++ zeros 4)
   | .paramHash => .blake2b parameterBlock
   | .seed K mode role hashP =>
-    .blake2bKey40 K (keyLabel ++ #[mode.byte, role.byte] ++ hashP.toArray)
+    .blake2bKey40 K.bytes (keyLabel ++ #[mode.byte, role] ++ hashP.toArray)
   | .randomizer prf S M c => .blake2bKey20 prf (S.toArray ++ messageLabel ++ M ++ be32 c)
   | .sibling prf S A => .blake2bKey20 prf (S.toArray ++ siblingLabel ++ A.encode)
 
@@ -146,11 +141,24 @@ def Hashes.D (H : Hashes m) (R S : Node) (digestI : Vector UInt8 64) : m (Vector
 def Hashes.paramHash (H : Hashes m) : m (Vector UInt8 64) :=
   H.query Call.paramHash.point
 
-/-- first20(BLAKE2b-512(key = K, key label || mode byte || role byte || BLAKE2b-512(P))): SK.seed
-for role 0 and SK.prf for role 1 (spec section 4). -/
-def Hashes.seed (H : Hashes m) (K : Vector UInt8 40) (mode : Mode) (role : SeedRole)
+/-- first20(BLAKE2b-512(key = K, key label || mode byte || role byte || BLAKE2b-512(P))): the seed
+derivation of spec section 4 with the role byte `role`. The specification uses the role bytes 0
+and 1, through `MasterKey.skSeed` and `MasterKey.skPrf`. -/
+def Hashes.seed (H : Hashes m) (K : MasterKey) (mode : Mode) (role : UInt8)
     (hashP : Vector UInt8 64) : m Node :=
   first20 <$> H.query (Call.seed K mode role hashP).point
+
+/-- **SK.seed**: the seed derivation from `K` with role byte 0 (spec section 4). Every one-time
+secret and every FORS secret comes from it. -/
+abbrev MasterKey.skSeed (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Vector UInt8 64) :
+    m Node :=
+  H.seed K mode 0 hashP
+
+/-- **SK.prf**: the seed derivation from `K` with role byte 1 (spec section 4). The randomizer
+and the derived siblings come from it. -/
+abbrev MasterKey.skPrf (H : Hashes m) (K : MasterKey) (mode : Mode) (hashP : Vector UInt8 64) :
+    m Node :=
+  H.seed K mode 1 hashP
 
 /-- R = first20(BLAKE2b-512(key = SK.prf, S || message label || M || be32(c))) (spec section 5,
 step 1). -/

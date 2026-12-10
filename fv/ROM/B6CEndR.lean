@@ -43,7 +43,7 @@ theorem ofImpl_hashPart_rhoR_embH :
 /-- Key generation from the public seed `S` returns a key whose public seed is `S`. -/
 theorem keyGen_with_S {m : Type → Type} [Monad m] [LawfulMonad m] (H : Hashes m)
     (K : Vector UInt8 40) (S : Node) (mode : Mode) :
-    keyGen H K S mode = (fun sk => { sk with S := S }) <$> keyGen H K S mode := by
+    keyGen H ⟨K⟩ S mode = (fun sk => { sk with S := S }) <$> keyGen H ⟨K⟩ S mode := by
   simp [keyGen]
 
 /-- A specification function with its hash evaluations as queries to the hash oracles of
@@ -81,7 +81,7 @@ theorem experiment_eq_rhoR (mode : Mode) (A : Compression.Adversary) :
       simulateQ rhoR (xExp mode A K S)) := by
   unfold Compression.experiment xExp xBody
   refine bind_congr fun K => bind_congr fun S => ?_
-  have hk := simulateQ_rhoR_embH (natural_keyGen K S mode)
+  have hk := simulateQ_rhoR_embH (natural_keyGen ⟨K⟩ S mode)
   simp only [simulateQ_bind, hk]
   conv_lhs => rw [keyGen_with_S]
   simp only [bind_map_left]

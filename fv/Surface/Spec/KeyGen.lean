@@ -37,10 +37,10 @@ def SecretKey.publicKey (sk : SecretKey) : PublicKey := { S := sk.S, root := sk.
 /-- SK.seed and SK.prf from the 40-byte secret `K` and the mode:
 first20(BLAKE2b-512(key = K, key label || mode byte || role byte || BLAKE2b-512(P))) for role
 bytes 0 and 1. -/
-def deriveSeeds (H : Hashes m) (K : Vector UInt8 40) (mode : Mode) : m (Node × Node) := do
+def deriveSeeds (H : Hashes m) (K : MasterKey) (mode : Mode) : m (Node × Node) := do
   let hashP ← H.paramHash
-  let skSeed ← H.seed K mode .seed hashP
-  let skPrf ← H.seed K mode .prf hashP
+  let skSeed ← K.skSeed H mode hashP
+  let skPrf ← K.skPrf H mode hashP
   return (skSeed, skPrf)
 
 /-! ## One-time keys (items 1 and 2) -/
@@ -85,7 +85,7 @@ def xmssRoot (H : Hashes m) (k : Seeds) (layer : Fin 3) (tree : UInt32) : m Node
 
 /-- Key generation from the 40-byte secret `K`, the public seed `S` and the mode. `PK.root` is
 the root of the top tree: layer 2, tree 0. -/
-def keyGen (H : Hashes m) (K : Vector UInt8 40) (S : Node) (mode : Mode) : m SecretKey := do
+def keyGen (H : Hashes m) (K : MasterKey) (S : Node) (mode : Mode) : m SecretKey := do
   let (skSeed, skPrf) ← deriveSeeds H K mode
   let k : Seeds := { mode, S, skSeed, skPrf }
   let root ← xmssRoot H k 2 0

@@ -89,7 +89,7 @@ end SiblingCalls
 open SiblingCalls
 
 /-- Key generation evaluates no H at the address of a derived sibling (L3P, hop G3 → G3.1). -/
-theorem offSibling_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem offSibling_keyGen (H : Hashes Id) (K : MasterKey) (S : Node) (mode : Mode) :
     ∀ q ∈ trace (keyGen H.logging K S mode), OffSibling mode S q :=
   fun q hq => (classified_keyGen H K S mode q hq).offSibling
 

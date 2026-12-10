@@ -164,7 +164,7 @@ variable [LawfulMonad m] [LawfulMonad n]
     F (H.T S A X) = (H.map F).T S A X :=
   (F.mmap_map _ _).trans (congrArg _ (map_query F H (Call.T S A X).point))
 
-@[simp] theorem map_seed (K : Vector UInt8 40) (mode : Mode) (role : SeedRole)
+@[simp] theorem map_seed (K : MasterKey) (mode : Mode) (role : UInt8)
     (hashP : Vector UInt8 64) : F (H.seed K mode role hashP) = (H.map F).seed K mode role hashP :=
   (F.mmap_map _ _).trans (congrArg _ (map_query F H (Call.seed K mode role hashP).point))
 
@@ -247,7 +247,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
     F (derivedSibling H S prf p h) = derivedSibling (H.map F) S prf p h := by
   simp [derivedSibling]
 
-@[simp] theorem map_deriveSeeds (K : Vector UInt8 40) (mode : Mode) :
+@[simp] theorem map_deriveSeeds (K : MasterKey) (mode : Mode) :
     F (deriveSeeds H K mode) = deriveSeeds (H.map F) K mode := by
   simp [deriveSeeds]
 
@@ -268,7 +268,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
     F (xmssRoot H k layer tree) = xmssRoot (H.map F) k layer tree :=
   (F.mmap_map _ _).trans (congrArg _ (map_xmssTree F H k _))
 
-@[simp] theorem map_keyGen (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+@[simp] theorem map_keyGen (K : MasterKey) (S : Node) (mode : Mode) :
     F (keyGen H K S mode) = keyGen (H.map F) K S mode := by
   natural [keyGen]
 
@@ -332,7 +332,7 @@ structure Natural {α : Type} (g : (m : Type → Type) → [Monad m] → Hashes 
   map_eq : ∀ {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (F : m →ᵐ n) (H : Hashes m), F (g m H) = g n (H.map F)
 
-theorem natural_keyGen (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem natural_keyGen (K : MasterKey) (S : Node) (mode : Mode) :
     Natural fun _ _ H => keyGen H K S mode :=
   ⟨fun F H => map_keyGen F H K S mode⟩
 

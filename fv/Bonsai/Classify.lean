@@ -224,7 +224,7 @@ theorem logs_paramHash :
   logs_call .paramHash trivial fun h => absurd h (not_isTweaked nofun nofun nofun)
 
 /-- A seed derivation. -/
-theorem logs_seed (K : Vector UInt8 40) (mode : Mode) (role : SeedRole)
+theorem logs_seed (K : MasterKey) (mode : Mode) (role : UInt8)
     (hashP : Vector UInt8 64) :
     Logs (Classified H k) (H.logging.seed K mode role hashP)
       (fun out => out = (H.seed K mode role hashP).run) :=
@@ -607,7 +607,7 @@ theorem logs_sign (sk : SecretKey) (M : Bytes) :
 /-! ## Key generation -/
 
 /-- The logged run of `deriveSeeds` returns the seeds of the plain run. -/
-theorem logs_deriveSeeds (K : Vector UInt8 40) (mode : Mode) :
+theorem logs_deriveSeeds (K : MasterKey) (mode : Mode) :
     Logs (Classified H k) (deriveSeeds H.logging K mode)
       (fun r => r = (deriveSeeds H K mode).run) := by
   unfold deriveSeeds
@@ -627,7 +627,7 @@ end Classify
 
 /-- Every evaluation that key generation makes is a call of the generated key, and an honest
 call if its role is F, H or T. -/
-theorem classified_keyGen (H : Hashes Id) (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem classified_keyGen (H : Hashes Id) (K : MasterKey) (S : Node) (mode : Mode) :
     ∀ q ∈ trace (keyGen H.logging K S mode), Classified H (keyGen H K S mode).run.toSeeds q := by
   refine Logs.trace (Q := fun _ => True) ?_
   have hk : (keyGen H K S mode).run.toSeeds =

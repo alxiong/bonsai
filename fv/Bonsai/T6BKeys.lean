@@ -205,23 +205,23 @@ theorem sim_withKey40 (Hs : Hashes m) (f : Bytes → m (Vector UInt8 64)) (k : S
     rfl, rfl, fun _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl,
     fun _ _ => rfl⟩
 
-/-- The input of the seed derivation of a role under `H`. -/
-def seedInput (H : Hashes Id) (mode : Mode) (role : SeedRole) : Bytes :=
-  keyLabel ++ #[mode.byte, role.byte] ++ (H.paramHash).run.toArray
+/-- The input of the seed derivation with the role byte `role` under `H`. -/
+def seedInput (H : Hashes Id) (mode : Mode) (role : UInt8) : Bytes :=
+  keyLabel ++ #[mode.byte, role] ++ (H.paramHash).run.toArray
 
 /-- The two seed derivations have distinct inputs. -/
 theorem seedInput_ne (H : Hashes Id) (mode : Mode) :
-    seedInput H mode .prf ≠ seedInput H mode .seed := by
+    seedInput H mode 1 ≠ seedInput H mode 0 := by
   intro h
   have h' := (Array.append_right_inj _).mp ((Array.append_left_inj _).mp h)
-  simp [SeedRole.byte] at h'
+  simp at h'
 
 /-- The seed derivations call the primitive of 40-byte keys at the inputs of the two roles. -/
 theorem deriveSeeds_withKey40 [LawfulMonad m] (H : Hashes Id) (f : Bytes → m (Vector UInt8 64))
-    (K : Vector UInt8 40) (mode : Mode) :
+    (K : MasterKey) (mode : Mode) :
     deriveSeeds (withKey40 (lifted H) f) K mode = (do
-      let a ← f (seedInput H mode .seed)
-      let b ← f (seedInput H mode .prf)
+      let a ← f (seedInput H mode 0)
+      let b ← f (seedInput H mode 1)
       return (first20 a, first20 b)) := by
   simp [deriveSeeds, Hashes.seed, Hashes.paramHash, Call.point, withKey40, lifted, Hashes.map,
     seedInput]
@@ -239,7 +239,7 @@ signer's calls of BLAKE2b with a 40-byte key answered by its function oracle. It
 def redK (H : Hashes Id) (mode : Mode) (A : Adversary) :
     OracleComp (PRFOracleSpec Bytes (Vector UInt8 64)) Bool := do
   let S ← $ᵗ Node
-  let sk ← keyGen (hashesK H) (Vector.replicate 40 0) S mode
+  let sk ← keyGen (hashesK H) ⟨Vector.replicate 40 0⟩ S mode
   attack unifO H (hashesK H) A sk
 
 /-- **G0, as the hop for `K` produces it.** SK.seed and SK.prf are the first 20 bytes of two
@@ -271,10 +271,10 @@ theorem prfRealExperiment_redK (H : Hashes Id) (mode : Mode) (A : Adversary) :
     rw [hashesK, withKey40_map, lifted_map]
     exact congrArg _ (funext fun input => simulateQ_prfRealQueryImpl_functionQuery _ K input)
   have hd : deriveSeeds (withKey40 (lifted H : Hashes ProbComp) fun input =>
-      pure ((prfK H).eval K input)) (Vector.replicate 40 0) mode =
-      deriveSeeds (lifted H) K mode := rfl
+      pure ((prfK H).eval K input)) ⟨Vector.replicate 40 0⟩ mode =
+      deriveSeeds (lifted H) ⟨K⟩ mode := rfl
   have hk : simulateQ ((prfK H).prfRealQueryImpl K)
-      (keyGen (hashesK H) (Vector.replicate 40 0) S mode) = pure (keyGen H K S mode).run := by
+      (keyGen (hashesK H) ⟨Vector.replicate 40 0⟩ S mode) = pure (keyGen H ⟨K⟩ S mode).run := by
     refine (map_keyGen (simulateQ' _) (hashesK H) _ S mode).trans ?_
     rw [hH, ← MonadHom.pure_apply, map_keyGen]
     simp only [keyGen, hd, (sim_withKey40 (lifted H) _ _).xmssRoot_eq]
@@ -293,9 +293,9 @@ theorem prfIdealExperiment_redK (H : Hashes Id) (mode : Mode) (A : Adversary) :
       withKey40 (lifted H) fun input => (Bytes →ₒ Vector UInt8 64).randomOracle input := by
     rw [hashesK, withKey40_map, lifted_map]
     exact congrArg _ (funext fun input => simulateQ_prfIdealQueryImpl_functionQuery input)
-  have hk : ∀ S, simulateQ prfIdealQueryImpl (keyGen (hashesK H) (Vector.replicate 40 0) S mode) =
+  have hk : ∀ S, simulateQ prfIdealQueryImpl (keyGen (hashesK H) ⟨Vector.replicate 40 0⟩ S mode) =
       keyGen (withKey40 (lifted H) fun input =>
-        (Bytes →ₒ Vector UInt8 64).randomOracle input) (Vector.replicate 40 0) S mode :=
+        (Bytes →ₒ Vector UInt8 64).randomOracle input) ⟨Vector.replicate 40 0⟩ S mode :=
     fun S => (map_keyGen (simulateQ' _) (hashesK H) _ S mode).trans (by rw [hH])
   have ha : ∀ sk, simulateQ prfIdealQueryImpl (attack unifO H (hashesK H) A sk) =
       attack unifS H (withKey40 (lifted H) fun input =>

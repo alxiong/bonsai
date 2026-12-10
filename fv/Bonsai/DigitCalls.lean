@@ -93,7 +93,7 @@ theorem signedNode_congr (k : Seeds) (p : Position) :
   simp only [signedNode, xmssRoot, forsSign_congr h, xmssTree_congr h]
 
 /-- `keyGen` does not use the digit hash. -/
-theorem keyGen_congr (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem keyGen_congr (K : MasterKey) (S : Node) (mode : Mode) :
     keyGen H₁ K S mode = keyGen H₂ K S mode := by
   simp only [keyGen, deriveSeeds, xmssRoot, xmssTree_congr h, h.paramHash, h.seed]
 
@@ -380,7 +380,7 @@ theorem digitOk_structureOn (positions : List UInt32) :
   (logs_structureOn_digit H k positions).trace
 
 /-- Key generation evaluates no digit hash. -/
-theorem not_digit_keyGen (K : Vector UInt8 40) (S : Node) (mode : Mode) :
+theorem not_digit_keyGen (K : MasterKey) (S : Node) (mode : Mode) :
     ∀ q ∈ trace (keyGen H.logging K S mode), isDigitPoint q.point = false :=
   (logs_of_congr H (natural_keyGen K S mode) (keyGen_congr (agreeOffG_quiet H) K S mode)
     (P := fun q => isDigitPoint q.point = false) fun _ h => h).trace

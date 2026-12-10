@@ -426,13 +426,13 @@ theorem run_logImplQ_directBody (mode : Mode) (A : Adversary) (K : Vector UInt8 
           (mergeCache key40Class K ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h)
             (side h a b), [])) := by
   refine ⟨fun h a b => key40Class.canon.write
-    (key40Class.canon.write ∅ (Call.seed K mode .seed h).point a)
-    (Call.seed K mode .prf h).point b, ?_⟩
+    (key40Class.canon.write ∅ (Call.seed ⟨K⟩ mode 0 h).point a)
+    (Call.seed ⟨K⟩ mode 1 h).point b, ?_⟩
   have hbody : directBody mode A K S =
       liftM (ownedGameSpec.query (.inr (Owner.keyGen, Call.paramHash.point))) >>= fun hashP =>
-      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed K mode .seed hashP).point)))
+      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed ⟨K⟩ mode 0 hashP).point)))
         >>= fun a =>
-      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed K mode .prf hashP).point)))
+      liftM (ownedGameSpec.query (.inr (Owner.keyGen, (Call.seed ⟨K⟩ mode 1 hashP).point)))
         >>= fun b =>
       bodyH ownedHashes (keyGenTail (ownedHashes .keyGen) mode S (first20 a) (first20 b))
         A K S := by
@@ -443,10 +443,10 @@ theorem run_logImplQ_directBody (mode : Mode) (A : Adversary) (K : Vector UInt8 
     rfl
   have hcache : ∀ h a b : Vector UInt8 64,
       mergeCache key40Class K ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h)
-        (key40Class.canon.write (key40Class.canon.write ∅ (Call.seed K mode .seed h).point a)
-          (Call.seed K mode .prf h).point b) =
+        (key40Class.canon.write (key40Class.canon.write ∅ (Call.seed ⟨K⟩ mode 0 h).point a)
+          (Call.seed ⟨K⟩ mode 1 h).point b) =
       (((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h).cacheQuery
-        (Call.seed K mode .seed h).point a).cacheQuery (Call.seed K mode .prf h).point b := by
+        (Call.seed ⟨K⟩ mode 0 h).point a).cacheQuery (Call.seed ⟨K⟩ mode 1 h).point b := by
     intro h a b
     have h0 : mergeCache key40Class K
         ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h) ∅ =
@@ -456,11 +456,11 @@ theorem run_logImplQ_directBody (mode : Mode) (A : Adversary) (K : Vector UInt8 
         simp [key40Class, Call.point] at ht)
     have h1 := mergeCache_write key40Class (s := K)
       ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h) ∅
-      (t := (Call.seed K mode .seed h).point) rfl a
+      (t := (Call.seed ⟨K⟩ mode 0 h).point) rfl a
     have h2 := mergeCache_write key40Class (s := K)
       ((∅ : hashSpec.QueryCache).cacheQuery Call.paramHash.point h)
-      (key40Class.canon.write ∅ (Call.seed K mode .seed h).point a)
-      (t := (Call.seed K mode .prf h).point) rfl b
+      (key40Class.canon.write ∅ (Call.seed ⟨K⟩ mode 0 h).point a)
+      (t := (Call.seed ⟨K⟩ mode 1 h).point) rfl b
     rw [h0] at h1
     rw [h1] at h2
     exact h2

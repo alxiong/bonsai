@@ -331,7 +331,7 @@ def Transcript.wins (t : Transcript) : Bool := t.valid && !t.signed.wasQueried t
 def transcript (mode : Mode) (A : Adversary) : OracleComp gameSpec Transcript := do
   let K ← $ᵗ Vector UInt8 40
   let S ← $ᵗ Node
-  let sk ← keyGen Hashes.oracle K S mode
+  let sk ← keyGen Hashes.oracle ⟨K⟩ S mode
   let pk := sk.publicKey.encode
   let ((M, sig), signed) ← runWithLoggedOracle (signingOracle sk) (A.main pk)
   let valid ← verify Hashes.oracle pk M sig
@@ -369,7 +369,7 @@ theorem exists_stages_of_mem_support_run_transcript {z : Transcript × hashSpec.
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcript mode A)).run cache)) :
     ∃ c₁ c₂ : hashSpec.QueryCache,
       (z.1.sk, c₁) ∈ support
-        ((simulateQ hashSpec.romImpl (keyGen Hashes.oracle z.1.K z.1.S mode)).run cache) ∧
+        ((simulateQ hashSpec.romImpl (keyGen Hashes.oracle ⟨z.1.K⟩ z.1.S mode)).run cache) ∧
       (((z.1.M, z.1.sig), z.1.signed), c₂) ∈ support
         ((simulateQ hashSpec.romImpl
           (runWithLoggedOracle (signingOracle z.1.sk) (A.main z.1.pk))).run c₁) ∧
@@ -397,7 +397,7 @@ With the hash functions read from `z.2`, failing at every point that `z.2` does 
 - `verify` returns the verdict of the transcript on the adversary's output. -/
 theorem transcript_reads_cache {z : Transcript × hashSpec.QueryCache}
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcript mode A)).run cache)) :
-    keyGen (Hashes.ofCache z.2) z.1.K z.1.S mode = some z.1.sk ∧
+    keyGen (Hashes.ofCache z.2) ⟨z.1.K⟩ z.1.S mode = some z.1.sk ∧
     (∀ e ∈ z.1.signed,
       (·.map Signature.encode) <$> sign (Hashes.ofCache z.2) z.1.sk e.1 = some e.2) ∧
     verify (Hashes.ofCache z.2) z.1.pk z.1.M z.1.sig = some z.1.valid := by
@@ -441,7 +441,7 @@ hash functions of `f`:
 theorem transcript_consistent {z : Transcript × hashSpec.QueryCache}
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcript mode A)).run cache))
     {f : QueryImpl hashSpec Id} (hf : z.2.AgreesWithFn f) :
-    (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run = z.1.sk ∧
+    (keyGen (Hashes.ofTable f) ⟨z.1.K⟩ z.1.S mode).run = z.1.sk ∧
     (∀ e ∈ z.1.signed,
       (sign (Hashes.ofTable f) z.1.sk e.1).run.map Signature.encode = e.2) ∧
     (verify (Hashes.ofTable f) z.1.pk z.1.M z.1.sig).run = z.1.valid := by
@@ -458,7 +458,7 @@ from every signing query, and every signing answer is the answer of `sign` under
 theorem forgery_of_wins {z : Transcript × hashSpec.QueryCache}
     (hz : z ∈ support ((simulateQ hashSpec.romImpl (transcript mode A)).run cache))
     (hwin : z.1.wins = true) {f : QueryImpl hashSpec Id} (hf : z.2.AgreesWithFn f) :
-    let sk := (keyGen (Hashes.ofTable f) z.1.K z.1.S mode).run
+    let sk := (keyGen (Hashes.ofTable f) ⟨z.1.K⟩ z.1.S mode).run
     (verify (Hashes.ofTable f) sk.publicKey.encode z.1.M z.1.sig).run = true ∧
     ∀ e ∈ z.1.signed, e.1 ≠ z.1.M ∧
       (sign (Hashes.ofTable f) sk e.1).run.map Signature.encode = e.2 := by
@@ -483,7 +483,7 @@ def scheme (mode : Mode) :
   keygen := do
     let K ← $ᵗ Vector UInt8 40
     let S ← $ᵗ Node
-    let sk ← keyGen Hashes.oracle K S mode
+    let sk ← keyGen Hashes.oracle ⟨K⟩ S mode
     return (sk.publicKey.encode, sk)
   sign _ sk M := signingOracle sk M
   verify pk M sig :=

@@ -14,7 +14,7 @@ Plan: `fv/plans/layout.md`; `fv/plans/rust-refinement.md`.
 namespace Surface.Spec.Concrete
 
 /-- Key generation (spec section 4). -/
-def keyGen (K : Vector UInt8 40) (S : Node) (mode : Mode) : SecretKey :=
+def keyGen (K : MasterKey) (S : Node) (mode : Mode) : SecretKey :=
   (Spec.keyGen Hashes.blake2 K S mode).run
 
 /-- Signing with the intermediate values (spec section 5). -/

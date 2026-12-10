@@ -226,7 +226,7 @@ The statement takes the seeds as given; `KeyGenRefines` adds that `derive_secret
 `sign::tree` fills the leaves on one thread for every number of workers. -/
 def KeyBuildRefines : Prop :=
   ∀ (mode : sign.KeyMode) (seed prf pk_seed : Aeneas.Std.Array U8 20#usize) (workers : Usize)
-    (K : Vector UInt8 40),
+    (K : MasterKey),
     (deriveSeeds Hashes.blake2 K (modeOf mode)).run = (node seed, node prf) →
     ∃ key0 key timings,
       sign.with_seeds mode seed prf pk_seed = Result.ok key0 ∧

@@ -132,10 +132,6 @@ def addrTypeOfByte (b : UInt8) : Option AddrType :=
 def modeOfByte (b : UInt8) : Option Mode :=
   if b = 0 then some .regular else if b = 1 then some .custody else none
 
-/-- The seed role with role byte `b`. -/
-def seedRoleOfByte (b : UInt8) : Option SeedRole :=
-  if b = 0 then some .seed else if b = 1 then some .prf else none
-
 namespace Reader
 
 /-- One byte read by `f`. -/
@@ -217,9 +213,9 @@ hash. -/
 def parseSeed (K : Vector UInt8 40) : Reader Call := do
   lit keyLabel.toList
   let mode ← byteWith modeOfByte
-  let role ← byteWith seedRoleOfByte
+  let role ← byte
   let hashP ← vec 64
-  pure (.seed K mode role hashP)
+  pure (.seed ⟨K⟩ mode role hashP)
 
 /-- Randomizer under the key `prf`: `S`, the message label, the message and a counter. -/
 def parseRandomizer (prf : Node) : Reader Call := do
@@ -388,9 +384,6 @@ theorem addrTypeOfByte_byte (t : AddrType) : addrTypeOfByte t.byte = some t := b
 theorem modeOfByte_byte (mode : Mode) : modeOfByte mode.byte = some mode := by
   cases mode <;> decide
 
-theorem seedRoleOfByte_byte (role : SeedRole) : seedRoleOfByte role.byte = some role := by
-  cases role <;> decide
-
 namespace Reader
 
 theorem address_apply (A : Address) (r : List UInt8) :
@@ -496,15 +489,15 @@ theorem decode_D (S R S' : Node) (digestI : Vector UInt8 64) :
   simp only [Array.toList_append, List.append_assoc, parseD, node_bind, lit_bind, vec_bind,
     pure_apply]
 
-theorem decode_seed (S : Node) (K : Vector UInt8 40) (mode : Mode) (role : SeedRole)
+theorem decode_seed (S : Node) (K : MasterKey) (mode : Mode) (role : UInt8)
     (hashP : Vector UInt8 64) :
     decode S (Call.seed K mode role hashP).point = some (.seed K mode role hashP) := by
   simp only [decode, Call.point]
   apply run_eq
   simp only [Array.toList_append, List.append_assoc, parseSeed, lit_bind, List.cons_append,
     List.nil_append]
-  rw [byteWith_bind _ _ (modeOfByte_byte mode), byteWith_bind _ _ (seedRoleOfByte_byte role)]
-  simp only [vec_bind, pure_apply]
+  rw [byteWith_bind _ _ (modeOfByte_byte mode)]
+  simp only [byte_bind, vec_bind, pure_apply]
 
 theorem Reader.run_none {α : Type} {p : Reader α} {l : List UInt8} (h : p l = none) :
     run p l = none := by
@@ -944,7 +937,7 @@ theorem paramHash_size : (input Call.paramHash.point).size = 182 := by
   simp [input, Call.point]
 
 /-- ENC3: a seed derivation input is 85 bytes. -/
-theorem seed_size (K : Vector UInt8 40) (mode : Mode) (role : SeedRole)
+theorem seed_size (K : MasterKey) (mode : Mode) (role : UInt8)
     (hashP : Vector UInt8 64) : (input (Call.seed K mode role hashP).point).size = 85 := by
   simp [input, Call.point]
 
