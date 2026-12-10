@@ -642,7 +642,7 @@ Secret elements are $"sk"_i = PRF(S, T_(i,0))$, public elements are $"pk"_i = c^
 ][
   - *Goal.* Replace the "one bit of entropy" step of T0 by standard notions.
   - *Why not SM-PRE.* The reduction must hand out the FORS secrets that signatures reveal, so it must know every secret. SM-PRE hides them from the reduction too. Planting each secret as an SM-TCR / SM-DSPR target (where the reduction picks the uniform input) keeps them openable.
-  - *Caveat.* HK22 refers to the 2019 SPHINCS#super[+] paper (BHK+19, Claim 23) for the full argument, which is not in our paper set. The factor 3 and the DSPR term are those of L6.
+  - *Caveat.* HK22 refers to the 2019 SPHINCS#super[+] paper (BHK+19, Claim 23) for the full argument, which was read from the copy at sphincs.org together with the EasyCrypt proof `OpenPRE_From_TCR_DSPR_THF.eca`; L7 is proven in Lean (`Roadmap.L7.openPreAdvantage_le`). The factor 3 and the DSPR term are those of L6.
 ][
   Plant every FORS secret $x$ (uniform after G1) as a target $(T, x)$ of both games, where $T$ is its FORS-leaf tweak; build the leaves from the oracle answers. In G4 the forger returns, at an unrevealed position, some $x'$ with $F(T, x') = F(T, x)$. If $x' != x$, that is an SM-TCR solution. Otherwise the forger found the planted preimage itself; the accounting of L6, applied to the $q_8$ planted targets, bounds this by DSPR plus TCR.
 ] <lem-fs>
