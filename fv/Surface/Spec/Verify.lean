@@ -1,7 +1,7 @@
 import Surface.Spec.Digest
-import Surface.Spec.Wots
-import Surface.Spec.Merkle
+import Surface.Spec.Fors
 import Surface.Spec.Signature
+import Surface.Spec.Xmss
 
 /-!
 # Verification
@@ -12,14 +12,20 @@ Plan: `fv/plans/rust-refinement.md`; spec section 6.
 
 `verify` takes the public key, the message and the signature as byte strings and is total: it
 returns `false` on every input that is not a valid signature. `verifySignature` is steps 2 to 5
-on the decoded fields.
+on the decoded fields. Each step is a function of the file of its component:
+
+- step 1: `PublicKey.decode` and `Signature.decode` (`Signature.lean`);
+- step 2: `messageDigest`, `forsIndices` and `positionJ` (`Digest.lean`);
+- step 3: `forsPublicKeyFromSig` (`Fors.lean`);
+- step 4: `xmssRootFromSig` (`Xmss.lean`), once for each layer. It recovers the one-time public
+  key with `otsPublicKeyFromSig` (`Wots.lean`) and folds the authentication path into it with
+  `rootFromPath` (`Merkle.lean`);
+- step 5: the comparison with `PK.root`, in `verifySignature`.
 -/
 
 namespace Surface.Spec
 
 variable {m : Type → Type} [Monad m]
-
-/-! ## Verification (spec section 6) -/
 
 /-- Steps 2 to 5: whether `sig` is a valid signature of the message `M` under `pk`. Each layer
 passes its root and its tree number to the next layer, and the root of layer 2 must equal

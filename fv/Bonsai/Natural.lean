@@ -1,3 +1,4 @@
+import Surface.Spec.KeyGen
 import Surface.Spec.Sign
 import Surface.Spec.Trace
 import PolyFun.Control.Monad.Hom

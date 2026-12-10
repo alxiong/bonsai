@@ -1,4 +1,4 @@
-import Surface.Spec.Verify
+import Surface.Spec.Keys
 import Surface.Spec.Xmss
 
 /-!

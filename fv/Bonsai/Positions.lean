@@ -1,5 +1,6 @@
 import Surface.Spec.Pruning
 import Surface.Spec.KeyGen
+import Surface.Spec.Signature
 
 /-!
 # Positions

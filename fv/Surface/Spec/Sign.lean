@@ -1,5 +1,9 @@
 import Surface.Spec.Counter
-import Surface.Spec.KeyGen
+import Surface.Spec.Digest
+import Surface.Spec.Fors
+import Surface.Spec.Pruning
+import Surface.Spec.Signature
+import Surface.Spec.Xmss
 
 /-!
 # Signing
@@ -9,12 +13,19 @@ import Surface.Spec.KeyGen
 Plan: `fv/plans/assumptions.md` (exhaustion semantics); spec section 5.
 
 `signDetail` computes the signature together with the intermediate values that the test vectors
-record, and `sign` is its signature. The definitions that `fv/plans/lemmas.md` names:
+record, and `sign` is its signature. Each step is a function of the file of its component:
 
-- `smallestCounter` (`Counter.lean`) is the search over counters 0 to 2^32 − 1, used for the
-  randomizer (step 1) and for each one-time counter (step 3);
-- `otsCounter` (`Wots.lean`) is the smallest-counter search of one one-time key (OTS2);
-- `signedNode` is the node that the one-time key at a position signs (OTS1).
+- step 1: `findRandomizer`, here, is the search `smallestCounter` (`Counter.lean`) for the first
+  randomizer whose digest (`Digest.lean`) has a position that the key accepts (`acceptsPosition`
+  in `Pruning.lean`);
+- step 2: `forsSign` (`Fors.lean`) at the position J of the digest;
+- step 3: `xmssSign` (`Xmss.lean`) at each of the three layers. It signs the node with `otsSign`
+  (`Wots.lean`), whose counter is the smallest-counter search `otsCounter` (OTS2 of
+  `fv/plans/lemmas.md`). Each layer signs the root of the layer below, and the tree number of a
+  layer is the position in the next.
+
+`signedNode` is the node that the one-time key at a position signs (OTS1 of
+`fv/plans/lemmas.md`). `sign` does not use it.
 -/
 
 namespace Surface.Spec
@@ -36,7 +47,7 @@ def findRandomizer (H : Hashes m) (sk : SecretKey) (M : Bytes) :
     m (Option (UInt32 × Node × Digest512)) :=
   smallestCounter (randomizerCandidate H sk M)
 
-/-! ## Step 3: XMSS -/
+/-! ## The node that a one-time key signs -/
 
 /-- The node that the one-time key at `p` signs: at layer 0 the public key of the FORS instance
 at `p`, and at layers 1 and 2 the root of the tree below `p`. The tree below the leaf `leaf` of

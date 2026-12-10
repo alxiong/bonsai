@@ -1,5 +1,7 @@
 import Surface.Oracle
+import Surface.Spec.KeyGen
 import Surface.Spec.Sign
+import Surface.Spec.Verify
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 import VCVio.OracleComp.QueryTracking.LoggingOracle.Core

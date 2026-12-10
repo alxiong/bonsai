@@ -12,7 +12,11 @@ Plan: spec section 7; spec section 1.1 (the public key).
 in the table of spec section 7 and accepts exactly the byte strings of 7,812 bytes.
 
 The sizes of the fields are the parameters of `Params.lean`: `forsTrees` proofs with `forsHeight`
-siblings each, and `chains` chain values and `height layer` siblings in each layer.
+siblings each, and `chains` chain values and `height layer` siblings in each layer. The parts of
+a signature are defined with their components, `ForsProof` in `Fors.lean` and `XmssSig` in
+`Xmss.lean`. This file defines `Signature` and the bytes of all three.
+
+`Signature.counters` and `Signature.omittedSiblings` select fields that the test vectors record.
 
 This file holds the definitions. That decoding inverts encoding is proven in `Bonsai/Codec.lean`,
 in the namespace `Bonsai.SpecLemmas`:
