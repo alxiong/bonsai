@@ -1,5 +1,7 @@
 import ROM.T7B
 import Bonsai.T6BMain
+import Bonsai.T6BQueries
+import Bonsai.T6BCountsWots
 import Surface.Statements
 
 /-!
@@ -15,6 +17,10 @@ answered by a fixed hash family: for every hash family `H` and every adversary `
 `Bonsai/T6B.lean` (`ROM.T7B.toStandard`, the same program). The bound and its adversaries are
 those of `Bonsai/T6BMain.lean`. The proof is `Bonsai.T6B.advantage_le` and the agreement of the
 two experiments (`ROM.T7B.advantage_eq_prEvent_simulateQ`).
+
+`isQueryBoundP_redItsr`: for an adversary with at most `q_s` signing queries
+(`Surface.Games.Adversary.QueryBound`), the ITSR adversary of the bound asks at most `q_s` ITSR
+queries.
 
 This file is below the ROM line only because `Surface/Statements.lean` imports the oracle
 declaration: the theorem uses no random oracle.
@@ -39,5 +45,16 @@ theorem standardModel (mode : Mode) :
       = Bonsai.T6B.advantage H mode (T7B.toStandard A) := h.symm
     _ ≤ Bonsai.T6B.bound H mode (T7B.toStandard A) :=
       Bonsai.T6B.advantage_le H mode (T7B.toStandard A)
+
+/-- **The ITSR adversary of T6-B asks at most `q_s` ITSR queries** for an adversary of the
+experiment of `Surface/Games.lean` with at most `q_s` signing queries. -/
+theorem isQueryBoundP_redItsr {q qs : ℕ} (H : Hashes Id) (mode : Mode) (A : Games.Adversary)
+    (hA : A.QueryBound q qs) :
+    IsQueryBoundP (Bonsai.T6B.redItsr H mode (T7B.toStandard A)) Bonsai.T6B.IsFun qs :=
+  Bonsai.T6B.isQueryBoundP_redItsr H mode _ qs fun pk =>
+    IsQueryBoundP.of_imp (fun t ht => by
+      rcases t with t | M
+      · exact absurd ht id
+      · rfl) (hA.sign pk)
 
 end ROM.T6B

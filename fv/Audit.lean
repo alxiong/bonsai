@@ -335,9 +335,9 @@ which is not a release statement: it is an inequality between advantages, not a 
 adversaries are in `Bonsai/T6BMain.lean`.
 
 Its parts for an arbitrary collection of tweakable hash functions are T2 for `d` instances of
-WOTS-TW, T8 for WOTS+C, and L7 and L6. The target counts of the adversaries against SM-TCR and
-T-openPRE are bounded by the counts of `Roadmap/Counts.lean` (`Bonsai/T6BCounts.lean`,
-`Bonsai/T6BCountsOpen.lean`). -/
+WOTS-TW, T8 for WOTS+C, and L7 and L6. The targets of every adversary of the bound are bounded
+by the counts of `Roadmap/Counts.lean`, and the queries of the PRF adversary for `K` and of the
+ITSR adversary by `q_K` and `q_s` (the section on the counts of T6-B, at the end). -/
 
 /-- **T6-B for custody keys.** -/
 theorem t6b_custody :
@@ -437,6 +437,28 @@ theorem regular_releaseC :
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 +
       (((2 ^ 48 + 2 ^ 40 + 2 ^ 32 + 1).choose 2 : ℕ) / 2 ^ 256 +
         ((q + qs * 2 ^ 96 + 2 ^ 64) ^ 2 + 2 * (q + qs * 2 ^ 96 + 2 ^ 64) : ℕ) / 2 ^ 512)
+
+/-! ## The counts of T6-B
+
+The targets of the adversaries of `Bonsai.T6B.bound` against the notions with targets are at most
+the counts of `Roadmap/Counts.lean`: SM-TCR (`q_4` to `q_7`) and T-openPRE (`q_8`) above, SM-PRE
+with uniform targets (`q_sib`; none for a custody key, whose term A-PREU-H is 0), and through T8
+and T2 the WOTS+C term: `q_G` instances and S-TCR(Prop) targets, `q_2` SM-UD and SM-PRE targets,
+`q_3` SM-TCR targets (`Bonsai/T6BCountsWots.lean`, `Roadmap/WotsCounts.lean`). The PRF adversary
+for `K` makes at most `q_K = 2` function queries, and for an adversary with at most `q_s` signing
+queries the ITSR adversary makes at most `q_s` ITSR queries (`Bonsai/T6BQueries.lean`). These
+sections come after the release theorems so that the lines of the release log do not move. -/
+
+#print axioms Bonsai.T6B.Counts.length_targets_sibling_run
+#print axioms Bonsai.T6B.preUAdvantage_sibling_custody
+#print axioms Bonsai.T6B.Counts.length_signed_wots_run
+#print axioms Bonsai.T6B.Counts.length_targets_stcr_run
+#print axioms Bonsai.T6B.Counts.length_signed_wotsTw_run
+#print axioms Bonsai.T6B.Counts.length_targets_ud_run
+#print axioms Bonsai.T6B.Counts.length_targets_tcr_run
+#print axioms Bonsai.T6B.Counts.length_targets_pre_run
+#print axioms Bonsai.T6B.isQueryBoundP_redK
+#print axioms ROM.T6B.isQueryBoundP_redItsr
 
 /-! ## Roadmap report (advisory) -/
 

@@ -35,8 +35,12 @@ and derived siblings, that some one-time key at a leaf of a built slice has no q
 for the node that it signs. It is not an advantage: for a hash family that is not a random
 oracle it stays a term of the bound.
 
-The term A-PREU-H is in the bound for both key modes; for a custody key the event that it bounds
-does not occur.
+The term A-PREU-H is in the bound for both key modes; for a custody key its adversary asks no
+target and the term is 0 (`preUAdvantage_sibling_custody`).
+
+The targets of each adversary against a notion with targets are at most the count of Table 2 at
+Bonsai's parameters (`Bonsai/T6BCounts.lean`, `Bonsai/T6BCountsOpen.lean`,
+`Bonsai/T6BCountsWots.lean`).
 -/
 
 open OracleSpec OracleComp ENNReal
