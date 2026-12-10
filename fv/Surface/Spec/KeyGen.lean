@@ -1,3 +1,4 @@
+import Surface.Spec.Keys
 import Surface.Spec.Verify
 import Surface.Spec.Pruning
 
@@ -9,8 +10,9 @@ Seed derivation from the master key K, and the public key, in both key modes.
 Plan: spec section 4.
 
 Key generation takes three inputs with types of their own: the 40-byte secret `K : MasterKey`, the
-public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, and `Seeds` holds
-them with `S` and the mode: everything that a node of the key is computed from.
+public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, and `Seeds`
+(`Keys.lean`) holds them with `S` and the mode: everything that a node of the key is computed
+from.
 
 The file also defines the nodes that the signer computes from its secrets: one-time secrets and
 public keys (items 1 and 2) and the trees of the hypertree with their authentication paths
@@ -20,23 +22,6 @@ public keys (items 1 and 2) and the trees of the hypertree with their authentica
 namespace Surface.Spec
 
 variable {m : Type → Type} [Monad m]
-
-/-- What every node of a key is computed from: the mode, the public seed `S` and the two derived
-secrets SK.seed and SK.prf. -/
-structure Seeds where
-  mode : Mode
-  S : Node
-  skSeed : Node
-  skPrf : Node
-  deriving DecidableEq
-
-/-- A signing key: the seeds and `PK.root`. -/
-structure SecretKey extends Seeds where
-  root : Node
-  deriving DecidableEq
-
-/-- The public key `S || PK.root` of a signing key. -/
-def SecretKey.publicKey (sk : SecretKey) : PublicKey := { S := sk.S, root := sk.root }
 
 /-- SK.seed and SK.prf from the 40-byte secret `K` and the mode:
 first20(BLAKE2b-512(key = K, key label || mode byte || role byte || BLAKE2b-512(P))) for role
