@@ -25,13 +25,17 @@ fv/
       Address.lean           -- the 22-byte address encoding and the table of the seven address types (spec section 3); `HypertreeIndex`, `position`
       Hash.lean              -- `Hashes m` with its one field `query`, the roles F, H, T, G and the keyed derivations; `MasterKey` with `skSeed` and `skPrf`
       Digest.lean            -- the two-stage digest D(I(·)), the FORS indices (`ForsIndices`) and the position J
-      Wots.lean              -- digit hash and digits (`isLeadingBitZero`, `qualifies`), chains, one-time public key
-      Merkle.lean            -- `AuthPath`; `subtree` (root and path from all leaves), `rootFromPath` (root from one leaf and its path)
-      Signature.lean         -- signature and public-key fields and their codec (spec section 7)
-      Pruning.lean           -- live positions and derived siblings of regular keys
-      KeyGen.lean            -- seeds from the master key K, public key, one-time keys and trees (spec section 4)
-      Sign.lean              -- `sign`; `none` when a counter search is exhausted (spec section 5)
-      Verify.lean            -- `verify`, total on byte strings (spec section 6)
+      Counter.lean           -- `smallestCounter`: the search over the counters 0 to 2^32 − 1, for the randomizer and for a one-time counter
+      Keys.lean              -- `Seeds` (the mode, S, SK.seed and SK.prf) and `SecretKey`
+      Merkle.lean            -- `AuthPath`; `subtree` (root and path from all leaves), `prunedSubtree` (the same from the leftmost leaves and given right siblings), `rootFromPath` (root from one leaf and its path)
+      Pruning.lean           -- live positions of regular keys (`isLive`, `acceptsPosition`) and the height that a key builds in a tree (`builtHeight`)
+      Wots.lean              -- WOTS+C: digit hash and digits (`isLeadingBitZero`, `qualifies`), chains, the one-time key (`otsLeaf`), `otsSign` with its counter search (`otsCounter`), `otsPublicKeyFromSig`
+      Fors.lean              -- FORS: `ForsProof`, the secrets, leaves, parents and public key, `forsSign`, `forsPublicKeyFromSig`
+      Xmss.lean              -- one tree and one layer: `XmssSig`, `treeParent`, `derivedSibling`, `xmssTree`, `xmssSign`, `xmssRootFromSig`
+      Signature.lean         -- `Signature`, and the codec of signatures and public keys (spec section 7)
+      KeyGen.lean            -- `deriveSeeds` from the master key K, and `keyGen` (spec section 4)
+      Sign.lean              -- `sign`: the randomizer search, then FORS and the three layers; `none` when a counter search is exhausted (spec section 5); `signedNode`
+      Verify.lean            -- `verifySignature` and `verify`, total on byte strings (spec section 6)
       Trace.lean             -- verification that also returns every oracle call
       Concrete.lean          -- the entry points at BLAKE2: `Surface.Spec.Concrete.{keyGen, sign, verify, …}`
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
@@ -267,6 +271,28 @@ The specification is written once, generic in the hash. As in [PR7], the hash fu
 - With `m` the oracle computation of `Surface/Oracle.lean`, the same definitions are the security experiment.
 
 The specification's functions take the hashes as an argument, as in `Surface.Spec.verify H pk M sig`. `Surface.Spec.Concrete` fixes them to BLAKE2. Its functions are the ones that the vectors and the refinement theorem use.
+
+**The files of the specification.** `Surface/Spec` has one file for each component of the scheme. A definition lives with its component, whichever of key generation, signing and verification calls it. All files share the namespace `Surface.Spec`.
+
+- **Computations that name no hash.** `Counter.lean` has the counter search, and `Merkle.lean` the three tree computations. Their callers pass the hashes as arguments: the randomizer and the one-time counter are both `smallestCounter`, and FORS and XMSS both build their trees with `subtree` or `prunedSubtree` and recover a root with `rootFromPath`.
+- **Components.** `Wots.lean`, `Fors.lean` and `Xmss.lean` each hold, in this order, the hashes of the component with their addresses, what the signer computes, and what the verifier recomputes. `Fors.lean` and `Xmss.lean` also define their part of a signature (`ForsProof`, `XmssSig`). The signing function of a component and its verification function are in one file: `otsSign` and `otsPublicKeyFromSig`, `forsSign` and `forsPublicKeyFromSig`, `xmssSign` and `xmssRootFromSig`. A reviewer sees there what the two share: the leaf, parent and public-key hashes, the chains, and the conditions on the digit hash.
+- **Keys and pruning.** `Keys.lean` has `Seeds` and `SecretKey`, which the components take as arguments. `Pruning.lean` has the arithmetic of a regular key: the live positions and the built height. It imports no hash.
+- **Bytes.** `Signature.lean` has `Signature` and the encoding and decoding of all parts of a signature and of a public key: spec section 7 in one file.
+- **Operations.** `KeyGen.lean`, `Sign.lean` and `Verify.lean` compose the components, and each imports the components it names; none of the three imports another. `Verify.lean` holds only `verifySignature` and `verify`. It is the file that a reviewer compares with the Rust verifier and that `verify_refines` is about, and its docstring names the function and the file of each step of spec section 6.
+
+The imports, with each file after the files it imports:
+
+```
+Bytes → Params → Address → Hash → Digest
+Counter (no import)   Keys (Hash)   Merkle (Bytes)   Pruning (Address)
+Wots (Counter, Keys)   Fors (Digest, Keys, Merkle)
+Xmss (Merkle, Pruning, Wots)
+Signature (Fors, Xmss)
+KeyGen (Keys, Xmss)   Sign (Counter, Digest, Fors, Pruning, Signature, Xmss)   Verify (Digest, Fors, Signature, Xmss)
+Trace (Verify)   Concrete (KeyGen, Sign, Trace)
+```
+
+`signDetail` and `verifySignature` write the three layers out, one line for each layer, and do not share a loop. The fields of a layer have a type that depends on the layer, `XmssSig (height layer)`, and the two bodies read line for line against step 3 of spec section 5 and step 4 of spec section 6. `otsPublicKeyFromSig` tests the digit hash with `qualifies` itself and does not call the signer's `otsAttempt`, so that the verifier's text shows G and the test as the specification and the Rust verifier do.
 
 **Statements first.** Each release theorem is a `def` in `Surface/Statements.lean`, and the proof file proves `theorem custody_release : Statements.CustodyBound := …`. A reviewer reads the claim without opening a proof, and the claim cannot drift when the proof changes. `verify_refines` is the exception: its statement mentions the extracted Rust code, so it is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean` ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 
