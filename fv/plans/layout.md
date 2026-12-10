@@ -126,6 +126,8 @@ fv/
     T6BCountsScope.lean, T6BCounts.lean, T6BCountsOpen.lean -- the targets of the SM-TCR, T-openPRE and SM-PRE-with-uniform-targets adversaries are at most q4 to q8 and q_sib
     T6BCountsWots.lean       -- the WOTS+C term: q_G instances and S-TCR targets, q2 SM-UD and SM-PRE targets, q3 SM-TCR targets
     T6BQueries.lean          -- the PRF adversary for K makes at most qK queries, the ITSR adversary at most qs
+    T6BCost.lean             -- a graded cost judgement; the calls of key generation and signing: `cost_xmssRoot_top`, `cost_sign`
+    T6BQueriesPrf.lean       -- the PRF adversaries for SK.seed and SK.prf: q1 distinct inputs; q_sib sibling inputs and qs or 2^32 qs candidates
   ROM/                       -- below the ROM line
     -- generic lemmas about probabilistic computations and the random oracle
     ProbLemmas.lean          -- lemmas about `ProbComp` that mention no handler: union bounds, events after a draw, expectations
