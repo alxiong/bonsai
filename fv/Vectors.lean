@@ -143,10 +143,10 @@ def resign (sk : SecretKey) (detail : SignDetail) (layer : Fin 3) (accept : Node
   return (withOts detail.signature counter chains layer).encode
 
 /-- A digit hash with a zero leading bit whose digits do not sum to 232. -/
-def wrongSum (G : Node) : Bool := leadingBitZero G && (digits G).sum != digitSum
+def wrongSum (G : Node) : Bool := isLeadingBitZero G && (digits G).sum != digitSum
 
 /-- A digit hash with the leading bit set whose digits sum to 232. -/
-def highBit (G : Node) : Bool := !leadingBitZero G && (digits G).sum == digitSum
+def highBit (G : Node) : Bool := !isLeadingBitZero G && (digits G).sum == digitSum
 
 /-! ## The case list -/
 

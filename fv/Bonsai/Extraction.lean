@@ -364,8 +364,8 @@ theorem xmss_sound (H : Hashes Id) (k : Seeds) (p : Position)
           by_cases hdig : digits (Forged.digitHash H k.S p V' sig) = d
           · have hG : Forged.digitHash H k.S p V' sig =
                 (digitHash H k.S p (Honest.signedNode H k p) c).run :=
-              eq_of_digits_eq _ _ (leadingBitZero_of_qualifies hq)
-                (leadingBitZero_of_qualifies hqual) (hdig.trans hd)
+              eq_of_digits_eq _ _ (isLeadingBitZero_of_qualifies hq)
+                (isLeadingBitZero_of_qualifies hqual) (hdig.trans hd)
             exact .digitCollision hlive c d hcount (.G _ _ _ _ _ _ hVc hG)
           · have hsum : d.toList.sum =
                 (digits (Forged.digitHash H k.S p V' sig)).toList.sum := by

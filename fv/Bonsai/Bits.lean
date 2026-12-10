@@ -5,7 +5,7 @@ import Mathlib.Algebra.BigOperators.Fin
 /-!
 # Bits and digits
 
-The facts about `bit`, `bits`, `digit`, `digits`, `leadingBitZero` and `forsIndices` of
+The facts about `bit`, `bits`, `digit`, `digits`, `isLeadingBitZero` and `forsIndices` of
 `Surface/Spec`. Every other file takes them from here.
 
 Plan: `fv/plans/lemmas.md` (L1, extraction, functional theorems).
@@ -115,8 +115,8 @@ theorem digits_sum (G : Node) : (digits G).sum = ∑ i : Fin 53, digit G i := by
   rw [← Vector.sum_toList, digits, Vector.toList_ofFn, List.sum_ofFn]
 
 /-- The leading bit is zero exactly when bit 0 of the node is 0. -/
-theorem leadingBitZero_iff (G : Node) : leadingBitZero G = true ↔ bit G.toArray 0 = 0 := by
-  simp [leadingBitZero, leadingZeroBits, bits_succ, bits_zero]
+theorem isLeadingBitZero_iff (G : Node) : isLeadingBitZero G = true ↔ bit G.toArray 0 = 0 := by
+  simp [isLeadingBitZero, leadingZeroBits, bits_succ, bits_zero]
 
 /-- Each FORS index is below `2^10`: it selects a leaf of its FORS tree. -/
 theorem forsIndices_lt (D : Vector UInt8 64) (t : Fin 18) :
@@ -182,16 +182,16 @@ theorem eq_of_bit0_digits {G G' : Node} (h0 : bit G.toArray 0 = bit G'.toArray 0
     rcases hcases with hn | hn | hn <;> rw [hn] <;> omega
 
 /-- Two digit hashes with a zero leading bit and the same 53 digits are equal. -/
-theorem eq_of_digits_eq (G G' : Node) (hG : leadingBitZero G = true)
-    (hG' : leadingBitZero G' = true) (hd : digits G = digits G') : G = G' :=
+theorem eq_of_digits_eq (G G' : Node) (hG : isLeadingBitZero G = true)
+    (hG' : isLeadingBitZero G' = true) (hd : digits G = digits G') : G = G' :=
   eq_of_bit0_digits
-    (((leadingBitZero_iff G).mp hG).trans ((leadingBitZero_iff G').mp hG').symm) hd
+    (((isLeadingBitZero_iff G).mp hG).trans ((isLeadingBitZero_iff G').mp hG').symm) hd
 
 /-! ## Qualifying digit hashes -/
 
 /-- The leading-bit condition of a qualifying digit hash. -/
-theorem leadingBitZero_of_qualifies {G : Node} (h : qualifies G = true) :
-    leadingBitZero G = true := by
+theorem isLeadingBitZero_of_qualifies {G : Node} (h : qualifies G = true) :
+    isLeadingBitZero G = true := by
   simp only [qualifies, Bool.and_eq_true] at h
   exact h.1
 

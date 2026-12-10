@@ -96,7 +96,7 @@ theorem digits_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S)
     (message : Std.Array U8 20#usize) (counter : Slice U8) (c : UInt32)
     (hc : ofSlice counter = be32 c) :
     wots.digits hashes key message counter ⦃ clear ds =>
-      clear = leadingBitZero (Id.run (digitHash Hashes.blake2 S p (node message) c)) ∧
+      clear = isLeadingBitZero (Id.run (digitHash Hashes.blake2 S p (node message) c)) ∧
       ∀ i < 53, ds.val[i]!.val =
         digit (Id.run (digitHash Hashes.blake2 S p (node message) c)) i ⦄ := by
   unfold wots.digits
@@ -115,7 +115,7 @@ theorem digits_spec (hashes : hash.Hashes) (S : Node) (hS : HashesRel hashes S)
         (by decide)
       have hi : i.val = bits (digitDigest S p (node message) (be32 c)).toArray 0 1 := by
         rw [i_post, s_post, ofSlice_to_slice, hd]
-      simp only [leadingBitZero, e, ← hi, UScalar.eq_equiv]
+      simp only [isLeadingBitZero, e, ← hi, UScalar.eq_equiv]
       by_cases h0 : i.val = 0 <;> simp [h0]
     · intro j hj
       have := digits_post j hj

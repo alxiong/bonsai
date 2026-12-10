@@ -453,7 +453,7 @@ theorem otsAttempt_eq (S : Node) (p : Position) (V : Node) :
     exact hd i hi
   have hq : qualifies (Id.run (digitHash Hashes.blake2 S p V c)) =
       honestRule (bits (digestOf S p V c) 0 1 == 0) (digitSumOf (digestOf S p V c)) := by
-    rw [qualifies, leadingBitZero, hsum, hb 0 1 (by omega)]
+    rw [qualifies, isLeadingBitZero, hsum, hb 0 1 (by omega)]
     rfl
   show Id.run (otsAttempt Hashes.blake2 S p V c) = Id.run (attemptWith honestRule S p V c)
   simp only [otsAttempt, attemptWith, Id.run_bind, Id.run_pure, hq, hds]

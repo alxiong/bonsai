@@ -246,7 +246,7 @@ an axiom (`<decl>._native.bv_decide.ax_…` in Lean v4.36): the bit operations o
 | `fold_path` | `fold_path_loop_spec`, `fold_path_spec` | `rootFromPath` |
 | `inner_hash`, `message_hash`, `message_digest` | `inner_hash_spec`, `message_hash_spec`, `message_digest_closure_spec`, `message_digest_spec` | `Hashes.I`, `messageDigest`, `forsIndices`, `positionJ` |
 | `wots::chain` | `chain_loop_spec` | `chain` |
-| `wots::digit_hash`, `digits` | `digit_hash_spec`, `digits_closure_spec`, `digits_spec` | `digitHash`, `leadingBitZero`, `digit` |
+| `wots::digit_hash`, `digits` | `digit_hash_spec`, `digits_closure_spec`, `digits_spec` | `digitHash`, `isLeadingBitZero`, `digit` |
 | `wots::digit_sum` | `digit_sum_loop_spec`, `digit_sum_spec` | the sum of `digits` |
 | `wots::compress_endpoints`, `public_key_from_digits` | `compress_endpoints_spec`, `public_key_from_digits_loop_spec`, `public_key_from_digits_spec` | `otsPublicKey` of the 53 chain ends |
 | `wots::public_key_from_signature` | `public_key_from_signature_spec` | `otsPublicKeyFromSig` |

@@ -39,12 +39,13 @@ theorem digits_lt (G : Node) (i : Fin 53) : (digits G)[i] < 8 := by
 
 theorem qualifies_iff (G : Node) :
     qualifies G = true ↔ bit G.toArray 0 = 0 ∧ (digits G).sum = 232 := by
-  simp [qualifies, leadingBitZero_iff, digitSum]
+  simp [qualifies, isLeadingBitZero_iff, digitSum]
 
 /-- **L1 (WOTS+C)**: qualifying digit hashes with one digit vector are equal. -/
 theorem eq_of_digits_eq {G G' : Node} (hG : qualifies G = true) (hG' : qualifies G' = true)
     (h : digits G = digits G') : G = G' :=
-  Bonsai.eq_of_digits_eq G G' (leadingBitZero_of_qualifies hG) (leadingBitZero_of_qualifies hG') h
+  Bonsai.eq_of_digits_eq G G' (isLeadingBitZero_of_qualifies hG)
+    (isLeadingBitZero_of_qualifies hG') h
 
 /-- **L1 (WOTS+C)**: for qualifying digit hashes with different digit vectors, the second has a
 strictly smaller digit than the first somewhere. -/
