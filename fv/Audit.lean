@@ -446,7 +446,11 @@ with uniform targets (`q_sib`; none for a custody key, whose term A-PREU-H is 0)
 and T2 the WOTS+C term: `q_G` instances and S-TCR(Prop) targets, `q_2` SM-UD and SM-PRE targets,
 `q_3` SM-TCR targets (`Bonsai/T6BCountsWots.lean`, `Roadmap/WotsCounts.lean`). The PRF adversary
 for `K` makes at most `q_K = 2` function queries, and for an adversary with at most `q_s` signing
-queries the ITSR adversary makes at most `q_s` ITSR queries (`Bonsai/T6BQueries.lean`). These
+queries the ITSR adversary makes at most `q_s` ITSR queries (`Bonsai/T6BQueries.lean`). The PRF
+adversary for SK.seed asks its function oracle only at the public seed and one of at most `q_1`
+secrets of the hypertree; the PRF adversary for SK.prf only at the inputs of at most `q_sib`
+derived siblings (none for a custody key) and of randomizer candidates, of which there are at most
+`q_s` for a custody key and `2^32 q_s` for a regular key (`Bonsai/T6BQueriesPrf.lean`). These
 sections come after the release theorems so that the lines of the release log do not move. -/
 
 #print axioms Bonsai.T6B.Counts.length_targets_sibling_run
@@ -459,6 +463,14 @@ sections come after the release theorems so that the lines of the release log do
 #print axioms Bonsai.T6B.Counts.length_targets_pre_run
 #print axioms Bonsai.T6B.isQueryBoundP_redK
 #print axioms ROM.T6B.isQueryBoundP_redItsr
+#print axioms Bonsai.T6B.Queries.allQueriesSatisfy_seedRun
+#print axioms Bonsai.T6B.Queries.allQueriesSatisfy_redSeed
+#print axioms Bonsai.T6B.Queries.card_secretSet_le
+#print axioms Bonsai.T6B.Queries.allQueriesSatisfy_prfRun
+#print axioms Bonsai.T6B.Queries.isQueryBoundP_prfRun
+#print axioms Bonsai.T6B.Queries.allQueriesSatisfy_redPrf
+#print axioms Bonsai.T6B.Queries.isQueryBoundP_redPrf
+#print axioms ROM.T6B.isQueryBoundP_redPrf
 
 /-! ## Roadmap report (advisory) -/
 

@@ -1,6 +1,7 @@
 import ROM.T7B
 import Bonsai.T6BMain
 import Bonsai.T6BQueries
+import Bonsai.T6BQueriesPrf
 import Bonsai.T6BCountsWots
 import Surface.Statements
 
@@ -20,7 +21,9 @@ two experiments (`ROM.T7B.advantage_eq_prEvent_simulateQ`).
 
 `isQueryBoundP_redItsr`: for an adversary with at most `q_s` signing queries
 (`Surface.Games.Adversary.QueryBound`), the ITSR adversary of the bound asks at most `q_s` ITSR
-queries.
+queries. `isQueryBoundP_redPrf`: for such an adversary, the PRF adversary for SK.prf asks at most
+`q_s` function queries for a custody key and `2^32 q_s` for a regular key outside the inputs of
+the derived siblings.
 
 This file is below the ROM line only because `Surface/Statements.lean` imports the oracle
 declaration: the theorem uses no random oracle.
@@ -52,6 +55,20 @@ theorem isQueryBoundP_redItsr {q qs : ℕ} (H : Hashes Id) (mode : Mode) (A : Ga
     (hA : A.QueryBound q qs) :
     IsQueryBoundP (Bonsai.T6B.redItsr H mode (T7B.toStandard A)) Bonsai.T6B.IsFun qs :=
   Bonsai.T6B.isQueryBoundP_redItsr H mode _ qs fun pk =>
+    IsQueryBoundP.of_imp (fun t ht => by
+      rcases t with t | M
+      · exact absurd ht id
+      · rfl) (hA.sign pk)
+
+/-- **The PRF adversary for SK.prf asks at most `q_s · randomizerQueries mode` function queries
+outside the inputs of the derived siblings** for an adversary of the experiment of
+`Surface/Games.lean` with at most `q_s` signing queries. -/
+theorem isQueryBoundP_redPrf {q qs : ℕ} (H : Hashes Id) (mode : Mode) (A : Games.Adversary)
+    (hA : A.QueryBound q qs) :
+    IsQueryBoundP (Bonsai.T6B.redPrf H mode (T7B.toStandard A))
+      (fun t => ¬ Bonsai.T6B.Queries.AnySibIn mode t)
+      (qs * Bonsai.T6B.Queries.randomizerQueries mode) :=
+  Bonsai.T6B.Queries.isQueryBoundP_redPrf H mode _ qs fun pk =>
     IsQueryBoundP.of_imp (fun t ht => by
       rcases t with t | M
       · exact absurd ht id
