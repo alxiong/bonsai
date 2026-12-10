@@ -9,6 +9,25 @@ Plan: `fv/plans/lemmas.md` (ENC1).
 
 Spec section 3: the address layout, the table of address types with their words, and the rule
 that splits a position into a tree and a leaf.
+
+An address is 22 bytes: the layer (1 byte), the tree number (8 bytes, big-endian), the type
+(1 byte), then the words a, b and c (4 bytes each, big-endian). Unused words are zero. The seven
+types, as in the table of spec section 3, with the function that builds each address from a
+`Position`:
+
+| Type | `AddrType` | Used for | (a, b, c) | Function |
+| ---: | --- | --- | --- | --- |
+| 0 | `chain` | One-time signature chain step | (leaf, chain, step) | `Position.chainStep` |
+| 1 | `otsPublicKey` | Chain ends to one-time public key | (leaf, 0, 0) | `Position.otsPublicKey` |
+| 2 | `tree` | Hypertree parent node | (0, height, index) | `Position.treeNode` |
+| 3 | `fors` | FORS leaf or parent node | (hypertree leaf, height, index) | `Position.forsNode` |
+| 4 | `forsRoots` | FORS roots to FORS public key | (hypertree leaf, 0, 0) | `Position.forsRoots` |
+| 5 | `otsSecret` | One-time signature secret | (leaf, chain, 0) | `Position.otsSecret` |
+| 6 | `forsSecret` | FORS secret | (hypertree leaf, 0, index) | `Position.forsSecret` |
+
+The digit hash takes the address of type 0 with words (leaf, 0, 0): `Position.digitHash`. "Leaf"
+and "hypertree leaf" are both the leaf of the position. The table writes "hypertree leaf" for the
+FORS types, whose words height and index refer to the FORS trees.
 -/
 
 namespace Surface.Spec
