@@ -19,36 +19,6 @@ namespace Surface.Spec
 
 variable {m : Type → Type} [Monad m]
 
-/-! ## FORS (spec section 6, step 3) -/
-
-/-- The FORS leaf at absolute index `x` of the FORS instance at `p`: F of its secret at type 3,
-height 0. -/
-def forsLeaf (H : Hashes m) (S : Node) (p : Position) (x : Nat) (secret : Node) : m Node :=
-  H.F S (p.forsNode 0 x) secret
-
-/-- The FORS parent at height `h` and absolute index `i`: H at type 3. -/
-def forsParent (H : Hashes m) (S : Node) (p : Position) (h i : Nat) (L R : Node) : m Node :=
-  H.H S (p.forsNode h i) L R
-
-/-- The public key of the FORS instance at `p`, from its eighteen roots in order: T at type 4. -/
-def forsPublicKey (H : Hashes m) (S : Node) (p : Position) (roots : Vector Node forsTrees) :
-    m Node :=
-  H.T S p.forsRoots roots.toArray
-
-/-- The root of FORS tree `t` recovered from a proof for index `index`. The secret is the leaf
-with absolute index `1024·t + index`. -/
-def forsRootFromProof (H : Hashes m) (S : Node) (p : Position) (t index : Nat)
-    (proof : ForsProof) : m Node := do
-  let x := 2 ^ forsHeight * t + index
-  let leaf ← forsLeaf H S p x proof.secret
-  rootFromPath (forsParent H S p) 0 x leaf proof.path.toList
-
-/-- The FORS public key recovered from the eighteen proofs of a signature. -/
-def forsPublicKeyFromSig (H : Hashes m) (S : Node) (p : Position) (indices : ForsIndices)
-    (proofs : Vector ForsProof forsTrees) : m Node := do
-  let roots ← Vector.ofFnM fun t : Fin forsTrees => forsRootFromProof H S p t indices[t] proofs[t]
-  forsPublicKey H S p roots
-
 /-! ## XMSS (spec section 6, step 4) -/
 
 /-- The hypertree parent at height `h` and index `i` of the tree of `p`: H at type 2. -/

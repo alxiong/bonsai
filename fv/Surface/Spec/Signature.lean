@@ -1,5 +1,4 @@
-import Surface.Spec.Hash
-import Surface.Spec.Merkle
+import Surface.Spec.Fors
 
 /-!
 # Signature layout
@@ -24,12 +23,6 @@ in the namespace `Bonsai.SpecLemmas`:
 -/
 
 namespace Surface.Spec
-
-/-- One FORS proof, 220 bytes: the revealed secret, then its ten siblings from leaf to root. -/
-structure ForsProof where
-  secret : Node
-  path : AuthPath forsHeight
-  deriving DecidableEq
 
 /-- The part of a signature for one layer with trees of height `h`: the four-byte counter, the 53
 chain values, then the authentication path of `h` siblings from leaf to root. -/

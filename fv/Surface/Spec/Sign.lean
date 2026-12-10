@@ -36,35 +36,6 @@ def findRandomizer (H : Hashes m) (sk : SecretKey) (M : Bytes) :
     m (Option (UInt32 × Node × Digest512)) :=
   smallestCounter (randomizerCandidate H sk M)
 
-/-! ## Step 2: FORS -/
-
-/-- The FORS secret at absolute index `x` of the FORS instance at `p`: F(A, SK.seed) with A of
-type 6. -/
-def forsSecret (H : Hashes m) (k : Seeds) (p : Position) (x : Nat) : m Node :=
-  H.F k.S (p.forsSecret x) k.skSeed
-
-/-- The root of FORS tree `t` of the FORS instance at `p`, and the ten siblings, from leaf to
-root, of its leaf `index`. -/
-def forsTree (H : Hashes m) (k : Seeds) (p : Position) (t index : Nat) :
-    m (Node × AuthPath forsHeight) :=
-  subtree
-    (leafAt := fun x => do forsLeaf H k.S p x (← forsSecret H k p x))
-    (hashParent := forsParent H k.S p)
-    (x := index)
-    forsHeight t
-
-/-- The public key of the FORS instance at `p`, and the eighteen proofs for `indices`: for each
-tree `t`, the secret at absolute index `1024·t + indices[t]` and its ten siblings. The public key
-is T at type 4 of the eighteen roots in order. -/
-def forsSign (H : Hashes m) (k : Seeds) (p : Position) (indices : ForsIndices) :
-    m (Node × Vector ForsProof forsTrees) := do
-  let trees ← Vector.ofFnM fun t : Fin forsTrees => do
-    let (root, path) ← forsTree H k p t indices[t]
-    let secret ← forsSecret H k p (2 ^ forsHeight * t + indices[t])
-    return (root, ({ secret, path } : ForsProof))
-  let publicKey ← forsPublicKey H k.S p (trees.map (·.1))
-  return (publicKey, trees.map (·.2))
-
 /-! ## Step 3: XMSS -/
 
 /-- One layer of a signature: the one-time signature of `V` under the key at `p` and the
