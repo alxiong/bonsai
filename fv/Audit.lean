@@ -9,6 +9,9 @@ import Roadmap.L4
 import Roadmap.L5
 import Roadmap.Counts
 import Roadmap.T1
+import Roadmap.T2Hybrid
+import Roadmap.T8Proof
+import Roadmap.L6
 import Bonsai.Collection
 import Bonsai.Enc
 import Bonsai.Ots
