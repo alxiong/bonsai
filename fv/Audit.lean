@@ -78,7 +78,10 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
   every failed check in one error, which fails the build.
 - The release theorems: `completeness` (both key modes), then the security theorems of the
   direct finish, of the shared-budget finish, and of the shared-budget finish with the query
-  keyed by SK.prf, and the security theorems of the compression model (B6-C).
+  keyed by SK.prf, and the security theorems of the compression model (B6-C). The finishes
+  bound the bad events of one game sequence in different ways; the section "How the bounds are
+  proven: three finishes" of the module docstring of `Surface/Statements.lean` explains them
+  and the compositional finish (T6-B, in a section below).
 - `#roadmap_report` (`Roadmap/Attr.lean`), at the end. It sees the tags of the modules that this
   file imports.
 -/
@@ -184,7 +187,10 @@ theorem completeness : Surface.Statements.Completeness :=
 `custody_release` and `regular_release` are the security theorems of the two key modes
 (`ROM/Assembly.lean`), with the constants written out. `custody_release_shared` and
 `regular_release_shared` are the same statements at the smaller constants of the shared-budget
-finish (`ROM/SharedAssembly.lean`). -/
+finish (`ROM/SharedAssembly.lean`), and `custody_release_shared_prf` and
+`regular_release_shared_prf` at those of that finish with the query keyed by SK.prf on the shared
+budget (`ROM/SharedPrfAssembly.lean`). How the finishes differ: `Surface/Statements.lean`, "How
+the bounds are proven: three finishes". -/
 
 open ENNReal NNReal ROM in
 /-- **Security of custody keys.** In the classical random-oracle model, for a single custody key
