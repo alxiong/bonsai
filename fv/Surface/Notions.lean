@@ -23,10 +23,65 @@ theorems do not use this file: they are proven in the random-oracle model, where
 properties becomes a bound on an oracle event. Every notion is a definition, an advantage, never
 an `axiom`; a statement that uses one says how large it may be.
 
-**Generic part.** A collection (D4) has a public parameter `P`, queries `Q` with a tweak in `T`,
-and digests `Y`. A member has its own tweaks `A`, embedded into `T`, and messages `X`. Each
-two-stage notion runs a first stage without the public parameter, against a challenge oracle and
-the collection oracle, and a second stage with the public parameter and without oracles.
+**Generic part.** A collection (D4) is a family of tweakable hash functions, the members, under
+one public parameter. The definitions of the generic part take the following type parameters.
+The last column is their instantiation for Bonsai.
+
+| Letter | Meaning | Bonsai |
+| --- | --- | --- |
+| `P` | public parameter, sampled uniformly by each game | the public seed `S : Node` |
+| `T` | tweak space of the collection, shared by all members | `Tweak = Role × Address` |
+| `Q` | a query to the collection; it bundles member, tweak and payload | `Query` |
+| `Y` | digests | `Node` |
+| `A` | a member's own tweaks, embedded into `T` by `Member.tweak` | `Address`; `Position` for G |
+| `X` | member messages | `Node` (F), `Node × Node` (H), `Vector Node n` (T), `Node × UInt32` (G) |
+| `R` | counters (S-TCR(Prop)): the member's messages are `X × R` | `UInt32`, with `X = Node` (G) |
+| `L` | an entry of the record of the challenge oracle | per notion, e.g. `A × X` in SM-TCR |
+
+The collection and the members of Bonsai, with their types:
+
+| Lean | Type | `A` | `X` |
+| --- | --- | --- | --- |
+| `collection H` | `Collection Node Tweak Query Node` | | |
+| `memberF H` | `Member Node Tweak Address Node Node` | `Address` | `Node` |
+| `memberH H` | `Member Node Tweak Address (Node × Node) Node` | `Address` | `Node × Node` |
+| `memberT H n` | `Member Node Tweak Address (Vector Node n) Node` | `Address` | `Vector Node n` |
+| `memberG H` | `Member Node Tweak Position (Node × UInt32) Node` | `Position` | `Node × UInt32` |
+
+A query `q : Q` of the collection carries its tweak inside (`Collection.tweak q : T`). A member
+keeps its tweak `a : A` and its message `x : X` apart, because the challenge queries of a notion
+are to one member and the game needs both: the tweak for `Valid`, the message for the win
+condition. `Member.tweak` places the tweaks of a member among those of the collection, so that
+`Valid` can compare the challenge tweaks of a member with the tweaks of the collection queries
+of all roles.
+
+**The common shape of the two-stage notions.** SM-TCR, SM-PRE (with hidden or uniform targets),
+SM-UD, SM-DSPR, T-openPRE and S-TCR(Prop) are experiments of one shape, for a collection `C`, a
+member `m` and an adversary `adv`:
+
+```text
+p ← $ᵗ P                          public parameter; the first stage never sees it
+first stage: adv.choose (adv.pick in SM-UD), without p, on the oracles stageOracles chal C p
+  | uniform sampling              unifSpec
+  | challenge oracle chal         answers a challenge query of the notion and appends one
+  |   (tcrChallenge m p, ...)     entry to targets (record)
+  | collection oracle             answers q : Q with C.eval p q and appends C.tweak q to coll
+  |   (collectionOracle C p)
+  | records start empty           .run ([], [])
+  +-> (state, targets, coll)      targets : List L, each entry starting with its tweak a : A;
+  |                               coll : List T
+second stage: adv.forge targets state p (adv.distinguish in SM-UD, adv.decide in SM-DSPR)
+  | gets p, the targets and its state, and has no oracle
+  +-> output                      in most notions an index j of a target and a message
+win: the condition of the notion on the output and targets[j]?
+     && Valid (targets.map fun t => m.tweak t.1) coll
+```
+
+Each notion below is then given by what its challenge oracle answers and records, and by what
+wins. The departures from the shape: SM-PRE and T-openPRE hand the second stage the targets
+without their hidden messages (SM-PRE with uniform targets has none); the second stage of
+T-openPRE has an opening oracle; SM-UD wins with the bit of the adversary and has no index;
+SM-DSPR compares the bit with the predicate SP of the target.
 
 The first stage fixes the targets before the public parameter is known, which models the targets
 that a signer fixes before an attacker sees them; the collection oracle models the other hashes of
@@ -121,14 +176,34 @@ namespace Surface.Notions
 
 /-! ## Collections (D4) -/
 
-/-- **D4.** A collection of tweakable hash functions with public parameter `P`: a query `q : Q`
-names a member, a tweak and a message; `tweak q` is its tweak and `eval p q` its digest. -/
+/-- **D4.** A collection of tweakable hash functions with public parameter `P`, tweak space `T`,
+queries `Q` and digests `Y` (the legend of the module docstring). `eval p q` is the digest of the
+query `q` under the public parameter `p`, and `tweak q` is its tweak.
+
+`Q` already bundles the member, the tweak and the payload into one query. For example, in
+Bonsai's `collection H`, `Query.F A X` carries the role F, the address `A` and the payload `X`.
+Evaluating it under the public seed `S` calls `H.F S A X`, and its tweak is `(.F, A)`.
+
+`tweak : Q → T` lets the game look at the tweak alone. `Query.F A X` and `Query.F A X'` are
+different queries with the same tweak. The collection oracle records only `(.F, A)`, so that the
+game can check whether that tweak is also a challenge tweak (`Valid`); it still uses the full
+query to compute the digest. -/
 structure Collection (P T Q Y : Type) where
   tweak : Q → T
   eval : P → Q → Y
 
-/-- **D4.** A member of a collection: a tweakable hash function with tweaks `A`, messages `X` and
-digests `Y`. `tweak a` is the tweak of `a` in the tweak space `T` of the collection. -/
+/-- **D4.** A member of a collection: one tweakable hash function, with its own tweaks `A`, its
+messages `X` and digests `Y`, under the public parameter `P` of the collection. `eval p a x` is
+the digest of the message `x` under the tweak `a`, and `tweak a` is the tweak of `a` in the tweak
+space `T` of the collection.
+
+A notion attacks one member: its challenge queries are a tweak `a : A` and a message `x : X`, or a
+tweak alone when the game draws the message, never a query `Q` of the collection. For example,
+`memberH H` has `A = Address` and `X = Node × Node`, and `eval S A (L, R)` is `H.H S A L R`.
+`tweak A = (.H, A)` places its tweak in the collection's tweak space `Tweak`. This is how `Valid`
+compares the challenge tweaks of a member with the collection queries of all roles: a target
+`(A, (L, R))` of `memberH H` has the tweak of the collection query `Query.H A L' R'`, and not that
+of `Query.F A X`. -/
 structure Member (P T A X Y : Type) where
   tweak : A → T
   eval : P → A → X → Y
@@ -136,27 +211,39 @@ structure Member (P T A X Y : Type) where
 variable {P T Q A X Y R : Type}
 
 /-- **D4.** The condition on a first stage: the challenge tweaks are pairwise distinct (DIST), and
-no challenge tweak is the tweak of a collection query. -/
+no challenge tweak is the tweak of a collection query. The experiments pass the tweaks of the
+targets, sent into `T` by `Member.tweak`, as `challenge`, and the tweaks recorded by the
+collection oracle as `collection`. -/
 def Valid [DecidableEq T] (challenge collection : List T) : Bool :=
   decide (challenge.Nodup ∧ ∀ t ∈ challenge, t ∉ collection)
 
-/-- The collection oracle at the public parameter `p`. It records the tweak of each query in the
-second component of the state; the first component is the record of the challenge oracle. -/
+/-- The collection oracle at the public parameter `p`. It answers a query `q` with its digest
+`C.eval p q`, and appends its tweak `C.tweak q` to the second component of the state, `coll`. The
+first component, the record of the challenge oracle (the targets, of entries `L`), is unchanged.
+
+For example, for Bonsai's `collection H` at the public seed `S`, the query `Query.F A X` is
+answered with `(H.F S A X).run` and appends `(.F, A)`; the query `Query.F A X'` appends the same
+tweak again. The first stage is then valid only if no target has the tweak `(.F, A)`, such as a
+target `(A, x)` of SM-TCR for `memberF H`. -/
 def collectionOracle {L : Type} (C : Collection P T Q Y) (p : P) :
     QueryImpl (Q →ₒ Y) (StateT (List L × List T) ProbComp) where
   toFun q := do
     modify fun s => (s.1, s.2 ++ [C.tweak q])
     return C.eval p q
 
-/-- The oracles of a first stage: uniform sampling, a challenge oracle and the collection oracle,
-over the record of both. -/
+/-- The oracles of a first stage, in the order of the oracle specification
+`unifSpec + (chal + (Q →ₒ Y))`: uniform sampling, the challenge oracle `challenge` of the notion
+(with oracle specification `chal`), and the collection oracle at `p`. All three run over the
+state `(targets, coll)`: the record of the challenge oracle and the tweaks of the collection
+queries. Uniform sampling leaves the state unchanged. -/
 def stageOracles {ι : Type} {chal : OracleSpec ι} {L : Type}
     (challenge : QueryImpl chal (StateT (List L × List T) ProbComp)) (C : Collection P T Q Y)
     (p : P) : QueryImpl (unifSpec + (chal + (Q →ₒ Y))) (StateT (List L × List T) ProbComp) :=
   (QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT (List L × List T) ProbComp) +
     (challenge + collectionOracle (L := L) C p)
 
-/-- Appends an entry to the record of the challenge oracle. -/
+/-- Appends an entry to the record of the challenge oracle, the first component of the state:
+the entry becomes a target. -/
 def record {L : Type} (entry : L) : StateT (List L × List T) ProbComp Unit :=
   modify fun s => (s.1 ++ [entry], s.2)
 
@@ -170,8 +257,8 @@ structure TcrAdversary (P Q A X Y : Type) where
   choose : OracleComp (unifSpec + ((A × X →ₒ Y) + (Q →ₒ Y))) State
   forge : List (A × X) → State → P → ProbComp (ℕ × X)
 
-/-- The challenge oracle of SM-TCR: the digest of the queried tweak and message, which become a
-target. -/
+/-- The challenge oracle of SM-TCR. On a tweak `a` and a message `x` it answers with the digest
+`m.eval p a x` and records `(a, x)` as a target. -/
 def tcrChallenge (m : Member P T A X Y) (p : P) :
     QueryImpl (A × X →ₒ Y) (StateT (List (A × X) × List T) ProbComp) where
   toFun q := do
@@ -179,7 +266,13 @@ def tcrChallenge (m : Member P T A X Y) (p : P) :
     return m.eval p q.1 q.2
 
 /-- **D5, SM-TCR.** The adversary wins if it names a target `(a, x)` and a message `x' ≠ x` with
-the same digest under the tweak `a`, and its first stage is valid. -/
+the same digest under the tweak `a`, and its first stage is valid.
+
+For Bonsai, a target of A-TCR-H (`memberH`) is an honest node of a FORS or XMSS tree: its address
+and the pair of its children; a win is another pair of children with the same parent. A target of
+A-TCR-F (`memberF`) is a chain step or a FORS leaf: its address and its input. A target of
+A-TCR-T18 (`memberT 18`) or A-TCR-T53 (`memberT 53`) is a FORS public key or a one-time public
+key: its address and its 18 FORS roots or 53 chain ends. -/
 def smTcr [SampleableType P] [DecidableEq T] [DecidableEq X] [DecidableEq Y]
     (C : Collection P T Q Y) (m : Member P T A X Y) (adv : TcrAdversary P Q A X Y) :
     ProbComp Bool := do
@@ -208,8 +301,9 @@ structure PreAdversary (P Q A X Y : Type) where
   choose : OracleComp (unifSpec + ((A →ₒ Y) + (Q →ₒ Y))) State
   forge : List (A × Y) → State → P → ProbComp (ℕ × X)
 
-/-- The challenge oracle of SM-PRE: the digest of a hidden uniform message under the queried
-tweak. The record keeps the tweak, the hidden message and the digest. -/
+/-- The challenge oracle of SM-PRE. On a tweak `a` it draws a hidden uniform message `x` and
+answers with the digest `m.eval p a x`. The record keeps the tweak, the hidden message and the
+digest; the second stage sees only the tweak and the digest. -/
 def preChallenge [SampleableType X] (m : Member P T A X Y) (p : P) :
     QueryImpl (A →ₒ Y) (StateT (List (A × X × Y) × List T) ProbComp) where
   toFun a := do
@@ -218,7 +312,11 @@ def preChallenge [SampleableType X] (m : Member P T A X Y) (p : P) :
     return m.eval p a x
 
 /-- **D6, SM-PRE.** The adversary wins if it names a target `(a, y)` and a message whose digest
-under the tweak `a` is `y`, and its first stage is valid. -/
+under the tweak `a` is `y`, and its first stage is valid.
+
+For Bonsai (A-PRE-F, `memberF`), a target is a step of a chain of a one-time key: its address and
+the value after the step, computed from a hidden uniform value; a win is a value before the step
+with that result. -/
 def smPre [SampleableType P] [SampleableType X] [DecidableEq T] [DecidableEq Y]
     (C : Collection P T Q Y) (m : Member P T A X Y) (adv : PreAdversary P Q A X Y) :
     ProbComp Bool := do
@@ -236,7 +334,8 @@ noncomputable def preAdvantage [SampleableType P] [SampleableType X] [DecidableE
     (adv : PreAdversary P Q A X Y) : ℝ≥0∞ :=
   Pr{let win ← smPre C m adv}[win = true]
 
-/-- The challenge oracle of SM-PRE with uniform targets: a uniform digest. -/
+/-- The challenge oracle of SM-PRE with uniform targets. On a tweak `a` it answers with a uniform
+digest `y` and records `(a, y)`. There is no hidden message. -/
 def preUChallenge [SampleableType Y] (_m : Member P T A X Y) :
     QueryImpl (A →ₒ Y) (StateT (List (A × Y) × List T) ProbComp) where
   toFun a := do
@@ -245,7 +344,12 @@ def preUChallenge [SampleableType Y] (_m : Member P T A X Y) :
     return y
 
 /-- **SM-PRE with uniform targets** (A-PREU-H). As SM-PRE, with each target a uniform digest
-instead of the digest of a uniform message. -/
+instead of the digest of a uniform message.
+
+For Bonsai (A-PREU-H, `memberH`), a target is a derived sibling of a regular key: its address and
+a uniform node, which is what the sibling is after the PRF hop. A win is a pair of children whose
+parent under H at that address is the sibling, as a forged path through a pruned subtree
+computes. -/
 def smPreU [SampleableType P] [SampleableType Y] [DecidableEq T] [DecidableEq Y]
     (C : Collection P T Q Y) (m : Member P T A X Y) (adv : PreAdversary P Q A X Y) :
     ProbComp Bool := do
@@ -273,9 +377,9 @@ structure UdAdversary (P Q A Y : Type) where
   pick : OracleComp (unifSpec + ((A →ₒ Y) + (Q →ₒ Y))) State
   distinguish : List (A × Y) → State → P → ProbComp Bool
 
-/-- The challenge oracle of SM-UD. In the real world (`real = true`) it answers with the digest
-of a hidden uniform message under the queried tweak, and in the ideal world with a uniform
-digest. -/
+/-- The challenge oracle of SM-UD. On a tweak `a`, in the real world (`real = true`) it answers
+with the digest of a hidden uniform message under `a`, and in the ideal world with a uniform
+digest. It records `(a, y)` for the answer `y`. -/
 def udChallenge [SampleableType X] [SampleableType Y] (m : Member P T A X Y) (p : P)
     (real : Bool) : QueryImpl (A →ₒ Y) (StateT (List (A × Y) × List T) ProbComp) where
   toFun a := do
@@ -284,7 +388,11 @@ def udChallenge [SampleableType X] [SampleableType Y] (m : Member P T A X Y) (p 
     record (a, y)
     return y
 
-/-- **D7, SM-UD**, one world: the bit of the adversary, and its first stage is valid. -/
+/-- **D7, SM-UD**, one world: the bit of the adversary, and its first stage is valid.
+
+For Bonsai (A-UD-F, `memberF`), a target is a step of a chain of a one-time key: its address and
+the value after the step, computed from a hidden uniform value in the real world and uniform in
+the ideal world. -/
 def smUd [SampleableType P] [SampleableType X] [SampleableType Y] [DecidableEq T]
     (C : Collection P T Q Y) (m : Member P T A X Y) (real : Bool) (adv : UdAdversary P Q A Y) :
     ProbComp Bool := do
@@ -316,9 +424,13 @@ def SecondPreimage (m : Member P T A X Y) (p : P) (a : A) (x : X) : Prop :=
   ∃ x', x' ≠ x ∧ m.eval p a x' = m.eval p a x
 
 open scoped Classical in
-/-- **D8, SM-DSPR**, one experiment. With `trivial = false` it returns whether the bit of the
-adversary is SP of the target it names (succ). With `trivial = true` it returns SP of that target
-(triv). Both require a valid first stage. -/
+/-- **D8, SM-DSPR**, one experiment. The challenge oracle is that of SM-TCR (`tcrChallenge`).
+With `trivial = false` it returns whether the bit of the adversary is SP of the target it names
+(succ). With `trivial = true` it returns SP of that target (triv). Both require a valid first
+stage.
+
+For Bonsai, SM-DSPR enters through L7 for A-FORS-SK (`memberF`): a target is a FORS leaf, its
+address and its secret. -/
 noncomputable def smDspr [SampleableType P] [DecidableEq T] (C : Collection P T Q Y)
     (m : Member P T A X Y) (trivial : Bool) (adv : DsprAdversary P Q A X Y) : ProbComp Bool := do
   let p ← $ᵗ P
@@ -338,8 +450,8 @@ noncomputable def dsprAdvantage [SampleableType P] [DecidableEq T] (C : Collecti
 /-! ## T-openPRE (the notion of L7) -/
 
 /-- A T-openPRE adversary. `choose` is the first stage of SM-PRE. `forge` receives the public
-parameter and the targets, and may open targets: a query `i` is answered with the hidden message of target `i`.
-It names a target by its index and a message. -/
+parameter and the targets, and may open targets: a query `i` is answered with the hidden message
+of target `i`. It names a target by its index and a message. -/
 structure OpenPreAdversary (P Q A X Y : Type) where
   State : Type
   choose : OracleComp (unifSpec + ((A →ₒ Y) + (Q →ₒ Y))) State
@@ -354,7 +466,11 @@ def openOracle (targets : List (A × X × Y)) :
 
 /-- **T-openPRE** ([BH19]; L7). As SM-PRE, except that the second stage may open targets. The
 adversary wins if it names a target that it did not open and a message with the digest of that
-target, and its first stage is valid. -/
+target, and its first stage is valid.
+
+For Bonsai (A-FORS-SK, `memberF`), a target is a FORS leaf: its address and the leaf F of a hidden
+uniform FORS secret. Opening a target is a signature revealing that secret; a win inverts a leaf
+whose secret no signature revealed. -/
 def openPre [SampleableType P] [SampleableType X] [DecidableEq T] [DecidableEq Y]
     (C : Collection P T Q Y) (m : Member P T A X Y) (adv : OpenPreAdversary P Q A X Y) :
     ProbComp Bool := do
@@ -386,9 +502,10 @@ structure STcrAdversary (P Q A X R Y : Type) where
   choose : OracleComp (unifSpec + ((A × X →ₒ Option (Y × R)) + (Q →ₒ Y))) State
   forge : List (A × X × Option R) → State → P → ProbComp (ℕ × X × R)
 
-/-- The challenge oracle of S-TCR(Prop). `search` selects a counter from the set of counters
-whose digest satisfies `prop`, or none; the oracle answers with that counter and its digest. The
-record keeps the tweak, the message and the selected counter. -/
+/-- The challenge oracle of S-TCR(Prop). On a tweak `a` and a message `x`, `search` selects a
+counter `c` from the set of counters whose digest of `(x, c)` satisfies `prop`, or none; the
+oracle answers with the digest and the counter. The record keeps the tweak, the message and the
+selected counter. -/
 def sTcrChallenge (m : Member P T A (X × R) Y) (prop : Y → Bool)
     (search : (R → Bool) → Option R) (p : P) :
     QueryImpl (A × X →ₒ Option (Y × R)) (StateT (List (A × X × Option R) × List T) ProbComp) where
@@ -399,7 +516,11 @@ def sTcrChallenge (m : Member P T A (X × R) Y) (prop : Y → Bool)
 
 /-- **D14, S-TCR(Prop).** The adversary wins if it names a target `(a, x)` with counter `c`, a
 message `x' ≠ x` and a counter `c'` such that `(x', c')` and `(x, c)` have the same digest under
-the tweak `a`, and its first stage is valid. -/
+the tweak `a`, and its first stage is valid. A target without a counter cannot be named.
+
+For Bonsai (A-STCR-G, `memberG` with `qualifies` and `smallest`), a target is a node signed by a
+one-time key, by the position of the key, with its smallest qualifying counter; a win is another
+node and a counter with the same digit hash, hence the same digits. -/
 def sTcr [SampleableType P] [DecidableEq T] [DecidableEq X] [DecidableEq Y]
     (C : Collection P T Q Y) (m : Member P T A (X × R) Y) (prop : Y → Bool)
     (search : (R → Bool) → Option R) (adv : STcrAdversary P Q A X R Y) : ProbComp Bool := do
@@ -433,7 +554,8 @@ inductive Role where
 /-- The tweak of Bonsai's collection: the role and the address (RB-T8). -/
 abbrev Tweak := Role × Address
 
-/-- A query to the collection: a role, an address and the payload of that role. -/
+/-- A query to the collection: a role, an address and the payload of that role. It is the type
+`Q` of `collection`. -/
 inductive Query where
   | F (A : Address) (X : Node)
   | G (A : Address) (V : Node) (c : UInt32)
@@ -467,12 +589,14 @@ def collection (H : Hashes Id) : Collection Node Tweak Query Node where
   tweak := Query.tweak
   eval S q := q.eval H S
 
-/-- The member F: tweaks are addresses, messages are nodes. -/
+/-- The member F: tweaks are addresses, messages are nodes. Its tweak `A` is `(.F, A)` in
+`Tweak`. -/
 def memberF (H : Hashes Id) : Member Node Tweak Address Node Node where
   tweak A := (.F, A)
   eval S A X := (H.F S A X).run
 
-/-- The member H: messages are pairs of nodes. -/
+/-- The member H: tweaks are addresses, messages are pairs of nodes, the children. Its tweak `A`
+is `(.H, A)` in `Tweak`. -/
 def memberH (H : Hashes Id) : Member Node Tweak Address (Node × Node) Node where
   tweak A := (.H, A)
   eval S A X := (H.H S A X.1 X.2).run
@@ -484,7 +608,9 @@ def memberT (H : Hashes Id) (n : ℕ) : Member Node Tweak Address (Vector Node n
   eval S A X := (H.T S A X.toArray).run
 
 /-- The member G, the digit hash: its tweaks are the one-time keys, by the address of the digit
-hash of the key at a position, and its messages are pairs of a node and a counter. -/
+hash of the key at a position, and its messages are pairs of a node and a counter. Its tweak `p`
+is `(.G, p.digitHash)`; step 0 of chain 0 of F has the same address and the tweak
+`(.F, p.digitHash)`, a different tweak. -/
 def memberG (H : Hashes Id) : Member Node Tweak Position (Node × UInt32) Node where
   tweak p := (.G, p.digitHash)
   eval S p X := (digitHash H S p X.1 X.2).run
@@ -496,7 +622,8 @@ def smallest (accept : UInt32 → Bool) : Option UInt32 :=
 
 /-! ## Bonsai: the keyed functions (D9) -/
 
-/-- **A-PRF-K.** BLAKE2b-512 keyed by the 40-byte secret K. -/
+/-- **A-PRF-K.** BLAKE2b-512 keyed by the 40-byte secret K. The key is the bytes of K
+(`MasterKey.bytes`), as at the oracle point `blake2bKey40`, not the type `MasterKey`. -/
 def prfK (H : Hashes Id) : PRFScheme (Vector UInt8 40) Bytes Digest512 where
   keygen := $ᵗ Vector UInt8 40
   eval K input := (H.query (.blake2bKey40 K input)).run
