@@ -10,6 +10,8 @@ The layout separates what a reviewer must read from what the checker verifies. T
 
 All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statements and the definitions they rest on live in six hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
 
+Each file of `Surface/` opens with a module docstring that introduces the file without the plan files: what it defines, why it exists, how it relates to the other files of `Surface/` and to the sections of `docs/spec.md`, and the design choices that a reviewer must know. The statement and game files (`Statements.lean`, `Games.lean`, `Notions.lean`, `Oracle.lean`, `SignerHyp.lean`, `Compression.lean`) say in their docstrings what is claimed, with the constants of the release theorems. A line `Plan:` names the plan files that the docstring draws on.
+
 ```
 fv/
   lakefile.toml              -- libraries BonsaiSpec and BonsaiProofs, executables vectors and tracedump; requires VCVio

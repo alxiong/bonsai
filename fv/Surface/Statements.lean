@@ -9,6 +9,11 @@ The release statements (the custody and regular bounds) and the other headline s
 
 Plan: `fv/plans/layout.md` (statements first); `fv/plans/goals.md` (security level).
 
+This file says what the development claims. Each release theorem has as its type one of the
+definitions here, or of `Surface/Compression.lean`, applied to explicit constants (`Audit.lean`).
+A reviewer reads the claim here and the constants in one line, without opening a proof, and the
+claim cannot drift when a proof changes.
+
 - `Bound mode c c₀ η` is the EU-CMA bound of `fv/plans/goals.md` for a key mode, with the
   constants `c`, `c₀` and the lower-order term `η` as parameters.
 - `LowerOrder mode η` is the condition on `η`: at most `2^-160` up to `2^160` hash queries.
@@ -19,6 +24,15 @@ Plan: `fv/plans/layout.md` (statements first); `fv/plans/goals.md` (security lev
 The constants are parameters, not definitions of this file. A release theorem states
 `CustodyBound c c₀ η` at the values that the proof establishes, so the definitions here do not
 change when the values do.
+
+**The security claim.** The experiment is single-key EU-CMA at the byte level in the random-oracle
+model (`Surface/Games.lean`, `Surface/Oracle.lean`). An adversary's cost `q` is its number of
+hash queries, repeated ones included, together with those that verify its forgery, and `qs` is
+its number of signing queries, within the signing budget of the mode (`Surface/SignerHyp.lean`:
+`2^21` regular, `2^28` custody). The claim is that the advantage is at most `c · q / 2^160` up to
+a lower-order term: a forger that succeeds with probability close to 1 needs about `2^160 / c`
+hash queries, so the key mode has a security level of `160 − log₂ c` bits, against the 160-bit
+target of the specification.
 
 **Reading a release statement.** `CustodyBound c c₀ η` says: for every adversary within the
 resources, `advantage ≤ c · (q + c₀) / 2^160 + η q qs`, and `η q qs ≤ 2^-160` whenever
@@ -31,6 +45,44 @@ resources, `advantage ≤ c · (q + c₀) / 2^160 + η q qs`, and `η q qs ≤ 2
 - `η` is an arbitrary function, and `LowerOrder` is the only condition on it. `Bound` alone, with
   `η` unconstrained, holds for every scheme (take `η = 1`), and so it is not a release
   statement.
+
+**The release theorems** (`Audit.lean`, each checked by `#release`). All have `c₀ = 0`:
+
+| Theorem | Statement | `c` | `160 − log₂ c` |
+| --- | --- | --- | --- |
+| `custody_release` | `CustodyBound` | `41/8 + 2/2^160` | about 157.64 |
+| `regular_release` | `RegularBound` | `109/16 + 2/2^160` | about 157.23 |
+| `custody_release_shared` | `CustodyBound` | `25/8 + 2/2^160` | about 158.36 |
+| `regular_release_shared` | `RegularBound` | `59/16 + 2/2^160` | about 158.12 |
+| `custody_release_shared_prf` | `CustodyBound` | `17/8 + 2/2^160` | about 158.91 |
+| `regular_release_shared_prf` | `RegularBound` | `45/16 + 2/2^160` | about 158.51 |
+
+The three pairs are three proofs of the same statements: the first adds a bound for each event
+of a forgery against the full query budget, and the other two charge several events to one
+shared budget, the last with the query keyed by SK.prf among them. The lower-order term is
+
+- custody: `η q qs = 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`;
+- regular: `η q qs = 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`.
+
+The first summand bounds the exhausted counter searches; the others are the terms of the 512-bit
+first digest stage I, where a regular key tries up to `2^32` randomizers per signature. The
+summand `2/2^160` of `c` accounts for two key-guess terms `q / 2^320`, each at most
+`2^-160 · q / 2^160`. The release theorems
+`custody_releaseC` and `regular_releaseC` state the same bounds in the compression model
+(`Surface/Compression.lean`), and `completeness` states `Completeness`: nine release theorems in
+all.
+
+**Completeness.** `Complete mode` says that every signature that `sign` produces under a key of
+`keyGen` is accepted by `verify`, at the byte level, for every deterministic hash family, not
+only BLAKE2. Signing may return `none` (an exhausted counter search); the statement is about the
+signatures it does produce. `Completeness` is both modes.
+
+**The standard model.** `StandardModel mode bound` is the form of T6-B: for every hash family
+`H` and every adversary, the advantage in the experiment of `Surface/Games.lean` with every hash
+query answered by `H` (`advantageAt`) is at most `bound H A`. It is not a release statement: it
+holds with `bound = 1`, and its content is the bound, a sum of advantages against the notions of
+`Surface/Notions.lean` for explicit adversaries plus the probability of an exhausted search.
+`t6b_custody` and `t6b_regular` in `Audit.lean` state it.
 
 The refinement statement for the Rust verifier (`verify_refines`) mentions extracted Rust code and
 lives in the separate package `fv/Refinement/`.

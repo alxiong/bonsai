@@ -7,6 +7,10 @@ The smallest-counter rule, the signing budget and one public seed per key.
 
 Plan: `fv/plans/assumptions.md` (hypotheses on signers).
 
+A security theorem about a signature scheme speaks about a deployed key only if the deployed
+signer behaves as the signer of the theorem. Bonsai puts three requirements on signers that no
+verifier can check: a signer that breaks one still produces signatures that verify.
+
 These are the conditions, other than the random-oracle model, under which the security statements
 of `Surface/Statements.lean` speak about a deployed key. One of them is a premise of the
 statements, and two are properties that the experiment `Games.experiment` has by construction:
@@ -23,6 +27,23 @@ statements, and two are properties that the experiment `Games.experiment` has by
   uniformly, independently of `K`. So this is not a field of `SignerHyp` either. The statements
   say nothing about several keys that share a seed, and a deployment must give each key a fresh
   uniform `S`.
+
+**Why each matters.**
+
+- Every signature reveals FORS secrets at one position, and a forger needs a fresh digest whose
+  eighteen leaves are already revealed. The chance of that grows quickly with the number of
+  signatures, and the bound of the release statements holds only up to the budget: spec
+  section 5 gives a forger's chance per guess, averaged over keys, of about 2^-162.8 for a
+  regular key at 2^21 signatures and 2^-163.5 for a custody key at 2^28. Nothing in a signature
+  shows how many signatures its key has made, and the reference signer keeps no count, so the
+  budget is a premise of the theorem and a duty of whoever operates the key.
+- A one-time key that releases two digit sets can be forged in about 2^62 hash trials (median)
+  (spec section 5, `Surface/Spec/Counter.lean`). The verifier accepts any qualifying counter, so
+  only the signer's computation keeps the rule. The Rust signer is proven to compute `Spec.sign`
+  with BLAKE2 (`fv/Refinement/`), counter search included.
+- The address in a hash input names a place within a key but not the key, so keys that share a
+  public seed share every hash function and pool their second-preimage targets (spec section 4).
+  The statements are single-key statements; they make no claim about keys with a shared seed.
 -/
 
 namespace Surface

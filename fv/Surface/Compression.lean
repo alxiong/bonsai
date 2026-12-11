@@ -8,6 +8,16 @@ the EU-CMA experiment with them.
 
 Plan: `fv/plans/stretch-b6.md`.
 
+**Why.** The random-oracle model of `Surface/Oracle.lean` treats each BLAKE2 call as one random
+function, whatever the number of compressions it takes. An iterated hash with a 256-bit chaining
+value, such as BLAKE2s-256, behaves like a random function only up to about `2^128` queries,
+below the 160-bit target. Spec section 3 answers with a hash rule: BLAKE2s only where
+a call is one compression after the block of the public seed (F and H; the digit hash G is the
+one exception, with two compressions), and BLAKE2b-512, with its 512-bit chaining value, for
+every longer input. This file is the model in which that rule is checked: the hash primitives
+are composed from ideal compression functions exactly as RFC 7693 composes them, and the
+adversary may query the compression functions directly.
+
 **Model.** The compression function `F` of RFC 7693 section 3.2 (`Surface/Blake2.lean`) is a
 function of the chaining value `h[0..7]`, the message block `m[0..15]`, the `2w`-bit offset
 counter `t` and the final block flag `f`, and of nothing else. Here `F` is replaced by a random
@@ -54,6 +64,24 @@ inside the signer's hashes, with a probability that grows with their length and 
 do not bound. So the cost model also bounds the messages of the signing queries: each has fewer
 than `2^64` bytes (`Adversary.QueryBound.signLength`). BLAKE2b itself accepts up to `2^128`
 bytes.
+
+**The claim.** `CustodyBoundC` and `RegularBoundC` are release statements, checked by `#release`
+in `Audit.lean`: `custody_releaseC` and `regular_releaseC` state them at the constants of
+`custody_release_shared_prf` and `regular_release_shared_prf` (`c = 17/8 + 2/2^160` and
+`c = 45/16 + 2/2^160`, `c₀ = 0`; `Surface/Statements.lean`), with the loss of the model added to
+the lower-order term `η`:
+
+  `C(N_S + 1, 2) / 2^256 + (q_b² + 2 q_b) / 2^512`, with `N_S = 2^48 + 2^40 + 2^32` and
+  `q_b = q + 2^96 qs + 2^64`.
+
+The first term is the probability that `N_S + 1` BLAKE2s chaining values are not all distinct:
+the one after the seed block of S, which F and H share, and the one after each of the `N_S`
+first blocks that the digit hash G can have under S. The second bounds the failures along the
+chains of BLAKE2b compressions in the run, with `2^96` compressions charged to each signing
+query and `2^64` to key generation. The sum still satisfies `Statements.LowerOrder` for
+`q ≤ 2^160`. The proof (`ROM.B6C.simulates`) turns every compression adversary into an adversary
+of the random-oracle experiment of the same cost. The release theorems that state
+`Statements.CustodyBound` and `Statements.RegularBound` do not depend on this file.
 -/
 
 open OracleSpec OracleComp ENNReal
