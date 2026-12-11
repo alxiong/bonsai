@@ -9,6 +9,12 @@ Part of the [formal verification plan](../PLAN.md). Read with: nothing else; thi
 - $B = 2^{21}$ for regular keys;
 - $B = 2^{28}$ for custody keys.
 
+**The convention on $q$.** That $q$ includes the hash queries of the verification is the standard assumption of proofs in the random-oracle model, made without loss of generality: the adversary has itself made the hash queries that check its forgery. In Lean, `Adversary.QueryBound` bounds the hash queries of `Adversary.forgeAndVerify`, the adversary's program followed by `verify` on its output (`Surface/Games.lean`). The convention is the reason why the release bounds have $c_0 = 0$.
+
+- **An adversary that does not verify.** If its program makes at most $q'$ hash queries, its cost is at most $q' + V$, and the bounds apply with $q = q' + V$. Here $V = 656$ is the largest number of hash queries of one verification: 2 for the two digest stages, 199 for FORS (a leaf and ten parents in each of the eighteen trees, and one call of T), and 149, 149 and 157 for the three layers (the digit hash, $53 \cdot 7 - 232 = 139$ chain steps, one call of T, and 8, 8 and 16 parents). $V$ is a count of the hash calls of `Surface/Spec/Verify.lean`. It is not a theorem of the development, and no statement depends on it.
+- **The convention of T7.** The generic bounds of `fv/sphincs-roadmap.typ` have the form $(q + 1)/2^n$: there $q$ counts the adversary's queries only, and the 1 is the final output point of one reduction. That is the meaning of $c_0 = 1$ in the constants of the compositional finish (`Numerics.Num3C`). In the proofs of the release theorems every hash query of the verification can hit a target, so the verification is counted in full, inside $q$.
+- **The compression model.** There the cost counts compressions, and the verification is counted in the cost as well. Its number of compressions has no constant bound: the first digest stage hashes the $80 + |M|$ bytes of the label, the randomizer, the public key and the message with BLAKE2b, one compression for each 128 bytes. An adversary that does not verify would add a number that depends on the message it outputs, so no constant $c_0$ accounts for it (`Surface/Compression.lean`).
+
 **Definition.** A key mode has *security level $\lambda$* if, for every adversary with $q$ queries and $q_s \le B$ signing queries,
 
 ```math
@@ -17,6 +23,7 @@ Part of the [formal verification plan](../PLAN.md). Read with: nothing else; thi
 
 where:
 
+- 160 is the security parameter `Surface.Statements.securityBits`, defined as $8 \cdot$ `nodeBytes`, the bits of a node. `Statements.Bound`, `Statements.LowerOrder` and `Compression.BoundC` are written with `2 ^ securityBits`; the constants of the release theorems are numerals;
 - $c$ and $c_0$ are explicit finite constants (`ℝ≥0` in `Surface.Statements.SecurityLevel`). The statement has content only while $c \cdot (q + c_0) < 2^{160}$, so a reader of a release theorem checks the values of $c$ and $c_0$;
 - $\eta \le 2^{-160}$ for all $q \le 2^{160}$. It collects the lower-order terms: collisions of the 512-bit stage I, and exhausted counter searches. The key-guess terms $q/2^{320}$ (the 320-bit key K, and the second term of each guess of SK.seed and SK.prf) are linear in $q$ and equal $2^{-160}$ at $q = 2^{160}$, so they are counted in $c$, each adding $2^{-160}$ to it, and $\eta$ keeps only the terms of the stage I ($q \cdot q_s/2^{512}$ and $(q + q_s)^2/2^{513}$ for custody keys, $3(q + 2^{32} q_s)^2/2^{513}$ for regular keys) and the exhaustion terms; NUM3 fixes the constants.
 

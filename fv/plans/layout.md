@@ -8,9 +8,9 @@ The layout separates what a reviewer must read from what the checker verifies. T
 - the definitions that the theorems talk about (games, notions, the oracle declaration);
 - the statements of the theorems.
 
-All of them live in `Surface/`, which contains no proofs and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statements and the definitions they rest on live in six hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
+All of them live in `Surface/`, which contains no proofs, apart from three examples that illustrate `Surface/Oracle.lean`, and is guarded by `fv/REVIEWED` ([CI](review-guide.md#ci)). The refinement statements and the definitions they rest on live in six hand-written files of `Refinement/`, which `fv/REVIEWED` also guards. Everything else is proof, and its correctness is the kernel's job.
 
-Each file of `Surface/` opens with a module docstring that introduces the file without the plan files: what it defines, why it exists, how it relates to the other files of `Surface/` and to the sections of `docs/spec.md`, and the design choices that a reviewer must know. The statement and game files (`Statements.lean`, `Games.lean`, `Notions.lean`, `Oracle.lean`, `SignerHyp.lean`, `Compression.lean`) say in their docstrings what is claimed, with the constants of the release theorems. A line `Plan:` names the plan files that the docstring draws on.
+Each file of `Surface/` opens with a module docstring that introduces the file without the plan files: what it defines, why it exists, how it relates to the other files of `Surface/` and to the sections of `docs/spec.md`, and the design choices that a reviewer must know. The statement and game files (`Statements.lean`, `Games.lean`, `Notions.lean`, `Oracle.lean`, `Assumptions.lean`, `Compression.lean`) say in their docstrings what is claimed, with the constants of the release theorems. A line `Plan:` names the plan files that the docstring draws on.
 
 ```
 fv/
@@ -40,13 +40,13 @@ fv/
       Verify.lean            -- `verifySignature` and `verify`, total on byte strings (spec section 6)
       Trace.lean             -- verification that also returns every oracle call
       Concrete.lean          -- the entry points at BLAKE2: `Surface.Spec.Concrete.{keyGen, sign, verify, …}`
+    Assumptions.lean         -- the list of everything that the release statements assume, with the file that states each assumption; `signingBudget` (assumptions.md)
     Blake2.lean              -- RFC 7693 BLAKE2s and BLAKE2b, executable
     Compression.lean         -- B6-C: the two ideal compression functions, BLAKE2 composed from them (`Hashes.compression`), the experiment with them and its release statements `CustodyBoundC`, `RegularBoundC` (stretch-b6.md)
-    Games.lean               -- adversary type, query counting, the EU-CMA experiment
+    Games.lean               -- adversary type, query counting with the convention on the cost, the EU-CMA experiment and the advantage
     Notions.lean             -- D4 to D14 as standard-model experiments and advantages; Bonsai's collection with the tweak (role, address), its members, the keyed functions and ITSR: the rows of assumptions.md
-    Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles
-    SignerHyp.lean           -- assumptions.md
-    Statements.lean          -- release statements and the other headline statements, as `def … : Prop`; `StandardModel`, the form of T6-B, with `advantageAt`
+    Oracle.lean              -- the ROM declaration (assumptions.md); the only file that introduces oracles; a reading guide to VCVio with compiled examples (`Oracle.Demo`)
+    Statements.lean          -- the security parameter `securityBits`; release statements and the other headline statements, as `def … : Prop`; `StandardModel`, the form of T6-B, with `advantageAt`
   Roadmap/                   -- standard-model proofs, parametric; must not import Oracle or ROM/
     Attr.lean                -- the attribute @[roadmap "ID"] and #roadmap_report; imports only Lean
     Counts.lean              -- COUNTS: the target counts of Table 2 (review-guide.md)
@@ -295,6 +295,16 @@ Trace (Verify)   Concrete (KeyGen, Sign, Trace)
 ```
 
 `signDetail` and `verifySignature` write the three layers out, one line for each layer, and do not share a loop. The fields of a layer have a type that depends on the layer, `XmssSig (height layer)`, and the two bodies read line for line against step 3 of spec section 5 and step 4 of spec section 6. `otsPublicKeyFromSig` tests the digit hash with `qualifies` itself and does not call the signer's `otsAttempt`, so that the verifier's text shows G and the test as the specification and the Rust verifier do.
+
+**Assumptions in one file.** `Surface/Assumptions.lean` lists everything that the release statements on security assume: the two models (A-ROM in `Surface/Oracle.lean`, the ideal compression functions in `Surface/Compression.lean`), the two premises (the adversary's resources `Adversary.QueryBound` in `Surface/Games.lean`, and the signing budget), and the two properties that `Games.experiment` has by construction (the signer is `Spec.sign`, with its smallest counters; one key with a uniform public seed). Each row names the file that states the assumption and the way it enters a statement. The definitions stay where they are used: the oracle declaration with the oracles, the cost model with the experiment. The file defines only `signingBudget`, the one quantity of the list that is not part of another definition.
+
+- The signing budget is the plain premise `qs ≤ signingBudget mode` of `Statements.Bound`, `Statements.LowerOrder` and `Compression.BoundC`. There is no structure of signer hypotheses: it would have one field, and a reviewer of a statement would have to open it to read an inequality.
+- The smallest-counter rule and the per-key seed are not premises, because they are not conditions on $q$ or $q_s$. They are properties of the program that answers signing queries and of the way the key is drawn. A premise for them would need an experiment with an arbitrary signer or with several keys; the experiment with the specification's signer and one key is the smaller definition to review, and `Assumptions.lean` says what a deployment owes for it.
+- `signingBudget` is not in `Surface/Spec/Params.lean`: no function of the specification reads it, and the specification states it as a condition on the use of a key (spec section 5).
+
+**The security parameter.** `Surface.Statements.securityBits` is `8 * nodeBytes`, and the statement forms use `2 ^ securityBits`. It is defined with the statements and not with the parameters of the specification, because no function of the specification reads it. Proofs use its value through `ROM.securityBits_eq`.
+
+**Examples in `Surface/Oracle.lean`.** The file ends with the namespace `Oracle.Demo`: two oracle programs, a handler that answers from a fixed function, and three `example`s proven by `rfl` that show a call of the specification as one query and the results of the programs under the handler. They illustrate the docstring's account of VCVio, and no definition or statement uses them. They are the only proofs in `Surface/`.
 
 **Statements first.** Each release theorem is a `def` in `Surface/Statements.lean`, and the proof file proves `theorem custody_release : Statements.CustodyBound := …`. A reviewer reads the claim without opening a proof, and the claim cannot drift when the proof changes. `verify_refines` is the exception: its statement mentions the extracted Rust code, so it is the `def` `Refinement.VerifyRefines` in `Refinement/Refinement/Statement.lean` ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 

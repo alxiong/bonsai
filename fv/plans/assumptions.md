@@ -54,9 +54,22 @@ This declaration is B6 in its idealized form. Milestone S and its regular-mode e
 
 ## Hypotheses on signers and game semantics
 
-`Surface.SignerHyp mode qs` is the premise of the security statements about the signer. It is not a cryptographic assumption, and it has one field: the signing budget, $q_s \le 2^{21}$ for regular keys and $q_s \le 2^{28}$ for custody keys. A deployment must enforce the budget.
+`Surface/Assumptions.lean` lists everything that the release statements on security assume, each with the file that states it and the way it enters a statement:
 
-Two further conditions hold in the experiment by construction, so they are not fields:
+| Assumption | Kind | Stated in |
+| --- | --- | --- |
+| A-ROM, the four BLAKE2 primitives as random oracles | model: the handler of `Games.advantage` | `Surface/Oracle.lean` |
+| B6-C, the two compression functions as random functions, in place of A-ROM | model: the handler of `Compression.advantage`, for `CustodyBoundC` and `RegularBoundC` only | `Surface/Compression.lean` |
+| at most $q$ hash queries and $q_s$ signing queries | premise `Adversary.QueryBound A q qs` | `Surface/Games.lean` |
+| the signing budget | premise `qs ≤ signingBudget mode` | `Surface/Assumptions.lean` |
+| the smallest qualifying counter | by construction of `Games.experiment` | `Surface/Games.lean` |
+| one public seed per key, one key | by construction of `Games.experiment` | `Surface/Games.lean` |
+
+A release theorem has no hypotheses of its own ([CI](review-guide.md#ci), check 2), so this list is complete: what a release theorem assumes is what the definitions in its statement say.
+
+The premise of the security statements about the signer is `qs ≤ Surface.signingBudget mode`: the signing budget, $q_s \le 2^{21}$ for regular keys and $q_s \le 2^{28}$ for custody keys. It is not a cryptographic assumption. A deployment must enforce the budget. The premise is written out in `Statements.Bound`, `Statements.LowerOrder` and `Compression.BoundC`; there is no structure of signer hypotheses, since the budget is the only one.
+
+Two further conditions hold in the experiment by construction, so they are not premises:
 
 - **Smallest qualifying counter** (gives OTS2, D2's one query per address, and D14's DIST). The experiment's signing oracle is `Surface.Spec.sign`, which takes the smallest qualifying counter for the randomizer and for each one-time key. A deployed signer has the property when it computes `Surface.Spec.sign`: for the Rust signer this is the refinement of RB-SIGN ([refinement with Aeneas](rust-refinement.md#refinement-with-aeneas)).
 - **One public seed per key** (single-key statement, O1). The experiment has one key and samples its public seed S uniformly and independently of K. A deployment must give each key a fresh uniform S.
@@ -68,6 +81,6 @@ The experiment `Surface.Games.experiment mode A` (`Surface/Games.lean`) is singl
 - The adversary outputs a message and a signature as byte strings. It wins if the byte-level `verify` accepts them under the public key and the message was never submitted to the signing oracle, including queries answered with `none`.
 - Key generation, signing, the adversary and the final verification query the same hash oracles. `Surface.Games.advantage` answers them with VCVio's lazily sampled random oracle, starting from an empty table.
 
-`Adversary.QueryBound A q qs` is the cost model of [goals.md](goals.md): on every execution path, the adversary followed by the verification of its output makes at most $q$ hash queries, repeated queries counted each time, and the adversary makes at most $q_s$ signing queries. Hashes made by key generation and by the signing oracle are not counted.
+`Adversary.QueryBound A q qs` is the cost model of [goals.md](goals.md): on every execution path, the adversary followed by the verification of its output makes at most $q$ hash queries, repeated queries counted each time, and the adversary makes at most $q_s$ signing queries. Hashes made by key generation and by the signing oracle are not counted. Counting the verification in $q$ is the standard convention of random-oracle proofs, and an adversary that does not verify its output is covered with $q + 656$ in place of $q$ ([the convention on $q$](goals.md#security-level)).
 
 Exhausted searches are part of the game rather than a hypothesis. The specification (spec section 5) ends signing without a signature when a counter search is exhausted, so `Surface.Spec.sign` returns `none`. In the experiment, a signing query that returns `none` answers the adversary with failure. $\eta$ receives its exhaustion term from the residual event "honest search exhausted" of the extraction (`Bonsai.ResidualKind.searchExhausted`): the adversary wins and an honest counter search of a one-time key on the path of its forgery is exhausted. In the direct finish this event has probability at most $2^{-1496310}$ in both key modes (PROB2, `ROM.prEvent_residualWin_searchExhausted_le`). The bound of the hidden inputs adds the same term once more (`ROM.prEvent_hiddenWin_le`). That a signing query of a custody key returns `none` is bounded separately, with the same bound (`ROM.prEvent_signed_none_le_of_custody`). The randomizer search of a regular key as a sequential search is not proven, and the EU-CMA bound does not need it: a signing query answered with `none` is not an event of the extraction.
