@@ -14,9 +14,28 @@ public seed `S : Node` and the `Mode`. `deriveSeeds` gives SK.seed and SK.prf, a
 (`Keys.lean`) holds them with `S` and the mode: everything that a node of the key is computed
 from. `keyGen` adds `PK.root`, the root of the top tree.
 
-The nodes of a key are defined with their components: the one-time secrets and public keys in
-`Wots.lean` (items 1 and 2), and the trees with their authentication paths in `Xmss.lean`
-(item 3). Signing uses the same definitions for the trees it builds.
+The steps of spec section 4, with the function of each:
+
+- the seeds: `deriveSeeds` hashes the parameter block P once (`Hashes.paramHash`), then derives
+  SK.seed with role byte 0 and SK.prf with role byte 1 (`MasterKey.skSeed`, `MasterKey.skPrf` in
+  `Hash.lean`): BLAKE2b-512 keyed by all 40 bytes of K, over the key label, the mode byte, the
+  role byte and BLAKE2b-512(P), truncated to 20 bytes;
+- items 1 and 2, the one-time secrets and public keys: `otsSecret` and `otsLeaf` (`Wots.lean`);
+- item 3, the top tree: `xmssRoot` of layer 2, tree 0 (`Xmss.lean`). A custody key builds all
+  65,536 leaves; a regular key builds leaves 0 to 511 and derives the seven right siblings at
+  heights 9 to 15 from SK.prf;
+- item 4, the public key `S || PK.root`: `SecretKey.publicKey` (`Keys.lean`).
+
+**Why the derivation has these inputs.** Both seeds depend on all of K, so changing either half
+of K changes every one-time key. The mode byte makes the keys of one K in the two modes
+unrelated. Hashing P binds every parameter that decides what a one-time key signs, so a retuned
+parameter set gives unrelated secrets rather than one-time keys that sign other nodes.
+
+The public seed S is an input, not derived here: spec section 4 requires a seed of its own for
+each key, uniform or derived from the wallet's secrets under a path that no other key uses. In
+the security games K and S are uniform and independent (`Surface/Games.lean`). The nodes of a
+key are defined with their components, and signing uses the same definitions for the trees it
+builds.
 -/
 
 namespace Surface.Spec

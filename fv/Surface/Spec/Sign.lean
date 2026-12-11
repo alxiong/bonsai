@@ -17,15 +17,32 @@ record, and `sign` is its signature. Each step is a function of the file of its 
 
 - step 1: `findRandomizer`, here, is the search `smallestCounter` (`Counter.lean`) for the first
   randomizer whose digest (`Digest.lean`) has a position that the key accepts (`acceptsPosition`
-  in `Pruning.lean`);
+  in `Pruning.lean`). A candidate is `randomizerCandidate`: R from SK.prf, the message and the
+  counter (`Hashes.randomizer`), then D and its position J. Custody accepts the first candidate,
+  and regular the first with a live position, about one in 512;
 - step 2: `forsSign` (`Fors.lean`) at the position J of the digest;
 - step 3: `xmssSign` (`Xmss.lean`) at each of the three layers. It signs the node with `otsSign`
   (`Wots.lean`), whose counter is the smallest-counter search `otsCounter` (OTS2 of
   `fv/plans/lemmas.md`). Each layer signs the root of the layer below, and takes its tree and
   its leaf from the tree number of the layer below.
 
+Signing is deterministic: the key and the message decide the signature.
+
+**Why `sign` returns an `Option`.** Spec section 5 says that exhausting a counter ends the
+operation without a signature. `sign` returns `none` when the randomizer search or a one-time
+counter search tries all 2^32 counters without success, and `some` of the signature otherwise.
+In the security games a signing query answered with `none` is a failure that the adversary sees,
+and its message still counts as queried (`Surface/Games.lean`). The Rust signer panics in that
+case instead, and its refinement theorems map the panic to `none`.
+
 `signedNode` is the node that the one-time key at a position signs (OTS1 of
-`fv/plans/lemmas.md`). `sign` does not use it.
+`fv/plans/lemmas.md`): the FORS public key at layer 0, the root of the tree below at layers 1 and
+2. It depends only on the seeds and the position, not on the message. `sign` does not use it; it
+states, for the proofs (`Bonsai/Ots.lean`) and the signer refinement, what each one-time key
+signs.
+
+Nothing here counts signatures: the signing budget of a key is a requirement on its operator
+(`Surface/SignerHyp.lean`).
 -/
 
 namespace Surface.Spec

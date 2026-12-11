@@ -8,13 +8,38 @@ The fields of a signature and of a public key, and their byte encodings.
 
 Plan: spec section 7; spec section 1.1 (the public key).
 
+The signer outputs bytes and the verifier reads bytes, and the security games give the adversary
+the encoded public key and accept a forgery as bytes. This file is the codec between those bytes
+and the structured values that `Sign.lean` and `Verify.lean` work on: spec section 7 in one file.
+
 `Signature.encode` writes the fields in order. `Signature.decode` reads each field at its offset
-in the table of spec section 7 and accepts exactly the byte strings of 7,812 bytes.
+in the table of spec section 7 and accepts exactly the byte strings of 7,812 bytes. There are no
+headers, length prefixes, optional fields or trailing bytes:
+
+| Bytes | Field | Lean |
+| --- | --- | --- |
+| 0–20 | Randomizer R | `R` |
+| 20–3980 | Eighteen FORS proofs of 220 bytes | `fors` |
+| 3980–5044 | Layer 0 counter and 53 chain values | `layer0.counter`, `layer0.chains` |
+| 5044–5204 | Layer 0 path, eight siblings | `layer0.path` |
+| 5204–6268 | Layer 1 counter and chain values | `layer1.counter`, `layer1.chains` |
+| 6268–6428 | Layer 1 path, eight siblings | `layer1.path` |
+| 6428–7492 | Layer 2 counter and chain values | `layer2.counter`, `layer2.chains` |
+| 7492–7812 | Layer 2 path, sixteen siblings | `layer2.path` |
+
+Offsets are zero-based and end-exclusive, and the offsets are `offsetR`, `offsetFors`,
+`offsetOts` and `offsetPath` of `Params.lean`. Every byte string of 7,812 bytes decodes to a
+signature, so `verify` decides validity on the decoded fields and rejects only other lengths at
+this step.
 
 The sizes of the fields are the parameters of `Params.lean`: `forsTrees` proofs with `forsHeight`
 siblings each, and `chains` chain values and `height layer` siblings in each layer. The parts of
 a signature are defined with their components, `ForsProof` in `Fors.lean` and `XmssSig` in
 `Xmss.lean`. This file defines `Signature` and the bytes of all three.
+
+The public key is `PublicKey` of `Hash.lean`, with its encoding `PublicKey.encode` there, since
+the digest hashes the encoded key. `PublicKey.decode`, here, accepts exactly the byte strings of
+40 bytes: the public seed `S`, then `PK.root`.
 
 `Signature.counters` and `Signature.omittedSiblings` select fields that the test vectors record.
 

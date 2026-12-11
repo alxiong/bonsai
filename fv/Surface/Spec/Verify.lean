@@ -21,6 +21,13 @@ on the decoded fields. Each step is a function of the file of its component:
   key with `otsPublicKeyFromSig` (`Wots.lean`) and folds the authentication path into it with
   `rootFromPath` (`Merkle.lean`);
 - step 5: the comparison with `PK.root`, in `verifySignature`.
+
+The verifier accepts any qualifying counter and any randomizer, and does not apply the live
+positions of a regular key: the smallest-counter rule and the pruning are signer-side.
+
+`Surface.Spec.Concrete.verify` is this function at BLAKE2. The statement `VerifyRefines`
+(`fv/Refinement/Refinement/Statement.lean`) says that the Rust verifier returns its value on all
+inputs, and the security games accept a forgery when `verify` does (`Surface/Games.lean`).
 -/
 
 namespace Surface.Spec
