@@ -497,7 +497,7 @@ def smallest (accept : UInt32 → Bool) : Option UInt32 :=
 /-! ## Bonsai: the keyed functions (D9) -/
 
 /-- **A-PRF-K.** BLAKE2b-512 keyed by the 40-byte secret K. -/
-def prfK (H : Hashes Id) : PRFScheme (Vector UInt8 40) Bytes (Vector UInt8 64) where
+def prfK (H : Hashes Id) : PRFScheme (Vector UInt8 40) Bytes Digest512 where
   keygen := $ᵗ Vector UInt8 40
   eval K input := (H.query (.blake2bKey40 K input)).run
 
@@ -509,22 +509,23 @@ def prfSeed (H : Hashes Id) : PRFScheme Node (Node × Address) Node where
 
 /-- **A-PRF-MSG and A-PRF-SIB.** BLAKE2b-512 keyed by the 20-byte secret SK.prf, for the
 randomizer candidates and for the derived siblings. -/
-def prfPrf (H : Hashes Id) : PRFScheme Node Bytes (Vector UInt8 64) where
+def prfPrf (H : Hashes Id) : PRFScheme Node Bytes Digest512 where
   keygen := $ᵗ Node
   eval skPrf input := (H.query (.blake2bKey20 skPrf input)).run
 
 /-! ## Bonsai: ITSR (D10) -/
 
 /-- The digest D(I(·)) of a randomizer, a public key and a message. -/
-def digest (H : Hashes Id) (R : Node) (pk : PublicKey) (M : Bytes) : Vector UInt8 64 :=
+def digest (H : Hashes Id) (R : Node) (pk : PublicKey) (M : Bytes) : Digest512 :=
   (messageDigest H R pk M).run
 
 /-- `Covered D Ds`: the position of the digest `D` and, in each of the eighteen FORS trees, its
 index are those of some digest of `Ds` with the same position. -/
-def Covered (D : Vector UInt8 64) (Ds : List (Vector UInt8 64)) : Prop :=
-  ∀ t : Fin 18, ∃ D' ∈ Ds, positionJ D' = positionJ D ∧ (forsIndices D')[t] = (forsIndices D)[t]
+def Covered (D : Digest512) (Ds : List Digest512) : Prop :=
+  ∀ t : Fin forsTrees, ∃ D' ∈ Ds,
+    positionJ D' = positionJ D ∧ (forsIndices D')[t] = (forsIndices D)[t]
 
-instance (D : Vector UInt8 64) (Ds : List (Vector UInt8 64)) : Decidable (Covered D Ds) := by
+instance (D : Digest512) (Ds : List Digest512) : Decidable (Covered D Ds) := by
   unfold Covered
   infer_instance
 
@@ -555,7 +556,8 @@ def itsr (H : Hashes Id) (mode : Mode)
   let (out, log) ← (simulateQ ((QueryImpl.ofLift unifSpec ProbComp).liftTarget
     (StateT (List (Node × PublicKey × Bytes)) ProbComp) + itsrOracle H mode) adv).run []
   return decide (out ∉ log ∧
-    Covered (digest H out.1 out.2.1 out.2.2) (log.map fun (e : Node × PublicKey × Bytes) => digest H e.1 e.2.1 e.2.2))
+    Covered (digest H out.1 out.2.1 out.2.2)
+      (log.map fun (e : Node × PublicKey × Bytes) => digest H e.1 e.2.1 e.2.2))
 
 /-- The ITSR advantage. -/
 noncomputable def itsrAdvantage (H : Hashes Id) (mode : Mode)
