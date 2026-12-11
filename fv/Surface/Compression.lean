@@ -55,11 +55,22 @@ reads (`v[12]` and `v[13]` in section 3.2).
   `Statements.LowerOrder`.
 
 **Cost.** The cost `q` of an adversary is the number of its compression queries, including those
-of the verification of its output. A hash of the idealized model takes at least one compression,
-so `q` also bounds the number of hash queries that the adversary and the verification make when
-the hashes are composed. The signing oracle hashes the message of a query with BLAKE2b, about
-`|M| / 128` compressions per hash and up to `2^33` hashes per query, and these compressions are
-not counted in `q`. In the compression model two long signed messages can share a chaining value
+of the verification of its output: the convention of `Surface/Games.lean`, that the adversary
+has checked its forgery. A hash of the idealized model takes at least one compression, so `q`
+also bounds the number of hash queries that the adversary and the verification make when the
+hashes are composed.
+
+The verification has no constant cost in this model. Its first digest stage I hashes the
+`80 + |M|` bytes of the label, the randomizer, the public key and the message with BLAKE2b, one
+compression for each 128 bytes, so the compressions of a verification grow with the length of
+the forged message. In `Surface/Games.lean` an adversary that does not verify its output is
+covered by adding the constant 656 to its hash queries. Here the number to add depends on the
+message that the adversary outputs, and no constant `c₀` accounts for it. The cost therefore
+counts the verification, and the release statements have `c₀ = 0`.
+
+The signing oracle hashes the message of a query with BLAKE2b, about `|M| / 128` compressions
+per hash and up to `2^33` hashes per query, and these compressions are not counted in `q`. In
+the compression model two long signed messages can share a chaining value
 inside the signer's hashes, with a probability that grows with their length and that `q` and `qs`
 do not bound. So the cost model also bounds the messages of the signing queries: each has fewer
 than `2^64` bytes (`Adversary.QueryBound.signLength`). BLAKE2b itself accepts up to `2^128`

@@ -53,7 +53,10 @@ resources, `advantage ≤ c · (q + c₀) / 2^160 + η q qs`, and `η q qs ≤ 2
   `η` unconstrained, holds for every scheme (take `η = 1`), and so it is not a release
   statement.
 
-**The release theorems** (`Audit.lean`, each checked by `#release`). All have `c₀ = 0`:
+**The release theorems** (`Audit.lean`, each checked by `#release`). All have `c₀ = 0`, because
+the cost `q` counts the hash queries that verify the forgery (the convention of
+`Surface/Games.lean`, which also says how the bounds apply to an adversary that does not
+verify):
 
 | Theorem | Statement | `c` | `160 − log₂ c` |
 | --- | --- | --- | --- |
