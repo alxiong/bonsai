@@ -51,6 +51,10 @@ The assumption is a modelling choice, expressed by definitions. Nothing is postu
   `sign Hashes.oracle` and `verify Hashes.oracle` are the specification run against the oracles.
   They make no random choice of their own.
 
+These definitions use the library VCVio. The section "How to read the VCVio definitions" below
+explains its five notions that the security statements rest on: `OracleSpec`, `OracleComp`,
+`HasQuery`, `QueryImpl` and `simulateQ`.
+
 `Surface/Games.lean` answers the queries with a lazily sampled random oracle: each point gets a
 uniform answer, independent of all other points, the first time it is queried, and the same answer
 afterwards. The instances below are what this needs: equality of points is decidable (derived in
@@ -61,6 +65,76 @@ or `ROM/`, which CI checks (`fv/scripts/ci_checks.py`). The notions of `Surface/
 treat the hash as a function, and the statement `StandardModel` of `Surface/Statements.lean`
 answers the queries of this interface with a fixed hash family, so no random oracle appears in
 either.
+
+## How to read the VCVio definitions
+
+The oracles, and the programs that query them, are written with the library VCVio. Five of its
+definitions are enough to read this file, `Surface/Games.lean` and `Surface/Statements.lean`.
+The namespace `Oracle.Demo` at the end of this file has the examples below in compiled form.
+
+**`OracleSpec ι`: an oracle interface.** It is a type `ι` of queries and, for each query
+`t : ι`, the type of its answer. It says what can be asked and what kind of answer comes back,
+and nothing about how an answer is computed.
+
+- `hashSpec : OracleSpec Point` has the queries `Point` and the answer type `Point.Out`.
+- `spec₁ + spec₂` is the interface with the queries of both: `.inl t` is a query to `spec₁` and
+  `.inr t` a query to `spec₂`.
+- `unifSpec` is the interface of uniform sampling.
+
+**`OracleComp spec α`: a program with oracle access.** It may query the oracles of `spec`, and
+it returns a value of type `α`. A program is one of two things:
+
+- a result, `pure x`; or
+- a query together with a continuation, which is a function from the answer of the query to the
+  rest of the program.
+
+The continuation receives the answer, so the program may use it to decide what to ask next, and
+the whole program returns an `α`. A program fixes the questions and not the answers: it is a
+tree with one branch for each possible answer of each query. In `do` notation a line
+`let y ← …query…` is a query, and the lines after it are its continuation. `ProbComp α` is
+`OracleComp unifSpec α`, a program whose only queries are uniform samples.
+
+```lean
+def checkDigest (input : Bytes) (expected : Node) : OracleComp hashSpec Bool := do
+  let digest ← HasQuery.query (spec := hashSpec) (.blake2s input)
+  return decide (digest = expected)
+```
+
+`Demo.checkDigest` asks for BLAKE2s of `input` and returns whether the answer is `expected`.
+`Demo.hashTwice` makes a second query whose input is the answer to the first.
+
+**`HasQuery spec m`: the monad `m` can query `spec`.** `HasQuery.query t` is the program in `m`
+that asks `t` and returns the answer. `OracleComp spec` has it, and so does `OracleComp` of a
+sum of interfaces that contains `spec`. The specification is generic in the monad `m` of its
+hash family `Hashes m`, and this is how it becomes an oracle program:
+
+- with `m = OracleComp hashSpec`, the family `Hashes.oracle` makes each evaluation of a primitive
+  one query, so `H.F S A X` is the single query at the point `(Call.F S A X).point`;
+- `verify Hashes.oracle pk M sig` is then a program of type `OracleComp hashSpec Bool`, with one
+  query for each hash of the verification.
+
+**`QueryImpl spec m`: a handler.** It answers each query `t` of `spec` by a computation in the
+monad `m` that returns an answer of the type of `t`.
+
+**`simulateQ impl prog`: run a program with a handler.** It replaces each query of `prog` by the
+handler's computation, passes the answer to the continuation, and so on to the result. What
+comes out is a computation in `m` that makes no query to `spec`. The handler is the model in
+which the program runs:
+
+- **A fixed function**, in the monad `Id`. Every query is answered by a function that is chosen
+  before the program runs. This is the standard model. `Statements.tableOf H` answers the point
+  `p` with the value of the hash family `H` at `p`. `Demo.fixed answer` is such a handler, and
+  the two examples of `Demo` compute the results of `checkDigest` and `hashTwice` under it.
+- **The lazily sampled random oracle** `hashSpec.romImpl`, in the monad
+  `StateT hashSpec.QueryCache ProbComp`. Its state is the table of the answers given so far. A
+  query at a point of the table is answered from the table. A query at a new point is answered
+  with a fresh uniform sample, which is added to the table. A uniform sample of the program is
+  passed on unchanged. `Games.advantage` runs the experiment with this handler from the empty
+  table.
+
+The same program can therefore be run in both models, and the statements differ only in the
+handler: `Games.advantage` (random oracle) and `Statements.advantageAt` (fixed hash family) run
+the one experiment `Games.experiment`.
 -/
 
 open OracleSpec OracleComp
@@ -88,5 +162,50 @@ end Oracle
 evaluation of a primitive is one query at the corresponding point. -/
 def Spec.Hashes.oracle {m : Type → Type} [HasQuery Oracle.hashSpec m] : Hashes m where
   query point := HasQuery.query (spec := Oracle.hashSpec) point
+
+/-! ## Examples
+
+Two programs, a handler, and the results of running the programs with the handler. Nothing
+outside this section uses them. -/
+
+namespace Oracle.Demo
+
+/-- A program with one query: ask for BLAKE2s of `input`, and return whether the answer is
+`expected`. -/
+def checkDigest (input : Bytes) (expected : Node) : OracleComp hashSpec Bool := do
+  let digest ← HasQuery.query (spec := hashSpec) (.blake2s input)
+  return decide (digest = expected)
+
+/-- A program whose second query depends on the answer to the first: BLAKE2s of `input`, then
+BLAKE2s of that answer. -/
+def hashTwice (input : Bytes) : OracleComp hashSpec Node := do
+  let first ← HasQuery.query (spec := hashSpec) (.blake2s input)
+  HasQuery.query (spec := hashSpec) (.blake2s first.toArray)
+
+/-- With `Hashes.oracle`, the call `F S A X` is one query, at the point of the call. -/
+example (S : Node) (A : Address) (X : Node) :
+    (Hashes.oracle (m := OracleComp hashSpec)).F S A X =
+      HasQuery.query (spec := hashSpec) (Call.F S A X).point :=
+  rfl
+
+/-- The handler that answers every query with the value of the fixed function `answer`. -/
+def fixed (answer : (point : Point) → point.Out) : QueryImpl hashSpec Id :=
+  ⟨fun point => pure (answer point)⟩
+
+/-- `checkDigest` run with the handler `fixed answer`: the query is replaced by the value of
+`answer`, and the result is the comparison of that value with `expected`. -/
+example (answer : (point : Point) → point.Out) (input : Bytes) (expected : Node) :
+    (simulateQ (fixed answer) (checkDigest input expected)).run =
+      decide (answer (.blake2s input) = expected) :=
+  rfl
+
+/-- `hashTwice` run with the handler `fixed answer`: the answer to the first query is the input
+of the second. -/
+example (answer : (point : Point) → point.Out) (input : Bytes) :
+    (simulateQ (fixed answer) (hashTwice input)).run =
+      answer (.blake2s (answer (.blake2s input)).toArray) :=
+  rfl
+
+end Oracle.Demo
 
 end Surface
