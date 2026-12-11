@@ -42,7 +42,7 @@ states, for the proofs (`Bonsai/Ots.lean`) and the signer refinement, what each 
 signs.
 
 Nothing here counts signatures: the signing budget of a key is a requirement on its operator
-(`Surface/SignerHyp.lean`).
+(`Surface/Assumptions.lean`).
 -/
 
 namespace Surface.Spec

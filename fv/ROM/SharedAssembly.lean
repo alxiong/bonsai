@@ -57,11 +57,11 @@ of cost at most `q` with at most `qs ≤ 2^28` signing queries, the EU-CMA advan
 The events of a win are grouped into five: the target hits with the guessed randomizers, the
 hidden inputs, an exhausted search, a query keyed by SK.prf, and the other events of a covered
 digest. -/
-theorem sharedBound_custody (hs : SignerHyp .custody qs) (hA : A.QueryBound q qs) :
+theorem sharedBound_custody (hs : qs ≤ signingBudget .custody) (hA : A.QueryBound q qs) :
     advantage .custody A ≤ q / 2 ^ 160 + (q / 2 ^ 160 + q / 2 ^ 320 + 1 / 2 ^ exhaustionBits) +
       1 / 2 ^ exhaustionBits + (q / 2 ^ 160 + q / 2 ^ 320) +
       (q / 2 ^ 163 + ((qs * q : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513)) := by
-  have hqs : qs ≤ 2 ^ 28 := hs.budget
+  have hqs : qs ≤ 2 ^ 28 := hs
   -- the five bounds, on the run with a query log
   have hJ := prEvent_targetWin_or_guess_le hA
   have hH := prEvent_hiddenWin_le hA .custody
@@ -104,12 +104,12 @@ EU-CMA advantage is at most
 two 512-bit terms. The events of a win are grouped into five: the target hits with the accepted
 randomizers, the hidden inputs, an exhausted search, a query keyed by SK.prf, and the other
 events of a covered digest. -/
-theorem sharedBound_regular (hs : SignerHyp .regular qs) (hA : A.QueryBound q qs)
+theorem sharedBound_regular (hs : qs ≤ signingBudget .regular) (hA : A.QueryBound q qs)
     (hlt : q + 2 ^ 32 < 2 ^ 160) :
     advantage .regular A ≤ Coverage.guessBound q +
       (q / 2 ^ 160 + q / 2 ^ 320 + 1 / 2 ^ exhaustionBits) + 1 / 2 ^ exhaustionBits +
       (q / 2 ^ 160 + q / 2 ^ 320) + (q / 2 ^ 162 + Coverage.regularCoverEta q qs) := by
-  have hqs : qs ≤ 2 ^ 21 := hs.budget
+  have hqs : qs ≤ 2 ^ 21 := hs
   have hJ := prEvent_targetWin_or_badAt_le hA hlt
   have hH := prEvent_hiddenWin_le hA .regular
   have hX := prEvent_residualWin_searchExhausted_le .regular A
@@ -187,7 +187,7 @@ which counts `2^-160`. -/
 theorem custodyBoundShared : Statements.CustodyBound (25 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ exhaustionBits + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs =>
-    Numerics.Num3.custody_eta_le hq hs.budget le_exhaustionBits⟩
+    Numerics.Num3.custody_eta_le hq hs le_exhaustionBits⟩
   refine (sharedBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
   rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.shared_custody_linear_eq, Nat.mul_comm qs q]
@@ -222,7 +222,7 @@ theorem regularBoundShared : Statements.RegularBound (59 / 16 + 2 / 2 ^ 160) 0 f
       exact (prEvent_le_one _).trans ((one_le_shared_regular hq).trans le_self_add)
   · beta_reduce
     rw [add_assoc]
-    exact Numerics.Num3.regular_eta_le le_exhaustionBits (Coverage.regularCoverEta_le hq hs.budget)
+    exact Numerics.Num3.regular_eta_le le_exhaustionBits (Coverage.regularCoverEta_le hq hs)
 
 end Constants
 

@@ -66,8 +66,9 @@ Plan: `fv/plans/review-guide.md` (CI); `fv/plans/layout.md` (statements first, a
     `BoundC` without `LowerOrder` hold for every scheme with `η = 1`, and with an infinite
     constant;
   - (b) `thm` has no hypotheses of its own: it has no universe parameters and its declared type
-    is not a `∀` or an implication. The premises of a release statement, such as `SignerHyp`, are
-    inside the `Surface.Statements` definition;
+    is not a `∀` or an implication. The premises of a release statement, the signing budget
+    and the adversary's resources, are inside the `Surface.Statements` definition, and
+    `Surface/Assumptions.lean` lists everything that a release statement assumes;
   - (c) every axiom that `thm` depends on (`Lean.collectAxioms`) is `propext`,
     `Classical.choice` or `Quot.sound`. This excludes `sorryAx`, every `axiom` of the project,
     and the auxiliary axioms that `native_decide` adds in Lean v4.36

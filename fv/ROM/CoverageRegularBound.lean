@@ -539,7 +539,7 @@ open Coverage in
 theorem coverageBound_regular_sharp :
     CoverageBound .regular Coverage.regularCoverBoundSharp := by
   intro A q qs hs hA
-  have hqs : qs ≤ 2 ^ 21 := hs.budget
+  have hqs : qs ≤ 2 ^ 21 := hs
   by_cases hlt : q + 2 ^ 32 < 2 ^ 160
   swap
   · -- the sharp bound is infinite

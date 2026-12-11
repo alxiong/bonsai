@@ -269,11 +269,11 @@ open NNReal in
 /-- The EU-CMA bound in the compression model for a key of mode `mode`. For every adversary of
 cost at most `q` (`Adversary.QueryBound`: compression queries, including the verification of its
 output) that makes at most `qs` signing queries, with `qs` within the signing budget
-(`SignerHyp`),
+(`signingBudget`),
 
   advantage ≤ c · (q + c₀) / 2^160 + η q qs. -/
 def BoundC (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
 
 open NNReal in

@@ -769,7 +769,7 @@ simulated adversary in the idealized model plus `lossC q qs`. This is the statem
 for B6-C (`fv/plans/stretch-b6.md`): the per-role statements in the experiment, the loss of G
 (`prEvent_digitCollision_le`) and the BLAKE2b term. -/
 def Simulates (mode : Mode) : Prop :=
-  ∀ (A : Compression.Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Compression.Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     Compression.advantage mode A ≤ Games.advantage mode (simAdversary A) + lossC q qs
 
 /-- The simulation bound gives the simulation statement of `ROM/B6CTransfer.lean`, with the

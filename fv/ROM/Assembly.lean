@@ -81,7 +81,7 @@ bounds of the six events of `win_cases`, added. The terms linear in `q` are not 
 constant here; `custodyBound` and `regularBound` do that with the coverage bound of each key
 mode. -/
 @[roadmap "DIRECT"]
-theorem bound_of_coverage (h : CoverageBound mode bCover) (hs : SignerHyp mode qs)
+theorem bound_of_coverage (h : CoverageBound mode bCover) (hs : qs ≤ signingBudget mode)
     (hA : A.QueryBound q qs) :
     advantage mode A ≤ 3 * q / 2 ^ 160 + q / 2 ^ 320 + 2 / 2 ^ exhaustionBits +
       siblingBound mode q + bCover q qs := by
@@ -112,7 +112,7 @@ hidden inputs and `17/8` for FORS coverage. The hidden inputs and FORS coverage 
 theorem custodyBound : Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs =>
     2 / 2 ^ exhaustionBits + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs =>
-    Numerics.Num3.custody_eta_le hq hs.budget le_exhaustionBits⟩
+    Numerics.Num3.custody_eta_le hq hs le_exhaustionBits⟩
   refine (bound_of_coverage coverageBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
   rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.custody_linear_eq,
@@ -138,6 +138,6 @@ theorem regularBound : Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q 
     ring
   · beta_reduce
     rw [add_assoc]
-    exact Numerics.Num3.regular_eta_le le_exhaustionBits (Coverage.regularCoverEta_le hq hs.budget)
+    exact Numerics.Num3.regular_eta_le le_exhaustionBits (Coverage.regularCoverEta_le hq hs)
 
 end ROM

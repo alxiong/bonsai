@@ -1,5 +1,5 @@
 import Surface.Games
-import Surface.SignerHyp
+import Surface.Assumptions
 
 /-!
 # Statements
@@ -28,8 +28,8 @@ change when the values do.
 **The security claim.** The experiment is single-key EU-CMA at the byte level in the random-oracle
 model (`Surface/Games.lean`, `Surface/Oracle.lean`). An adversary's cost `q` is its number of
 hash queries, repeated ones included, together with those that verify its forgery, and `qs` is
-its number of signing queries, within the signing budget of the mode (`Surface/SignerHyp.lean`:
-`2^21` regular, `2^28` custody). The claim is that the advantage is at most `c · q / 2^160` up to
+its number of signing queries, within the signing budget of the mode (`signingBudget` in
+`Surface/Assumptions.lean`: `2^21` regular, `2^28` custody). The claim is that the advantage is at most `c · q / 2^160` up to
 a lower-order term: a forger that succeeds with probability close to 1 needs about `2^160 / c`
 hash queries, so the key mode has a security level of `160 − log₂ c` bits, against the 160-bit
 target of the specification.
@@ -103,19 +103,20 @@ open Spec Games
 
 /-- The EU-CMA bound for a key of mode `mode`. For every adversary of cost at most `q`
 (`Adversary.QueryBound`: hash queries, including the verification of its output) that makes at
-most `qs` signing queries, with `qs` within the signing budget (`SignerHyp`),
+most `qs` signing queries, with `qs` within the signing budget (`signingBudget`),
 
   advantage ≤ c · (q + c₀) / 2^160 + η q qs.
 
-The premises are the adversary's resources and `SignerHyp`, and nothing else. -/
+The premises are the signing budget and the adversary's resources, and nothing else
+(`Surface/Assumptions.lean` lists everything that the statement assumes). -/
 def Bound (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
 
 /-- The lower-order term `η` is at most `2^-160` for up to `2^160` hash queries and every number
 of signing queries within the budget. -/
 def LowerOrder (mode : Mode) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ q qs : ℕ, q ≤ 2 ^ 160 → SignerHyp mode qs → η q qs ≤ 1 / 2 ^ 160
+  ∀ q qs : ℕ, q ≤ 2 ^ 160 → qs ≤ signingBudget mode → η q qs ≤ 1 / 2 ^ 160
 
 /-- A key of mode `mode` has security level `160 − log₂ c` (`fv/plans/goals.md`): the bound holds
 with finite constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/

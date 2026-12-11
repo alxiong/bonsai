@@ -26,7 +26,7 @@ globs = ["Surface.Spec.+", "Surface.Blake2"]
 name = "BonsaiProofs"
 allowNonModules = true
 globs = [
-  "Surface.Games", "Surface.Notions", "Surface.Oracle", "Surface.SignerHyp", "Surface.Statements",
+  "Surface.Games", "Surface.Notions", "Surface.Oracle", "Surface.Assumptions", "Surface.Statements",
   "Surface.Compression", "Roadmap.+", "Bonsai.+", "ROM.+", "Numerics.+", "Audit",
 ]
 

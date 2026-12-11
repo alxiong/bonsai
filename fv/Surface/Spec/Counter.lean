@@ -19,7 +19,7 @@ signatures pass through it (OTS2: `otsCounter_eq_some` and `signDetail_release_u
 forged in about 2^62 hash trials (median). For the randomizer, the first accepted counter makes
 signing deterministic. The upward search from 0 is part of the definition, so every signer that
 computes `sign` follows the rule, and so does the signing oracle of the security games, which is
-`sign` (`Surface/SignerHyp.lean`).
+`sign` (`Surface/Assumptions.lean`).
 
 **Exhaustion.** `smallestCounter` tries the counters 0 to 2^32 − 1 (`searchFrom` with fuel
 2^32) and gives `none` if none is accepted. Spec section 5 ends signing without a signature in

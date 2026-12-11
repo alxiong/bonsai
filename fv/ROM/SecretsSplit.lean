@@ -1,6 +1,6 @@
 import ROM.Direct
 import Bonsai.Revealed
-import Surface.SignerHyp
+import Surface.Assumptions
 
 /-!
 # The residual event `secretsHonest` on the run: coverage or an unrevealed secret
@@ -85,7 +85,7 @@ theorem coveredWin_or_unrevealedWin {z : Transcript × OwnedCache Owner hashSpec
 cost at most `q` with at most `qs` signing queries within the budget of the mode, the probability
 that it wins the run of the direct finish with a covered digest is at most `b q qs`. -/
 def CoverageBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     Pr{let z ← directRun mode A}[CoveredWin z] ≤ b q qs
 
 end ROM

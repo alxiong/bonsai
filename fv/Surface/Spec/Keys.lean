@@ -31,7 +31,7 @@ Where the other key types live:
   mode.
 
 The public seed S is in both the public key and the seeds: it starts every input of F, H and T
-and enters every digit hash. Each key must have a seed of its own (`Surface/SignerHyp.lean`).
+and enters every digit hash. Each key must have a seed of its own (`Surface/Assumptions.lean`).
 -/
 
 namespace Surface.Spec

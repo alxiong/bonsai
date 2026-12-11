@@ -280,7 +280,7 @@ queries within the budget of the mode, the probability that a hash query of the 
 final verification is at the point of an honest chain step below the honest digit is at most
 `b q qs`. -/
 def HiddenChainBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     Pr{let z ← directRunQ mode A}[HiddenChainQueried z] ≤ b q qs
 
 /-- **The statement on unrevealed FORS secrets** (RB-R2; proven, `ROM.unrevealedQueryBound`), on the
@@ -289,7 +289,7 @@ with at most `qs` signing queries within the budget of the mode, the probability
 of the adversary or of the final verification is at the point of the honest leaf call of an
 unrevealed FORS secret is at most `b q qs`. -/
 def UnrevealedQueryBound (mode : Mode) (b : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     Pr{let z ← directRunQ mode A}[UnrevealedSecretQueried z] ≤ b q qs
 
 /-- An event of the run of the direct finish, as an event of the run with a query log. -/

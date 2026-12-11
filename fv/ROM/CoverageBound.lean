@@ -836,7 +836,7 @@ direct finish of a custody key with a covered digest is at most
 @[roadmap "B3"]
 theorem coverageBound_custody : CoverageBound .custody Coverage.custodyCoverBound := by
   intro A q qs hs hA
-  have hqs : qs ≤ 2 ^ 28 := hs.budget
+  have hqs : qs ≤ 2 ^ 28 := hs
   rw [prEvent_directRun_eq]
   -- the four events of the final state, after the sampling of `K` and `S`
   have hbody : Pr{let z ← directRun .custody A}[

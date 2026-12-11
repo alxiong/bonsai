@@ -21,7 +21,7 @@ eighteen roots, and the one-time key of layer 0 at the same position signs it.
 
 A signature reveals secrets, so an instance is safe only for a few signatures: a forger needs a
 fresh digest whose eighteen leaves are all revealed already. This is why each key has a signing
-budget (`Surface/SignerHyp.lean`) and why the security statements bound FORS coverage.
+budget (`Surface/Assumptions.lean`) and why the security statements bound FORS coverage.
 
 - **Indices.** The indices of FORS nodes count across all eighteen trees: the node at height `j`
   and position `i` of tree `t` has index `t·2^(10−j) + i`. So the leaf that the FORS index

@@ -40,7 +40,7 @@ open Surface Surface.Spec
 queries within the budget, there is an adversary `A'` of the idealized model, of cost `q` with
 `qs` signing queries, whose advantage is at least that of `A` minus `loss q qs`. -/
 def Simulation (mode : Mode) (loss : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Compression.Adversary) (q qs : ℕ), SignerHyp mode qs → A.QueryBound q qs →
+  ∀ (A : Compression.Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
     ∃ A' : Games.Adversary, A'.QueryBound q qs ∧
       Compression.advantage mode A ≤ Games.advantage mode A' + loss q qs
 
@@ -149,7 +149,7 @@ theorem custodyBoundC_of_simulation (hS : Simulation .custody lossC) :
       2 / 2 ^ exhaustionBits + (q * qs : ℕ) / 2 ^ 512 + ((q + qs) ^ 2 : ℕ) / 2 ^ 513 +
         lossC q qs :=
   ⟨boundC_of_simulation custodyBoundPrf.1 hS, fun _ _ hq hs =>
-    custody_eta_lossC_le hq hs.budget le_exhaustionBits⟩
+    custody_eta_lossC_le hq hs le_exhaustionBits⟩
 
 /-- **Regular keys in the compression model**, from a simulation with loss `lossC`: the statement
 of `regular_release_shared_prf` with `lossC` added to `η`. -/
@@ -160,7 +160,7 @@ theorem regularBoundC_of_simulation (hS : Simulation .regular lossC) :
   ⟨boundC_of_simulation regularBoundPrf.1 hS, fun _ _ hq hs => by
     beta_reduce
     rw [add_assoc (2 / 2 ^ exhaustionBits)]
-    exact regular_eta_lossC_le hq hs.budget le_exhaustionBits
-      (Coverage.regularCoverEta_le hq hs.budget)⟩
+    exact regular_eta_lossC_le hq hs le_exhaustionBits
+      (Coverage.regularCoverEta_le hq hs)⟩
 
 end ROM.B6C

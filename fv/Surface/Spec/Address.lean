@@ -17,7 +17,7 @@ therefore hash different inputs, and the security argument treats every node of 
 target of its own. The encoding is injective (ENC1: `address_encode_injective` in
 `Bonsai/Enc.lean`). The address does not name the key: two keys under one public seed hash with
 the same function at every address, which is why each key needs a seed of its own
-(`Surface/SignerHyp.lean`).
+(`Surface/Assumptions.lean`).
 
 An address is 22 bytes: the layer (1 byte), the tree number (8 bytes, big-endian), the type
 (1 byte), then the words a, b and c (4 bytes each, big-endian). Unused words are zero. The seven
