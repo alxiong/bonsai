@@ -37,7 +37,7 @@ It is proven for the events that are bounded in the run of the direct finish its
 
 The rest is a research target, not a milestone. It depends on adaptive arguments that no source states for this construction. A generic-attack estimate gives $c \ge 1.93$ for every bound of this form, a security level of at most about 159.05 bits, and $c = 2$ is the floor of a bound on the union of the events ([generic-attack estimate (provisional)](proof-shared-budget.md#generic-attack-estimate-provisional)); the estimate is provisional.
 
-The goal is classical. With $n = 160$, generic quantum search reaches about $2^{80}$ (`docs/security.md`), and quantum bounds are out of scope.
+The goal is classical. With $n = 160$, generic quantum search reaches about $2^{80}$ (`docs/security.md`), and quantum bounds are out of the current scope; the compositional finish is the route to them.
 
 ## One game sequence, three finishes
 
@@ -66,7 +66,7 @@ In scope:
 Out of scope:
 
 - A FIPS 205 formalization. Bonsai changes the address encoding, the hash instantiation, the one-time signature, the message digest and the key derivation, so a FIPS 205 module would share little code with Bonsai.
-- QROM proofs. Quantum bounds enter only as hypotheses that cite the literature.
+- QROM proofs, for now. Quantum bounds enter only as hypotheses that cite the literature. A QROM statement is future work and is to be proven through the compositional finish: T6-B with quantum generic bounds for the notions.
 - Multi-key security.
 - Physical side channels (power, electromagnetic emission, fault injection).
 - The Ledger firmware, including `rounds.S`. It is checked by vectors and emulator runs only.

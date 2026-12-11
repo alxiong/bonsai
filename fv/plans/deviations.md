@@ -1001,3 +1001,11 @@ This log records where the implementation differs from the plan as written at co
 - **Implementation:** the docstring of `Surface/Oracle.lean` explains `OracleSpec`, `OracleComp`, `HasQuery`, `QueryImpl` and `simulateQ`, and the docstring of `Surface/Games.lean` reads the query interface of the adversary, the logged signing oracle, the definition of the advantage and `IsQueryBoundP`. `Surface/Oracle.lean` ends with the namespace `Oracle.Demo`: the programs `checkDigest` and `hashTwice`, the handler `fixed`, and three `example`s proven by `rfl`. No definition or statement uses them.
 - **Reason:** the security statements are written with VCVio, and a reviewer of the statements need not know the library. An example that the compiler checks cannot drift from the library as prose can. The three `example`s are the only proofs in `Surface/`; they are unnamed, so nothing can depend on them.
 - **Plan file updated:** yes, [layout.md](layout.md).
+
+## Scope: QROM is future work through the compositional finish
+
+- **Date:** 2026-12-11.
+- **Plan:** [goals.md](goals.md) listed QROM proofs as out of scope, with quantum bounds only as hypotheses that cite the literature.
+- **Implementation:** no proof changed. [goals.md](goals.md) and the docstring of `Surface/Statements.lean` now say that QROM proofs are outside the current scope and are future work through the compositional finish: T6-B, which is proven, with quantum generic bounds for the notions. The form `c · (q + c₀)` of the bound keeps `c₀` for that route.
+- **Reason:** the compositional finish was kept for the shape that carries over to quantum statements, and a QROM statement along it is the intended next step.
+- **Plan file updated:** yes, [goals.md](goals.md).

@@ -112,8 +112,8 @@ compositional  events        → reductions to notions, no oracle            →
   (`StandardModel`). A number needs generic bounds for the notions (T7-B, deferred); classically
   they would give `c = 153/8` (custody) and `81/4` (regular) with `c₀ = 1`, about 155.7 bits.
   The value of T6-B is its shape: the modular statement of the literature, for every hash family
-  that meets the notions, and the one that carries over to quantum statements, with the generic
-  bounds as hypotheses (QROM proofs are out of scope).
+  that meets the notions, and the one that carries over to quantum statements. A QROM statement
+  is future work along this route: T6-B with quantum generic bounds for the notions.
 
 The numbers of the release theorems are upper bounds on the advantage of a forger against a
 single key in the classical ROM; the best proven levels are about 158.91 bits (custody) and
