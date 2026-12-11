@@ -274,7 +274,7 @@ output) that makes at most `qs` signing queries, with `qs` within the signing bu
   advantage ≤ c · (q + c₀) / 2^160 + η q qs. -/
 def BoundC (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
-    advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
+    advantage mode A ≤ c * (q + c₀) / 2 ^ Statements.securityBits + η q qs
 
 open NNReal in
 /-- A key of mode `mode` has security level `160 − log₂ c` in the compression model: the bound

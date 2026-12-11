@@ -14,6 +14,7 @@ definitions here, or of `Surface/Compression.lean`, applied to explicit constant
 A reviewer reads the claim here and the constants in one line, without opening a proof, and the
 claim cannot drift when a proof changes.
 
+- `securityBits` is the security parameter, 160.
 - `Bound mode c c₀ η` is the EU-CMA bound of `fv/plans/goals.md` for a key mode, with the
   constants `c`, `c₀` and the lower-order term `η` as parameters.
 - `LowerOrder mode η` is the condition on `η`: at most `2^-160` up to `2^160` hash queries.
@@ -29,10 +30,16 @@ change when the values do.
 model (`Surface/Games.lean`, `Surface/Oracle.lean`). An adversary's cost `q` is its number of
 hash queries, repeated ones included, together with those that verify its forgery, and `qs` is
 its number of signing queries, within the signing budget of the mode (`signingBudget` in
-`Surface/Assumptions.lean`: `2^21` regular, `2^28` custody). The claim is that the advantage is at most `c · q / 2^160` up to
-a lower-order term: a forger that succeeds with probability close to 1 needs about `2^160 / c`
-hash queries, so the key mode has a security level of `160 − log₂ c` bits, against the 160-bit
-target of the specification.
+`Surface/Assumptions.lean`: `2^21` regular, `2^28` custody). The claim is that the advantage is
+at most `c · q / 2^160` up to a lower-order term: a forger that succeeds with probability close
+to 1 needs about `2^160 / c` hash queries, so the key mode has a security level of
+`160 − log₂ c` bits, against the 160-bit target of the specification.
+
+**The security parameter.** The number 160 is `securityBits = 8 · nodeBytes`, the bits of a
+node: one hash query hits a given node with probability `2^-160`. `Bound` and `LowerOrder` are
+written with `2 ^ securityBits`, and so is `BoundC` of `Surface/Compression.lean`. The
+docstrings write 160, and so do the constants of the release theorems, which are numerals: the
+summand `2/2^160` of `c` is the number that the proof reaches.
 
 **Reading a release statement.** `CustodyBound c c₀ η` says: for every adversary within the
 resources, `advantage ≤ c · (q + c₀) / 2^160 + η q qs`, and `η q qs ≤ 2^-160` whenever
@@ -101,22 +108,28 @@ open Spec Games
 
 /-! ## Security -/
 
+/-- The security parameter in bits: the bits of a node, `8 · 20 = 160`. The bounds are stated
+relative to `2 ^ securityBits`, the number of values of a node. -/
+def securityBits : ℕ := 8 * nodeBytes
+
 /-- The EU-CMA bound for a key of mode `mode`. For every adversary of cost at most `q`
 (`Adversary.QueryBound`: hash queries, including the verification of its output) that makes at
 most `qs` signing queries, with `qs` within the signing budget (`signingBudget`),
 
-  advantage ≤ c · (q + c₀) / 2^160 + η q qs.
+  advantage ≤ c · (q + c₀) / 2^160 + η q qs,
+
+where `2^160` is `2 ^ securityBits`.
 
 The premises are the signing budget and the adversary's resources, and nothing else
 (`Surface/Assumptions.lean` lists everything that the statement assumes). -/
 def Bound (mode : Mode) (c c₀ : ℝ≥0∞) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
   ∀ (A : Adversary) (q qs : ℕ), qs ≤ signingBudget mode → A.QueryBound q qs →
-    advantage mode A ≤ c * (q + c₀) / 2 ^ 160 + η q qs
+    advantage mode A ≤ c * (q + c₀) / 2 ^ securityBits + η q qs
 
 /-- The lower-order term `η` is at most `2^-160` for up to `2^160` hash queries and every number
-of signing queries within the budget. -/
+of signing queries within the budget, with 160 written as `securityBits`. -/
 def LowerOrder (mode : Mode) (η : ℕ → ℕ → ℝ≥0∞) : Prop :=
-  ∀ q qs : ℕ, q ≤ 2 ^ 160 → qs ≤ signingBudget mode → η q qs ≤ 1 / 2 ^ 160
+  ∀ q qs : ℕ, q ≤ 2 ^ securityBits → qs ≤ signingBudget mode → η q qs ≤ 1 / 2 ^ securityBits
 
 /-- A key of mode `mode` has security level `160 − log₂ c` (`fv/plans/goals.md`): the bound holds
 with finite constants `c`, `c₀` and a lower-order term `η` that is at most `2^-160`. -/

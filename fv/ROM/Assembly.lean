@@ -97,6 +97,9 @@ theorem bound_of_coverage (h : CoverageBound mode bCover) (hs : qs ≤ signingBu
   simp only [div_eq_mul_inv]
   ring
 
+/-- The security parameter of the statements is 160. -/
+theorem securityBits_eq : Statements.securityBits = 160 := rfl
+
 /-- The exponent of the exhaustion term is at least 200. -/
 theorem le_exhaustionBits : 200 ≤ exhaustionBits :=
   Nat.le_sub_of_add_le (by norm_num [Numerics.Num3.otsExhaustionBits])
@@ -115,7 +118,7 @@ theorem custodyBound : Statements.CustodyBound (41 / 8 + 2 / 2 ^ 160) 0 fun q qs
     Numerics.Num3.custody_eta_le hq hs le_exhaustionBits⟩
   refine (bound_of_coverage coverageBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
-  rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.custody_linear_eq,
+  rw [securityBits_eq, ENNReal.coe_zero, add_zero, ← Numerics.Num3.custody_linear_eq,
     Coverage.custodyCoverBound_eq, siblingBound]
   ring
 
@@ -133,7 +136,7 @@ theorem regularBound : Statements.RegularBound (109 / 16 + 2 / 2 ^ 160) 0 fun q 
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs => ?_⟩
   · refine (bound_of_coverage coverageBound_regular hs hA).trans (le_of_eq ?_)
     beta_reduce
-    rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.regular_linear_eq,
+    rw [securityBits_eq, ENNReal.coe_zero, add_zero, ← Numerics.Num3.regular_linear_eq,
       Coverage.regularCoverBound, Coverage.regularCoverEta, siblingBound]
     ring
   · beta_reduce

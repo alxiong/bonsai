@@ -52,8 +52,10 @@ theorem boundC_of_simulation {mode : Mode} {c c₀ : ℝ≥0∞} {η loss : ℕ 
   intro A q qs hs hA
   obtain ⟨A', hA', hadv⟩ := hS A q qs hs hA
   calc Compression.advantage mode A ≤ Games.advantage mode A' + loss q qs := hadv
-    _ ≤ c * (q + c₀) / 2 ^ 160 + η q qs + loss q qs := by gcongr; exact hB A' q qs hs hA'
-    _ = c * (q + c₀) / 2 ^ 160 + (η q qs + loss q qs) := add_assoc _ _ _
+    _ ≤ c * (q + c₀) / 2 ^ Statements.securityBits + η q qs + loss q qs := by
+        gcongr
+        exact hB A' q qs hs hA'
+    _ = c * (q + c₀) / 2 ^ Statements.securityBits + (η q qs + loss q qs) := add_assoc _ _ _
 
 /-! ## The losses -/
 

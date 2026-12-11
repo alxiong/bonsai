@@ -190,7 +190,7 @@ theorem custodyBoundShared : Statements.CustodyBound (25 / 8 + 2 / 2 ^ 160) 0 fu
     Numerics.Num3.custody_eta_le hq hs le_exhaustionBits⟩
   refine (sharedBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
-  rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.shared_custody_linear_eq, Nat.mul_comm qs q]
+  rw [securityBits_eq, ENNReal.coe_zero, add_zero, ← Numerics.Num3.shared_custody_linear_eq, Nat.mul_comm qs q]
   simp only [div_eq_mul_inv]
   ring
 
@@ -210,7 +210,7 @@ theorem regularBoundShared : Statements.RegularBound (59 / 16 + 2 / 2 ^ 160) 0 f
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs => ?_⟩
   · beta_reduce
-    rw [ENNReal.coe_zero, add_zero]
+    rw [securityBits_eq, ENNReal.coe_zero, add_zero]
     by_cases hq : 59 * q < 16 * 2 ^ 160
     · refine (sharedBound_regular hs hA (by omega)).trans ?_
       refine (add_le_add (add_le_add (add_le_add (add_le_add (guessBound_le_23 hq) le_rfl)

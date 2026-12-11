@@ -163,7 +163,7 @@ theorem custodyBoundPrf : Statements.CustodyBound (17 / 8 + 2 / 2 ^ 160) 0 fun q
     Numerics.Num3.custody_eta_le hq hs le_exhaustionBits⟩
   refine (prfBound_custody hs hA).trans (le_of_eq ?_)
   beta_reduce
-  rw [ENNReal.coe_zero, add_zero, ← Numerics.Num3.prf_custody_linear_eq, Nat.mul_comm qs q]
+  rw [securityBits_eq, ENNReal.coe_zero, add_zero, ← Numerics.Num3.prf_custody_linear_eq, Nat.mul_comm qs q]
   simp only [div_eq_mul_inv]
   ring
 
@@ -183,7 +183,7 @@ theorem regularBoundPrf : Statements.RegularBound (45 / 16 + 2 / 2 ^ 160) 0 fun 
       ((q + qs * 2 ^ 32) ^ 2 : ℕ) / 2 ^ 513 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs hq hs => ?_⟩
   · beta_reduce
-    rw [ENNReal.coe_zero, add_zero]
+    rw [securityBits_eq, ENNReal.coe_zero, add_zero]
     by_cases hq : 45 * q < 16 * 2 ^ 160
     · have hguess : Coverage.guessBound q ≤ 25 / 16 * q / 2 ^ 160 := Numerics.Num3.guess_le hq
       refine (prfBound_regular hs hA (by omega)).trans ?_
