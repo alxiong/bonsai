@@ -9,6 +9,18 @@ Plan: `fv/plans/lean-components.md` (extraction over traces).
 
 The trace is produced by running `verify` itself with primitives that record each evaluation, so
 it lists exactly the points that `verify` evaluates, in order, with their results.
+
+- `Query` is one evaluation: a `Point` and the result at it.
+- `Hashes.logging H` is the hash family `H` in a state monad that also appends each evaluation to
+  a log. It works for any instance, so the same wrapper logs BLAKE2, a table of a random oracle
+  or an oracle itself.
+- `verifyTrace` is `verify` under `Hashes.logging`, with the log.
+
+The security proofs read a forgery through its trace: a winning forgery is accepted by `verify`,
+and the points of its trace are the hash values the forgery is checked against
+(`verifyTrace_of_ofCache` and `verifyTrace_mem_cache` in `ROM/Bridge.lean`). The executable
+`tracedump` runs key generation and signing under `Hashes.logging` and prints every call, for the
+check that the Rust signer makes the hash calls of the specification.
 -/
 
 namespace Surface.Spec

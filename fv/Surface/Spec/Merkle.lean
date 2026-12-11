@@ -15,6 +15,12 @@ and XMSS trees both use them.
 Plan: spec section 3 (H: the left child first, and a node with an even index is a left child),
 spec section 4 (item 3), spec section 5 (steps 2 and 3), spec section 6 (steps 3 and 4).
 
+The scheme has two kinds of binary tree, the eighteen FORS trees of height 10 at each position
+and the XMSS trees of heights 8, 8 and 16, and both are hashed with H in the same way. Writing
+the tree computations once, here, means that the signer and the verifier of both kinds share
+them, and that the fact that the verifier recomputes the signer's root
+(`rootFromPath_subtree` in `Bonsai/SpecLemmas.lean`) is proven once.
+
 ## Where the hashes come from
 
 No function of this file names a hash. Each takes the tree's hashes as arguments:
@@ -29,15 +35,18 @@ No function of this file names a hash. Each takes the tree's hashes as arguments
 FORS and XMSS supply the same hash, `Hashes.H`, as `hashParent`, each with its own address, and
 each has its own leaves:
 
-- FORS: `hashParent` is `forsParent`, H at type 3 with words (hypertree leaf, `h`, `i`), and
-  `leafAt i` is `forsLeaf` of the FORS secret at `i`, F at type 3 and height 0;
-- XMSS: `hashParent` is `treeParent`, H at type 2 with words (0, `h`, `i`), and `leafAt i` is
-  `otsLeaf`, the one-time public key at leaf `i`, T at type 1. `siblingAt` is `derivedSibling`,
-  the sibling that a regular key derives from SK.prf.
+- FORS (`Fors.lean`): `hashParent` is `forsParent`, H at type 3 with words (hypertree leaf, `h`,
+  `i`), and `leafAt i` is `forsLeaf` of the FORS secret `forsSecret` at `i`, F at type 3 and
+  height 0;
+- XMSS (`Xmss.lean`): `hashParent` is `treeParent`, H at type 2 with words (0, `h`, `i`), and
+  `leafAt i` is `otsLeaf` (`Wots.lean`), the one-time public key at leaf `i`, T at type 1.
+  `siblingAt` is `derivedSibling` (`Xmss.lean`), the sibling that a regular key derives from
+  SK.prf.
 
-The signer passes `leafAt` and `hashParent` to `subtree` (`forsTree`), and all three arguments to
-`prunedSubtree` (`xmssTree`). The verifier has one leaf, so it passes only `hashParent`, to
-`rootFromPath` (`forsRootFromProof`, `xmssRootFromSig`).
+The signer passes `leafAt` and `hashParent` to `subtree` (`forsTree` in `Fors.lean`), and all
+three arguments to `prunedSubtree` (`xmssTree` in `Xmss.lean`). The verifier has one leaf, so it
+passes only `hashParent`, to `rootFromPath` (`forsRootFromProof` in `Fors.lean`,
+`xmssRootFromSig` in `Xmss.lean`).
 
 ## The two computations on one tree
 
@@ -62,6 +71,10 @@ the nodes in brackets are its authentication path, lowest sibling first: leaf 2,
   with `hashParent`, and returns the root (3,0) with that path.
 - `rootFromPath hashParent 0 3 leaf path` starts from leaf 3 and its path, computes the three
   ancestors (1,1), (2,0) and (3,0) with `hashParent`, and returns the root.
+
+`prunedSubtree` computes the root of a tree of which only the leftmost leaves are built; its
+docstring has the picture. Its path is an authentication path like any other, so the verifier
+uses `rootFromPath` for both kinds of key and does not know whether a key is pruned.
 -/
 
 namespace Surface.Spec
@@ -104,7 +117,35 @@ at height `built`, and the authentication path of the built leaf selected by `x`
 
 Up to height `built` this is `subtree`. At each height `h` from `built`, `siblingAt h` is the
 right sibling, the node at height `h` and index 1, and `hashParent (h + 1) 0` combines the
-accumulated left node with it (spec section 4, item 3). The path ends with these siblings. -/
+accumulated left node with it (spec section 4, item 3). The path ends with these siblings.
+
+A tree of height 4 with `built = 2`, in the notation of the module docstring. A node in angle
+brackets is given by `siblingAt`, not computed from leaves:
+
+```
+height 4                     (4,0)                    the root
+                           /       \
+height 3              (3,0)         <3,1>             siblingAt 3
+                     /     \
+height 2        (2,0)       <2,1>                     siblingAt 2
+               /     \
+height 1   [1,0]     (1,1)
+           /   \     /   \
+height 0  0     1  [2]   *3*                          leaves 4 to 15 are not built
+```
+
+The built slice is the subtree of (2,0): leaves 0 to 3. `prunedSubtree leafAt hashParent
+siblingAt 2 3 4` computes these four leaves and the parents (1,0), (1,1) and (2,0) with
+`subtree`, then (3,0) from (2,0) and <2,1>, and the root (4,0) from (3,0) and <3,1>. It returns
+the root with the path of leaf 3: leaf 2, node (1,0), then the siblings <2,1> and <3,1>. Leaves
+4 to 15, and the nodes that only they determine, are never computed.
+
+For a leaf outside the slice, the low `built` bits of `x` select a leaf inside it, so the path
+is not an authentication path of `x`; a regular key signs only at leaves in the slice
+(`Pruning.lean`). With `built ≥ h` the computation is `subtree`, which is the case of a custody
+key. A regular key has `h = 16` and `built = 9` in the top tree (leaves 0 to 511, siblings at
+heights 9 to 15), and `h = 8` and `built = 7` in the lower trees (leaves 0 to 127, one sibling at
+height 7). -/
 def prunedSubtree (leafAt : Nat → m Node) (hashParent : Nat → Nat → Node → Node → m Node)
     (siblingAt : Nat → m Node) (built x : Nat) : (h : Nat) → m (Node × AuthPath h)
   | 0 => subtree leafAt hashParent x 0 0

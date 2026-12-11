@@ -11,16 +11,31 @@ of height 10, of which a signature opens one leaf each.
 Plan: spec section 3 (address types 3, 4 and 6, and the FORS node indices), spec section 5
 (step 2), spec section 6 (step 3).
 
+FORS signs the digest. There is one FORS instance at each leaf of layer 0, 2^32 in all, and the
+position J of the digest selects one (`position 0 J`: tree `J >> 8`, leaf `J mod 256`). The
+instance has eighteen trees of 1,024 leaves, and each leaf is F of a secret from SK.seed. The
+eighteen ten-bit FORS indices of the digest (`forsIndices` in `Digest.lean`) select one leaf in
+each tree, and a signature reveals the secret of that leaf with its ten siblings: a `ForsProof`
+of 220 bytes, 3,960 bytes for the eighteen. The public key of the instance is T over the
+eighteen roots, and the one-time key of layer 0 at the same position signs it.
+
+A signature reveals secrets, so an instance is safe only for a few signatures: a forger needs a
+fresh digest whose eighteen leaves are all revealed already. This is why each key has a signing
+budget (`Surface/SignerHyp.lean`) and why the security statements bound FORS coverage.
+
 - **Indices.** The indices of FORS nodes count across all eighteen trees: the node at height `j`
   and position `i` of tree `t` has index `t·2^(10−j) + i`. So the leaf that the FORS index
   `indices[t]` selects has the absolute index `1024·t + indices[t]`, and the root of tree `t` is
   the node at height 10 and index `t`.
 - **Hashes.** `forsSecret` is F at type 6 of SK.seed, `forsLeaf` is F at type 3 and height 0 of a
   secret, `forsParent` is H at type 3, and `forsPublicKey` is T at type 4 of the eighteen roots.
-- **Signing.** `forsTree` builds one tree with `subtree` of `Merkle.lean`, and `forsSign` gives
-  the eighteen proofs and the public key.
+  All four addresses carry the layer 0 tree and leaf of the position (`Address.lean`).
+- **Signing.** `forsTree` builds one tree, all 1,024 leaves, with `subtree` of `Merkle.lean`, and
+  `forsSign` gives the eighteen proofs and the public key. The public key does not depend on the
+  indices; `signedNode` (`Sign.lean`) computes it with every index zero.
 - **Verification.** `forsRootFromProof` recovers one root with `rootFromPath` of `Merkle.lean`,
-  and `forsPublicKeyFromSig` the public key.
+  and `forsPublicKeyFromSig` the public key. Verification does not check the result against
+  anything here; the one-time signature of layer 0 signs it (`Xmss.lean`, `Verify.lean`).
 
 `ForsProof` is the part of a signature for one tree. Its bytes are in `Signature.lean`.
 -/

@@ -7,16 +7,37 @@ The positions at which a regular key signs, and the part of each tree that a key
 
 Plan: spec section 1.4; spec section 4 (item 3); spec section 5 (steps 1 and 3).
 
-A regular key builds, in each tree, only the leaves below the left node at the live height of the
-layer. Above that node it takes each right sibling from SK.prf instead of building it. So it
-signs only at the live positions, those whose leaf is in the built slice at every layer.
+Key generation must compute the root of the top tree, which has 2^16 one-time public keys. A
+regular key builds only a slice of each tree, so that key generation is cheap on a hardware
+wallet: in each tree, only the leaves below the left node at the live height of the layer
+(`liveHeight`: leaves 0 to 511 of the top tree, leaves 0 to 127 of each lower tree). Above that
+node it takes each right sibling from SK.prf instead of building it. So it signs only at the live
+positions, those whose leaf is in the built slice at every layer. A custody key builds the full
+trees and signs at every position.
+
+A position J is live when bits 31 to 25, 15 and 7 are zero (spec section 1.4):
+
+```
+     31         25 24             16   14          8   6           0
+    +-------------+-----------------+-+-------------+-+-------------+
+    |0 0 0 0 0 0 0|      9 bits     |0|    7 bits   |0|    7 bits   |
+    +-------------+-----------------+-+-------------+-+-------------+
+      bits 31-25, 15 and 7 must be zero: (J & 0xFE008080) == 0
+```
+
+That leaves 9 + 7 + 7 = 23 free bits: a regular key signs at 2^23 of the 2^32 positions. Its
+randomizer search tries candidates until the position of the digest is live, about
+2^(16−9) · 2 · 2 = 512 candidates on average.
 
 - `isLive` and `acceptsPosition` are the test of the randomizer search (`Sign.lean`).
 - `builtHeight` is the height up to which `xmssTree` (`Xmss.lean`) builds a tree. The tree
   computation above that height is `prunedSubtree` (`Merkle.lean`), with the siblings
   `derivedSibling` (`Xmss.lean`).
+- `inLiveSlice` says whether a leaf is in the built slice of its layer; the proofs relate it to
+  `isLive` (`Bonsai/Positions.lean`).
 
-The verifier does not use anything in this file.
+The verifier does not use anything in this file: a derived sibling is a path node like any other,
+and a verifier accepts a signature at any position. The file imports no hash.
 -/
 
 namespace Surface.Spec

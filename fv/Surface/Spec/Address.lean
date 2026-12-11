@@ -10,6 +10,15 @@ Plan: `fv/plans/lemmas.md` (ENC1).
 Spec section 3: the address layout, the table of address types with their words, and the rule
 that splits a position into a tree and a leaf.
 
+Every input of F, H and T, and of the digit hash G, contains an address (`Call.point` in
+`Hash.lean`). The address names the place of the hash within one key: the layer, the tree, the
+kind of node and its place in that tree. Two hashes of one key with different addresses
+therefore hash different inputs, and the security argument treats every node of a key as a
+target of its own. The encoding is injective (ENC1: `address_encode_injective` in
+`Bonsai/Enc.lean`). The address does not name the key: two keys under one public seed hash with
+the same function at every address, which is why each key needs a seed of its own
+(`Surface/SignerHyp.lean`).
+
 An address is 22 bytes: the layer (1 byte), the tree number (8 bytes, big-endian), the type
 (1 byte), then the words a, b and c (4 bytes each, big-endian). Unused words are zero. The seven
 types, as in the table of spec section 3, with the function that builds each address from a
@@ -28,6 +37,28 @@ types, as in the table of spec section 3, with the function that builds each add
 The digit hash takes the address of type 0 with words (leaf, 0, 0): `Position.digitHash`. "Leaf"
 and "hypertree leaf" are both the leaf of the position. The table writes "hypertree leaf" for the
 FORS types, whose words height and index refer to the FORS trees.
+
+The digit hash and step 0 of chain 0 share their address; only the label that starts the input
+of G and its length (86 bytes against 106 for F) set the two apart (spec section 3). The
+standard-model notions therefore use the pair of the role and the address as the tweak
+(`Tweak` in `Surface/Notions.lean`).
+
+**Positions.** A `Position` is one leaf of one tree of the hypertree: the place of a one-time
+key and, at layer 0, of a FORS instance. All the addresses of a position share its layer and
+tree. The 32-bit index J (`HypertreeIndex`) names a leaf among all the leaves of a layer, and
+`position` splits it into a tree and a leaf (spec section 3, "Position"):
+
+```
+     31                           16 15            8 7             0
+    +-------------------------------+---------------+---------------+
+    |     leaf in layer 2 (top)     | leaf, layer 1 | leaf, layer 0 |
+    +-------------------------------+---------------+---------------+
+    |<----- tree in layer 1 ------>|
+    |<------------- tree in layer 0 -------------->|
+```
+
+Signing and verification start from `position 0 J`, with J from the digest (`Digest.lean`), and
+take the position of each higher layer from the tree number of the layer below.
 -/
 
 namespace Surface.Spec

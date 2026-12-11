@@ -12,13 +12,55 @@ path of that leaf.
 Plan: spec section 3 (address type 2), spec section 4 (item 3), spec section 5 (step 3), spec
 section 6 (step 4).
 
+The hypertree has three layers of XMSS trees, of heights 8, 8 and 16 from the bottom (spec
+section 1.3). Layer 2 has one tree, whose root is `PK.root`; layer 1 has 2^16 trees and layer 0
+has 2^24. The leaves of a tree are one-time public keys (`otsLeaf` of `Wots.lean`), and its
+parents are H at type 2. A signature has one part for each layer, an `XmssSig`: the one-time
+signature of a node under the selected leaf, and the authentication path of that leaf. At layer
+0 the node is the FORS public key; at layers 1 and 2 it is the root of the tree below.
+
+**The tree of a regular key** (spec section 1.4; spec section 4, item 3). A custody key builds
+every leaf. A regular key builds only the slice of the 2^b leftmost leaves of each tree, where b
+is the live height of the layer (`builtHeight`, `Pruning.lean`), and takes each right sibling
+above the slice from SK.prf (`derivedSibling`):
+
+```
+height h                         root
+                               /      \
+height h−1                (h−1,0)      <h−1,1>
+                             :
+                          (b+2,0)
+                          /      \
+height b+1           (b+1,0)      <b+1,1>
+                     /      \
+height b         (b,0)       <b,1>             <j,1>: derived from SK.prf,
+                 /    \                         address type 2, words (0, j, 1)
+                /      \
+               / built  \
+height 0      /__slice___\                     leaves 2^b to 2^h − 1: not built
+             0  ...  2^b − 1
+```
+
+| Layer | Height h | Live height b | Built leaves | Derived siblings |
+| ---: | ---: | ---: | --- | --- |
+| 2 | 16 | 9 | 0 to 511 | 7, at heights 9 to 15 |
+| 1 | 8 | 7 | 0 to 127 | 1, at height 7 |
+| 0 | 8 | 7 | 0 to 127 | 1, at height 7 |
+
+The root is H of the accumulated left node and the derived sibling at each height from b to
+h − 1. A regular key signs only at leaves in the slice, so its authentication paths end with the
+derived siblings: nine in each signature (`Signature.omittedSiblings`). A derived sibling looks
+like any other path node, so the verifier is the same for both modes.
+
 - **Hashes.** `treeParent` is H at type 2. `derivedSibling` is a right sibling that a regular key
   takes from SK.prf instead of building it.
 - **The tree.** `xmssTree` builds the tree of a position with `prunedSubtree` of `Merkle.lean`.
   Its leaves are the one-time public keys `otsLeaf` of `Wots.lean`, and `builtHeight` of
   `Pruning.lean` says how much of the tree the key builds. `xmssRoot` is the root. Key generation
-  and signing both use them.
-- **Signing.** `xmssSign` is one layer of a signature, with the root of its tree.
+  and signing both use them: `keyGen` computes `PK.root` as `xmssRoot` of layer 2, tree 0, and
+  each signature builds the tree of each of its three layers again.
+- **Signing.** `xmssSign` is one layer of a signature, with the root of its tree. It returns
+  `none` if the counter search of the one-time signature is exhausted.
 - **Verification.** `xmssRootFromSig` recovers the root from one layer, with `rootFromPath` of
   `Merkle.lean`.
 

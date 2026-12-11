@@ -11,15 +11,43 @@ signature.
 Plan: spec section 3 ("Digits"), spec section 4 (items 1 and 2), spec section 5 (step 3 and "One
 counter per one-time key"), spec section 6 (step 4); `fv/plans/lemmas.md` (OTS2).
 
+Every leaf of the hypertree is the public key of a one-time key, and in a signature the key at
+the selected leaf of each layer signs one node: at layer 0 the FORS public key, above it the root
+of the tree below (spec section 1.3). A one-time key has 53 chains of 7 steps of F. Its public
+key is T over the 53 chain ends.
+
+**WOTS+C.** WOTS+ signs the base-w digits of a node and adds checksum chains, so that a forger
+who advances a revealed chain value, which raises its digit, must lower a checksum digit, which
+needs a preimage. WOTS+C drops the checksum chains. The signer hashes the node with a 4-byte
+counter into the digit hash G and searches for a counter for which G qualifies: the leading bit of
+G is zero and its 53 three-bit digits sum to 232. Every qualifying digit set has the same sum, so
+raising one digit forces another down, which needs a preimage of F. A signature is the counter
+and each chain value at the step of its digit: 4 + 53 · 20 = 1,064 bytes. The verifier
+recomputes G, checks both conditions and advances each chain from its digit to step 7, which is
+53 · 7 − 232 = 139 steps of F for every valid signature.
+
+**One digit set per key.** The signer takes the smallest qualifying counter, about 4,141 trials
+on average. Each one-time key always signs the same node (OTS1, `signedNode` in `Sign.lean`), so
+it releases one digit set however many signatures pass through it (OTS2, `Bonsai/Ots.lean`). The
+verifier accepts any qualifying counter and cannot check the rule (`Counter.lean`).
+
+The digit hash has the address of type 0 with words (leaf, 0, 0), the address of step 0 of chain
+0. Only its label and its input length set it apart from that call of F (`Address.lean`).
+
 - **Digits and chains.** `digitHash`, `digits` and `qualifies` are the digit hash G and the two
   conditions on it. `chain` advances a chain value, and `otsPublicKey` hashes the 53 chain ends.
   Key generation, signing and verification all use them.
 - **The key.** `otsSecret` and `otsChainValue` are the values of a chain, from SK.seed.
   `otsLeaf` is the public key of a one-time key, a leaf of the hypertree.
 - **Signing.** `otsCounter` is the smallest-counter search of one one-time key (OTS2), with
-  `smallestCounter` of `Counter.lean`, and `otsSign` is the one-time signature.
+  `smallestCounter` of `Counter.lean`, and `otsSign` is the one-time signature. `otsAttempt` is
+  the test of one counter.
 - **Verification.** `otsPublicKeyFromSig` recovers the public key from a counter and 53 chain
-  values.
+  values. It evaluates G and tests `qualifies` itself rather than calling `otsAttempt`, so that
+  the verifier's text shows the digit hash and the test as spec section 6 does.
+
+The trees over these leaves are in `Xmss.lean`, and the bytes of a one-time signature in
+`Signature.lean`.
 -/
 
 namespace Surface.Spec

@@ -10,6 +10,14 @@ functions that implementations are compared with and that produce the test vecto
 generic function in the monad `Id`, taken out of the monad with `Id.run`.
 
 Plan: `fv/plans/layout.md`; `fv/plans/rust-refinement.md`.
+
+- The executable `vectors` (`Vectors.lean`) computes `vectors/kat.json` from `keyGen`,
+  `signDetail` and `verify`, and CI checks that the file equals it byte for byte.
+- The refinement statements of `fv/Refinement/` are stated against these functions:
+  `VerifyRefines` against `verify`, and the signer statements against `sign` and `keyGen`.
+- The security games run the same generic functions with oracles instead of BLAKE2
+  (`Surface/Games.lean`), so the scheme that is tested and refined is the scheme that is
+  attacked.
 -/
 
 namespace Surface.Spec.Concrete

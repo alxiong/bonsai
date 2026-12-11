@@ -5,8 +5,26 @@ Byte strings, big-endian words and bit extraction.
 
 Plan: `fv/plans/layout.md`.
 
-The notation of spec section 3: `||` is `++` on `Bytes`, `be32` and `first20` are the functions
-below, and bits are read most significant first within each byte.
+The specification works on exact byte strings. Every hash of the scheme is a function of the
+bytes that it hashes (`Point` in `Hash.lean`), the security games give the adversary bytes and
+take bytes back, and `verify` (`Verify.lean`) is a function of three byte strings. This file is
+the vocabulary for those bytes. Every other file of `Surface/Spec` but `Counter.lean`, which
+names no bytes, builds on it, and `Merkle.lean` imports nothing else.
+
+- **Types.** `Bytes` is a byte string of any length. `Node` is the 20 bytes of a tree node, a
+  seed, a secret or a randomizer (spec section 2: every node is 20 bytes). `Digest512` is the 64
+  bytes of a BLAKE2b-512 digest, which the first digest stage I, the digest D and the parameter
+  hash keep whole.
+- **The notation of spec section 3.** `||` is `++` on `Bytes`. `be32` and `first20` are the
+  functions of that name. `be64` writes the tree number of an address (`Address.lean`),
+  `zeros` the zero padding of F, H, T and D, `ascii` the labels of spec section 2, and
+  `concatNodes` the nodes that T hashes.
+- **Reading bytes.** `bit` and `bits` read bits most significant first within each byte, as spec
+  section 3 reads D and the digit hash: the FORS indices and the position J (`Digest.lean`) and
+  the digits (`Wots.lean`) are `bits` of a digest. `nodeAt` and `be32At` read the fields of a
+  signature at their offsets (`Signature.lean`). All four read zero past the end of the data, so
+  they are total; the decoders check the length of their input first, so an accepted input is
+  never read past its end.
 -/
 
 namespace Surface.Spec

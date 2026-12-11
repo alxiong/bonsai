@@ -5,6 +5,18 @@ RFC 7693 BLAKE2s and BLAKE2b, executable.
 
 Plan: `fv/plans/layout.md`.
 
+The scheme's four hash primitives are BLAKE2s-256 and BLAKE2b-512, unkeyed or keyed (spec
+section 3). This file defines them, and three parts of the development rest on that definition:
+
+- `Hashes.blake2` (`Surface/Spec/Hash.lean`) evaluates the primitives of the specification with
+  `blake2s` and `blake2b`, so the test vectors and `Surface.Spec.Concrete` are computed with this
+  file;
+- the Rust code calls BLAKE2 through the boundary `src/primitive.rs`, which Aeneas leaves opaque,
+  and `fv/Refinement/Extracted/FunsExternal.lean` defines each function of that boundary by this
+  file: the trusted statement that the Rust primitives compute RFC 7693;
+- the compression model of `Surface/Compression.lean` keeps everything here except the
+  compression function `F`, which it replaces by an ideal one.
+
 The definitions follow RFC 7693 and are generic in the word type `W`: `UInt32` gives BLAKE2s and
 `UInt64` gives BLAKE2b. Each definition names the RFC section it implements.
 

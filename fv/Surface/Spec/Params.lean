@@ -7,8 +7,35 @@ Constants, labels, the parameter block P, and the sizes and offsets of the signa
 
 Plan: `fv/plans/layout.md`; spec sections 2, 4 and 7.
 
+This file is the parameter table of spec section 2 in Lean, and the one place where the numbers
+of the scheme are written. The other files name them: the types of the specification use
+`forsHeight`, `forsTrees`, `chains` and `numLayers` for 10, 18, 53 and 3, so a reviewer compares
+them with the table by reading the names.
+
+- **Parameters.** The FORS shape (`forsTrees` trees of height `forsHeight`), the heights of the
+  three XMSS layers (`height`: 8, 8 and 16 from the bottom, 32 levels in all), the heights that a
+  regular key builds (`liveHeight`: 7, 7 and 9), and the one-time signature: `chains` digits of
+  `digitBits` bits (base 8), `chainSteps` steps per chain, the digit sum `digitSum` and
+  `leadingZeroBits` leading zero bits of the digit hash, and a counter of `counterBytes` bytes.
+  `grindBits` is 0: the digest has no grinding field. Layer 0 is the bottom layer and layer 2
+  the top, as in spec section 3.
+- **Labels.** The five ASCII labels of spec section 2, and the name of the binary parent hash,
+  which only P records. Each label starts an input of a hash role or follows the public seed in
+  it (`Call.point` in `Hash.lean`), which keeps the inputs of different roles apart.
+- **Key modes.** `Mode` is regular or custody (spec section 1.4). A custody key builds full trees
+  and signs at every position; a regular key builds a slice of each tree and signs only at the
+  live positions (`Pruning.lean`). Its byte enters the seed derivation (`Hash.lean`), so one
+  secret K gives unrelated keys in the two modes.
+- **The parameter block P** (spec section 4), 182 bytes: every parameter and label that decides
+  which node a one-time key signs and which digits it reveals. Key generation hashes P into both
+  secret seeds (`KeyGen.lean`), so a change of any of these values gives unrelated keys.
+- **Sizes and offsets** (spec sections 2 and 7): the bytes of a public key, of the parts of a
+  signature and of a whole signature (7,812 bytes), and the offset of each field. Each is an
+  expression in the parameters, and its docstring gives the number. `Signature.lean` reads and
+  writes the fields at these offsets.
+
 The theorems about these values (the size sum and the offset table of spec section 7) are stated
-outside `Surface/Spec`.
+outside `Surface/Spec`, in `Bonsai/Sizes.lean`, as the lemmas named `_val` and `offset_table`.
 -/
 
 namespace Surface.Spec

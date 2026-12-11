@@ -10,6 +10,11 @@ digest stages, the parameter hash and the keyed derivations), and the secret K a
 Plan: `fv/plans/layout.md`, `fv/plans/assumptions.md` (the random-oracle declaration); spec
 sections 3 and 4.
 
+Every hash of the specification goes through this file. Spec section 3 uses four primitives
+(unkeyed BLAKE2s-256 truncated to 20 bytes, unkeyed BLAKE2b-512, and BLAKE2b-512 keyed by 40 or
+by 20 bytes) and ten calls of them, each with its own input layout. The file keeps the two apart:
+the calls build exact input bytes, and the primitives are an argument.
+
 - `Point` is one evaluation of a primitive: the primitive, its key where it has one, and the exact
   input bytes. `Point.Out` is the type of its result: 20 bytes (`Node`) for BLAKE2s and 64 bytes
   (`Digest512`) for BLAKE2b.
@@ -19,10 +24,21 @@ sections 3 and 4.
 - `Call` and `Call.point` are the table "Separate inputs for separate roles" of spec section 3:
   the ten calls with their arguments, and the point each one evaluates.
 - `Hashes.F` to `Hashes.sibling` are the ten calls as functions. Every hash of the specification
-  is one of them.
+  is one of them. T, the seed derivation, the randomizer and the derived sibling keep the first
+  20 bytes of the BLAKE2b digest (`first20`); I, D and the parameter hash keep all 64.
 - `MasterKey` is the 40-byte secret K of key generation. `MasterKey.skSeed` and
   `MasterKey.skPrf` are the seed derivation `Hashes.seed` with role byte 0 and with role byte 1.
-- `Hashes.blake2` is the instance with BLAKE2 (RFC 7693), in the monad `Id`.
+- `PublicKey` (the public seed `S` and `PK.root`) and its 40-byte encoding `PublicKey.encode` are
+  here because the first digest stage I hashes the encoded public key. Its decoder
+  `PublicKey.decode` is in `Signature.lean`, with the rest of the codec of spec section 7. The
+  signer's state, `Seeds` and `SecretKey`, is in `Keys.lean`.
+- `Hashes.blake2` is the instance with BLAKE2 (RFC 7693, `Surface/Blake2.lean`), in the monad
+  `Id`.
+
+Within one key, distinct calls evaluate distinct points (ENC2: `point_injOn_ofSeed` in
+`Bonsai/Enc.lean`): the roles differ in their primitive, their key, their length or their
+leading bytes, and within F, H and T the address differs (`Address.lean`). This is what lets the
+security proofs treat the roles as separate functions although they share four primitives.
 
 ## Why the hashes are generic in a monad
 
@@ -49,6 +65,9 @@ specification is written once, and the monad says what a hash call is.
 
 The proofs define further instances, in state and writer monads, next to the lemmas that use
 them.
+
+So the function that the test vectors run, the function that the Rust code is proven to compute,
+and the function that the security games attack are one definition, at different instances.
 -/
 
 namespace Surface.Spec
