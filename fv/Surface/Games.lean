@@ -13,6 +13,10 @@ The adversary type, query counting, and the EU-CMA experiment.
 
 Plan: `fv/plans/goals.md` (cost model); definition D1 of `fv/sphincs-roadmap.typ`.
 
+The security statements of `Surface/Statements.lean` bound the probability that an adversary
+wins the experiment of this file. What the theorems claim is therefore exactly what this file
+says winning is, and what it lets the adversary do.
+
 The experiment is single-key existential unforgeability under chosen-message attack (D1) for the
 byte-level interface of the specification, in the random-oracle model of `Surface/Oracle.lean`:
 
@@ -30,6 +34,13 @@ byte-level interface of the specification, in the random-oracle model of `Surfac
   query the same hash oracles. `advantage` answers them with a lazily sampled random oracle
   (VCVio's `OracleSpec.romImpl`) that starts with an empty table.
 
+**What winning means.** The freshness check is on the message: a new signature on a message that
+was a signing query is not a win. This is existential unforgeability, the goal of
+`docs/security.md`, and not strong unforgeability. The forgery is checked by the byte-level
+`verify`, whose instance at BLAKE2 the Rust verifier is proven to compute, so any pair of byte
+strings that verification accepts counts. The adversary attacks one key; the statements make no
+multi-key claim.
+
 **Cost model.** `Adversary.QueryBound A q qs` says: on every execution path, the adversary's
 program followed by the verification of its output makes at most `q` hash-oracle queries, and the
 adversary makes at most `qs` signing queries. So `q` includes the hashes needed to verify the
@@ -45,6 +56,11 @@ written out here because Bonsai's signer can fail and verification takes bytes: 
 `SignatureAlg` the signature type would be `Option Bytes` for forgeries too. `ROM/Bridge.lean`
 proves that `experiment` equals that instance of VCVio's experiment. `Adversary.QueryBound` differs
 from VCVio's `RomQueryBound` in that it also counts the verification of the output.
+
+**Other uses of the experiment.** `Statements.advantageAt` runs the same `experiment` with every
+hash query answered by a fixed hash family instead of a random oracle (the standard-model
+statement T6-B). `Surface/Compression.lean` repeats the experiment with the hash oracles replaced
+by two ideal compression functions, and reuses the signing-oracle interface `signSpec`.
 -/
 
 open OracleSpec OracleComp ENNReal

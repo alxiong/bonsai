@@ -14,10 +14,43 @@ Plan: `fv/plans/assumptions.md` (the notions, for Bonsai); `fv/sphincs-roadmap.t
 The notions are standard-model notions: the hash is a function, not an oracle, and each
 experiment is a `ProbComp`. This file does not import the oracle declaration.
 
+**Role.** These are the security properties of the hash functions in the standard-model proof of
+SPHINCS+, as the notes (`fv/sphincs-roadmap.typ`) present it, instantiated for Bonsai.
+The standard-model theorem T6-B (`Statements.StandardModel`; `t6b_custody` and `t6b_regular` in
+`Audit.lean`) bounds the EU-CMA advantage against a hash family `H` by a sum of advantages
+against these notions, each for an explicit adversary built from the forger. The release
+theorems do not use this file: they are proven in the random-oracle model, where each of these
+properties becomes a bound on an oracle event. Every notion is a definition, an advantage, never
+an `axiom`; a statement that uses one says how large it may be.
+
 **Generic part.** A collection (D4) has a public parameter `P`, queries `Q` with a tweak in `T`,
 and digests `Y`. A member has its own tweaks `A`, embedded into `T`, and messages `X`. Each
 two-stage notion runs a first stage without the public parameter, against a challenge oracle and
 the collection oracle, and a second stage with the public parameter and without oracles.
+
+The first stage fixes the targets before the public parameter is known, which models the targets
+that a signer fixes before an attacker sees them; the collection oracle models the other hashes of
+the scheme that the adversary may see. The second stage has no oracle, since with the public
+parameter the hash is a known function. Informally, the adversary wins:
+
+- **SM-TCR** (multi-target target-collision resistance): with a second message that collides with
+  one target message under that target's tweak;
+- **SM-PRE** (multi-target preimage resistance): with a preimage of one target digest, the digest
+  of a hidden uniform message; with uniform targets, of one uniform digest;
+- **SM-UD** (multi-target undetectability): by telling digests of hidden uniform messages from
+  uniform digests;
+- **SM-DSPR** (decisional second-preimage resistance): by deciding whether a target has a second
+  preimage better than the trivial guess;
+- **T-openPRE**: as SM-PRE, but the second stage may open targets, learning their hidden
+  messages, and must invert one it did not open; this is the situation of the FORS secrets, of
+  which signatures reveal some;
+- **PRF**: by telling a keyed function from a random function;
+- **ITSR** (interleaved target subset resilience): with a new randomizer, public key and message
+  whose digest is covered by the digests of the signing queries, so that a FORS signature for it
+  would reveal no new secret;
+- **S-TCR(Prop)**: as SM-TCR for the digit hash, where the challenge oracle picks the counter of
+  each target by the signer's search, and the adversary needs another node and counter with the
+  same digit hash.
 
 | Notes | Here |
 | --- | --- |
@@ -36,7 +69,8 @@ the collection oracle, and a second stage with the public parameter and without 
 pairwise distinct (DIST), and none of them is the tweak of a collection query. An adversary that
 violates it loses. The second stage receives the list of challenge queries in the order they were
 made, with the answers where the notion draws them, and names a target by its index in that
-list.
+list. The games put no cap on the number of targets; how many targets an adversary of T6-B uses
+is a theorem about that adversary (the target counts, `Bonsai/T6BCounts.lean`).
 
 **Bonsai.** The collection of Bonsai (`collection`) has the four roles F, G, H and T under one
 public seed. Its tweak is the pair of the role and the address (`Tweak`), not the address alone:
@@ -59,6 +93,26 @@ both a challenge tweak and the tweak of a collection query (roadblock RB-T8). Th
 | A-FORS-SK | `openPreAdvantage`; by L7, `3 · tcrAdvantage + dsprAdvantage` | `memberF` |
 | A-STCR-G | `sTcrAdvantage` | `memberG`, `qualifies`, `smallest` |
 | A-PREU-H | `preUAdvantage` | `memberH` |
+
+What each row protects in the scheme:
+
+- A-PRF-K: SK.seed and SK.prf, derived from K. A-PRF-SEED: the one-time and FORS secrets, F of
+  SK.seed. A-PRF-MSG and A-PRF-SIB: the randomizer candidates and the derived siblings, both
+  BLAKE2b keyed by SK.prf, so one PRF term covers both.
+- A-ITSR: FORS coverage, for the digest D(I(·)). `itsrOracle` draws uniform randomizers, at most
+  2^32, until the key mode accepts the position, as a regular signer grinds its randomizer; for a
+  custody key it answers with the first.
+- A-UD-F, A-TCR-F, A-PRE-F: the chains (unrevealed chain values, chain-step collisions, chain
+  values at signature positions) and, for A-TCR-F, the FORS leaves. A-TCR-H: Merkle collisions in
+  FORS and XMSS trees. A-TCR-T18 and A-TCR-T53: the FORS public keys and the one-time public keys.
+- A-FORS-SK: the unopened FORS secrets.
+- A-STCR-G: a second node and counter with the digit set of a one-time key; the counter of each
+  target is the signer's smallest qualifying counter (`smallest` with `qualifies`).
+- A-PREU-H: paths through the pruned subtrees of a regular key. After the PRF hop a derived
+  sibling is a uniform value, and a forged path that computes it from children below gives a
+  preimage of a uniform target under H.
+
+A-PRF-K, A-PRF-SIB and A-PREU-H have no counterpart in SPHINCS+ or SPHINCS+C.
 -/
 
 open OracleSpec OracleComp ENNReal
