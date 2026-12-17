@@ -4,7 +4,7 @@ import BonsaiProof.Scheme.CellNames
 import BonsaiProof.Generic.OpenPreFromDspr
 
 /-!
-# T6-B: the unrevealed FORS secret and T-openPRE, the bound
+# T6: the unrevealed FORS secret and T-openPRE, the bound
 
 The bound of the event `UnrevealedEv` of `game3` by the T-openPRE advantage of `redOpen`
 (`prEvent_unrevealed_le'`, and `prEvent_unrevealed_le` on the keys without an exhausted counter

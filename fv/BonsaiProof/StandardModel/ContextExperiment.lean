@@ -3,13 +3,13 @@ import BonsaiProof.Scheme.Revealed
 import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
-# T6-B: the experiment with contexts is the experiment on messages with their contexts
+# T6: the experiment with contexts is the experiment on messages with their contexts
 
 The specification signs and verifies a pair of a context and a message. The games and the
-reductions of T6-B are about the scheme on the message with its context M'
+reductions of T6 are about the scheme on the message with its context M'
 (`BonsaiProof/StandardModel/Experiment.lean`). This file relates the two, in the standard model.
 
-Source: `fv/sphincs-roadmap.typ` (D1, T6-B).
+Source: `fv/sphincs-roadmap.typ` (D1, T6).
 
 **The experiment with contexts.** `ctxExperiment H mode A` is the experiment of
 `BonsaiSpec/Security/Games.lean` with every hash query answered by the hash family `H`. The
@@ -36,7 +36,7 @@ in the log of `A` exactly when M' is fresh in the translated log (`wasQueried_to
 **Signing queries.** The translated adversary makes a signing query only for a signing query of
 `A` with a context of at most 255 bytes: if `A` makes at most `qs` such queries, the translated
 adversary makes at most `qs` signing queries (`isQueryBoundP_toMsg`). The refused queries of `A`
-are not counted, and the reductions of T6-B never see them.
+are not counted, and the reductions of T6 never see them.
 -/
 
 open OracleSpec OracleComp ENNReal

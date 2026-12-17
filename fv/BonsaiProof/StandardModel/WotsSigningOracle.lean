@@ -1,12 +1,12 @@
 import BonsaiProof.StandardModel.WotsHonestStage
 
 /-!
-# T6-B: signing over the stored answers of the signing oracle
+# T6: signing over the stored answers of the signing oracle
 
 The signing oracle of the second stage of `redWots` is the signing oracle of `game3`, on keys
 without an exhausted counter search. Compositional finish.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 **Signing after the randomizer, over cells.** `cellTail` is
 `BonsaiProof.StandardModel.Itsr.detailTail` over cells: `Cells.signMessageWithContext` is the

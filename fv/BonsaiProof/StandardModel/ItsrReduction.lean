@@ -2,7 +2,7 @@ import BonsaiProof.StandardModel.WinSplit
 import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 /-!
-# T6-B: the covered digest and ITSR
+# T6: the covered digest and ITSR
 
 The ITSR adversary `redItsr` and the bound of the event `CoveredEv` of `game3` by its ITSR
 advantage (`prEvent_covered_le`). Compositional finish.
@@ -1205,7 +1205,7 @@ theorem covered_itsrWin (H : Hashes Id) (mode : Mode) (d : RedData) (rc : RCache
 
 end Itsr
 
-/-- **The ITSR adversary of T6-B.** It samples the public seed and the tables of the secrets and
+/-- **The ITSR adversary of T6.** It samples the public seed and the tables of the secrets and
 of the derived siblings itself, as `game3` does, computes the root with the deterministic signer,
 and runs the adversary. It answers a signing query on `M` by asking its ITSR oracle for the
 randomizer of the public key and `M`, once per message, and signing with that randomizer. It

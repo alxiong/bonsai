@@ -2,7 +2,7 @@ import BonsaiProof.StandardModel.PlantedStructure
 import BonsaiProof.StandardModel.WinSplit
 
 /-!
-# T6-B: the collision events of `game3` and SM-TCR
+# T6: the collision events of `game3` and SM-TCR
 
 For each of the four collision events of `game3` that SM-TCR bounds, an explicit adversary and
 the bound

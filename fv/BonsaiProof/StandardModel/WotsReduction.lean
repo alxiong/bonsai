@@ -5,13 +5,13 @@ import BonsaiProof.StandardModel.HonestCallScope
 import BonsaiProof.Scheme.CellsNatural
 
 /-!
-# T6-B: the adversary against the one-time keys
+# T6: the adversary against the one-time keys
 
 The adversary `redWots H mode A` against `d` instances of WOTS+C at Bonsai
 (`BonsaiProof.StandardModel.Collection.wotsC H`), built from an adversary `A` of `game3`.
 Compositional finish.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 **The first stage** (`Wots.choose`) has no public seed. It samples the tables `sec` and `sib` of
 `game3` and asks the signing oracle of the game once for every one-time key of the hypertree

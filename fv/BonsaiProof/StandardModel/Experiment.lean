@@ -4,17 +4,17 @@ import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 import ToMathlib.Control.WriterT.Map
 
 /-!
-# T6-B: the standard-model experiment on messages with their contexts
+# T6: the standard-model experiment on messages with their contexts
 
 The EU-CMA experiment for a fixed hash family `H : Hashes Id` and the signer and the verifier on
 the message with its context M', and the form of it in which the hash family of the honest signer
 is a parameter. Compositional finish.
 
-Source: `fv/sphincs-roadmap.typ` (D1, T6-B).
+Source: `fv/sphincs-roadmap.typ` (D1, T6).
 
 **The scheme on M'.** The specification's `sign` and `verify` take a context and a message, form
 the message with its context M' (`messageWithContext`, spec section 3), and then work on M'
-alone: `signMessageWithContext` and `verifySignature`. The games and the reductions of T6-B are
+alone: `signMessageWithContext` and `verifySignature`. The games and the reductions of T6 are
 about this inner scheme, whose message is the byte string M':
 
 - `signMsg H sk M'` is the signature of `signMessageWithContext H sk M'`, or `none` for an

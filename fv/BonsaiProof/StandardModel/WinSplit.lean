@@ -2,7 +2,7 @@ import BonsaiProof.StandardModel.PresampledGame
 import BonsaiProof.Scheme.Revealed
 
 /-!
-# T6-B: the events of G3
+# T6: the events of G3
 
 The split of a win of `game3` into the events of the remaining hops, and the bound
 
@@ -216,7 +216,7 @@ theorem prEvent_game3_le (H : Hashes Id) (mode : Mode) (A : Adversary) :
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl le_rfl)
 
-/-- **The events of T6-B.** For every hash family and every adversary, the EU-CMA advantage is at
+/-- **The events of T6.** For every hash family and every adversary, the EU-CMA advantage is at
 most the PRF advantages of the three key reductions plus the probabilities of the nine events of
 `game3`. -/
 theorem advantage_le_events (H : Hashes Id) (mode : Mode) (A : Adversary) :

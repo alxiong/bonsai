@@ -3,7 +3,7 @@ import BonsaiProof.StandardModel.SiblingReduction
 import BonsaiProof.Scheme.CellsSim
 
 /-!
-# T6-B: the unrevealed FORS secret and T-openPRE, the adversary
+# T6: the unrevealed FORS secret and T-openPRE, the adversary
 
 The T-openPRE adversary `redOpen` for the event `UnrevealedEv` of `game3`, and the first stage of
 T-openPRE against it. Compositional finish.

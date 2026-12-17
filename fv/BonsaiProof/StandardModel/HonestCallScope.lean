@@ -1,7 +1,7 @@
 import BonsaiProof.StandardModel.PlantedStructure
 
 /-!
-# T6-B: the addresses of the calls of the honest structure
+# T6: the addresses of the calls of the honest structure
 
 Every call of F at a FORS leaf, of H and of T that the honest structure makes on the path of a
 position has its address on the hypertree. There is no oracle and no probability.

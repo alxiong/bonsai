@@ -5,7 +5,7 @@ import BonsaiProof.Scheme.SpecLemmas
 /-!
 # The collection of Bonsai (ENC4) and its WOTS+C instance
 
-Source: definitions D4 and D14, Theorems T2 and T8 and the row on the digit hash G in the table of
+Source: definitions D4 and D14, Theorem T2, lemma L8 and the row on the digit hash G in the table of
 "Where Bonsai bends the roadmap", `fv/sphincs-roadmap.typ`.
 
 `BonsaiSpec.Security.Notions.collection` is the collection of F, G, H and T under one public seed,
@@ -180,7 +180,7 @@ noncomputable def wotsC (H : Hashes Id) : WotsC (wots H) Node UInt32 where
   code y := if h : qualifies y = true then ⟨y, h⟩ else default
   ctrs := counters
 
-/-- The WOTS+C layer of Bonsai satisfies the conditions of T8. -/
+/-- The WOTS+C layer of Bonsai satisfies the conditions of L8. -/
 theorem wotsC_lawful (H : Hashes Id) : (wotsC H).Lawful where
   tweak_gquery _ _ := rfl
   eval_gquery _ _ _ := rfl

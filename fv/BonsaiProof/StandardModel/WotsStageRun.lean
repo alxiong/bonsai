@@ -1,13 +1,13 @@
 import BonsaiProof.StandardModel.WotsLazySecrets
 
 /-!
-# T6-B: the deterministic run of the first stage of `redWots`
+# T6: the deterministic run of the first stage of `redWots`
 
 The run of the signing queries of the first stage (`Wots.body`) under the deterministic handler
 `Wots.eagerH` with a table `T` of one-time secrets: the final memo and the records of the game.
 Compositional finish. There is no probability here.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 - `Wots.hval` and `Wots.claim n` are the values of the hash family `Wots.hq` and of the cells
   `Wots.peekCells sec n` of pass `n` under the handler: a collection query has the digest of the

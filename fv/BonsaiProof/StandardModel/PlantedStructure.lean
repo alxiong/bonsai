@@ -5,7 +5,7 @@ import BonsaiProof.Scheme.Classify
 import BonsaiProof.StandardModel.PresampledGame
 
 /-!
-# T6-B: the honest structure computed through the oracles of a notion
+# T6: the honest structure computed through the oracles of a notion
 
 The first stage of the reductions of the collision events of `game3`. It has no public seed: it
 samples the tables `sec` and `sib` of `game3` and computes the honest structure of all positions

@@ -3,7 +3,7 @@ import BonsaiProof.Scheme.Extraction
 import BonsaiProof.Scheme.Codec
 
 /-!
-# T6-B: the game with the honest structure fixed in advance
+# T6: the game with the honest structure fixed in advance
 
 The game `game3` (G3) of the compositional finish, its equality in distribution with `game2`, and
 the honest structure of G3 as a deterministic function of the hash family, the public seed and

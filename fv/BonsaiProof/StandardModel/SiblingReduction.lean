@@ -1,7 +1,7 @@
 import BonsaiProof.StandardModel.CollisionReductions
 
 /-!
-# T6-B: the preimages of the derived siblings and SM-PRE with uniform targets
+# T6: the preimages of the derived siblings and SM-PRE with uniform targets
 
 An explicit adversary and the bound
 

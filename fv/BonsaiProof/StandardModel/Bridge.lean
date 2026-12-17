@@ -35,7 +35,7 @@ queries.
    for Bonsai as a `SignatureAlg`, whose message is the pair of a context and a message and whose
    signature is the answer of the signing oracle, `Except SignError Bytes`.
 
-The file is used by the standard-model statement of T6-B
+The file is used by the standard-model statement of T6
 (`BonsaiProof/StandardModel/TableExperiment.lean`) and by the proofs in the random-oracle model.
 It imports the oracle declaration, through `BonsaiSpec/Security/Games.lean`, and no file of the
 random-oracle proofs.

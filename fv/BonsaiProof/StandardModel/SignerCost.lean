@@ -2,7 +2,7 @@ import BonsaiProof.StandardModel.HonestCallScope
 import BonsaiProof.StandardModel.SiblingReduction
 
 /-!
-# T6-B: the cost of the honest signer
+# T6: the cost of the honest signer
 
 A graded judgement on the computations of a monad, and its rules for the functions of the
 specification: key generation and signing call F at a secret only at a key of the hypertree or a

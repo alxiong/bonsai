@@ -2,13 +2,13 @@ import BonsaiProof.StandardModel.WotsStageRun
 import BonsaiProof.Scheme.TreeCongr
 
 /-!
-# T6-B: the first stage of `redWots` computes the honest structure
+# T6: the first stage of `redWots` computes the honest structure
 
 On keys without an exhausted counter search, the answers that the first stage of `redWots` stores
 are the honest one-time signatures and chain ends of the deterministic signer of `game3`.
 Compositional finish. There is no probability here.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 The signer is `hk H S secs sib` with the seeds `seeds0 mode S`. The table `T` of the signing
 oracle agrees with `secs` at the addresses of the one-time secrets, and the table `sec` of the

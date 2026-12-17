@@ -4,7 +4,7 @@ import BonsaiProof.StandardModel.SiblingReduction
 import BonsaiProof.StandardModel.ExhaustionTerm
 
 /-!
-# T6-B: the assembly of the event bounds
+# T6: the assembly of the event bounds
 
 The bound of the advantage by the three PRF advantages, the bounds of the six events of `game3`
 that need no hidden value, bounds `w` and `u` on the forgery against a one-time key and on the

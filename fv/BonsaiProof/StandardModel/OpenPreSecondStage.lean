@@ -1,7 +1,7 @@
 import BonsaiProof.StandardModel.OpenPreReduction
 
 /-!
-# T6-B: the unrevealed FORS secret and T-openPRE, the second stage
+# T6: the unrevealed FORS secret and T-openPRE, the second stage
 
 The second stage of `redOpen` in T-openPRE, when the hidden messages of the targets are the FORS
 secrets of a table `sec`. Compositional finish.

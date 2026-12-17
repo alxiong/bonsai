@@ -2,11 +2,11 @@ import BonsaiProof.Generic.WotsCBound
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
 /-!
-# The numbers of targets of the reductions of T8 and T2
+# The numbers of targets of the reductions of L8 and T2
 
 How many challenge queries the reductions make for each signing query of the adversary.
 
-Source: Theorems T2 and T8 of `fv/sphincs-roadmap.typ`, whose Table 2 counts the targets of the
+Source: Theorem T2 and lemma L8 of `fv/sphincs-roadmap.typ`, whose Table 2 counts the targets of the
 notions.
 
 The reductions of `BonsaiProof/Generic/WotsC.lean` and `BonsaiProof/Generic/WotsGames.lean`
@@ -236,7 +236,7 @@ theorem isQueryBoundP_collQuery (q : Q) :
   rw [isQueryBoundP_query_iff]
   exact fun h => absurd h id
 
-/-- **The first stage of a reduction of T8.** If the adversary makes at most `d` signing queries
+/-- **The first stage of a reduction of L8.** If the adversary makes at most `d` signing queries
 and the reduction answers each with at most `c` challenge queries, the first stage of the
 reduction makes at most `d · c` challenge queries. -/
 theorem WotsC.isQueryBoundP_redChoose (W : WotsC S N R)
