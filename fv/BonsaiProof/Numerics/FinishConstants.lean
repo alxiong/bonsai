@@ -43,46 +43,38 @@ all fail is `(1 - p)^(2^32)`.
 
 The arithmetic in `ℝ≥0∞` that `BonsaiProof/ROM/DirectAssembly.lean` uses.
 
-* `custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with `c = 41/8 + 2 / 2^160`.
-  Here `41/8 = 3 + 17/8`: one unit for the collisions of F, H and T, one for the digit hash, one
-  for the hidden inputs, and `17/8` for FORS coverage. A term `q / 2^320` adds `2^(-160)`; the
-  hidden inputs and FORS coverage have one each.
+* `custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with `c = 33/8 + 1 / 2^160`.
+  Here `33/8 = 4 + 1/8`: one unit each for the collisions of F, H and T, the digit hash, the
+  hidden inputs with the query keyed by SK.prf, and the guessed randomizers, and `1/8` for the
+  covered digests. The term `q / 2^320` of the hidden inputs adds `2^(-160)`.
 * `custody_eta_le`: for `q ≤ 2^160` and `qs ≤ 2^28`, the two exhaustion terms and the two terms of
   the first digest stage are together at most `2^(-160)`.
 * `regular_linear_eq` and `regular_eta_le` are the same for a regular key, with
-  `c = 109/16 + 2 / 2^160`. Here `109/16 = 4 + 45/16`: one more unit for the preimage of a derived
-  sibling, and `45/16` for FORS coverage.
-* The coverage bound of regular keys (`CoverageRegularGuess.lean` and
+  `c = 11/2 + 1 / 2^160`. Here `11/2 = 4 + 5/4 + 1/4`: one more unit for the preimage of a
+  derived sibling in place of the guessed randomizers, `5/4` for the accepted randomizers and
+  `1/4` for the covered digests.
+* The accepted randomizers of a regular key (`CoverageRegularGuess.lean` and
   `CoverageRegularBound.lean` in `BonsaiProof/ROM/`): `weight_cancel` and `weight_le` for the
-  weight of a prepared randomizer, `div_le_mul_div` and `guess_le` for the constant `25/16` of the
-  guessed randomizers, and `regular_cover_eta_le` for the two 512-bit terms.
-  `div_le_mul_div_of_le` is `div_le_mul_div` for a constant `c/16`.
+  weight of a prepared randomizer, and `regular_cover_eta_le` for the two 512-bit terms.
+  `div_le_mul_div_of_le` and `guess_le` give the constant `5/4` of the direct finish:
+  `q / (2^160 - (q + 2^32)) ≤ 5/4 · q / 2^160` as long as `11 · q < 2 · 2^160`, the range in
+  which its regular bound is below 1.
+* `one_le_mul_div_of_le`, `one_le_coe_mul_div`: a linear bound with the constant `c/d`, or
+  `c/d + x`, is at least 1 once `c · q ≥ d · 2^160`. The regular bounds of both finishes hold
+  trivially beyond the range of their linear estimates by these.
 
 ## The constants of the shared-budget finish
 
 The arithmetic in `ℝ≥0∞` that `BonsaiProof/ROM/SharedAssembly.lean` uses.
 
 * `shared_custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with
-  `c = 25/8 + 2 / 2^160`. Here `25/8 = 3 + 1/8`: one unit for the target hits with the guessed
-  randomizers, one for the hidden inputs, one for the query keyed by SK.prf, and `1/8` for the
+  `c = 17/8 + 1 / 2^160`. Here `17/8 = 2 + 1/8`: one unit for the target hits with the guessed
+  randomizers, one for the hidden inputs with the query keyed by SK.prf, and `1/8` for the
   covered digests.
-* `shared_regular_linear_eq` is the same for a regular key, with `c = 59/16 + 2 / 2^160`. Here
-  `59/16 = 23/16 + 2 + 1/4` (`fiftyNine_sixteenths`): `23/16` for the target hits with the
-  accepted randomizers, two units, and `1/4` for the covered digests.
-* `div_le_mul_div_23` for the constant `23/16`.
-
-## The constants with the query keyed by SK.prf on the shared budget
-
-The arithmetic in `ℝ≥0∞` that `BonsaiProof/ROM/SharedPrfAssembly.lean` uses.
-
-* `prf_custody_linear_eq`: the terms linear in `q` sum to `c · q / 2^160` with
-  `c = 17/8 + 2 / 2^160`. Here `17/8 = 2 + 1/8`: one unit for the target hits with the guessed
-  randomizers and the query keyed by SK.prf, one for the hidden inputs, and `1/8` for the covered
-  digests.
-* `prf_regular_linear_eq` is the same for a regular key, with `c = 45/16 + 2 / 2^160`. Here
-  `45/16 = 25/16 + 1 + 1/4` (`fortyFive_sixteenths`).
-* `one_le_mul_div_of_le`, `one_le_coe_mul_div`: a linear bound with the constant `c/16`, or
-  `c/16 + x`, is at least 1 once `c · q ≥ 16 · 2^160`.
+* `shared_regular_linear_eq` is the same for a regular key, with `c = 9/4 + 1 / 2^160`. Here
+  `9/4 = 2 + 1/4`: one unit for the target hits with the accepted randomizers, which costs
+  `q / 2^160` for `q + 2^32 ≤ 2^159`, one for the hidden inputs with the query keyed by SK.prf,
+  and `1/4` for the covered digests.
 -/
 
 namespace BonsaiProof.Numerics.FinishConstants
@@ -190,21 +182,27 @@ theorem coe_div_two_pow (x : ℝ≥0) (k : ℕ) :
     ((x / 2 ^ k : ℝ≥0) : ℝ≥0∞) = (x : ℝ≥0∞) / 2 ^ k := by
   rw [ENNReal.coe_div (by positivity), ENNReal.coe_pow, ENNReal.coe_ofNat]
 
-/-- **The linear terms of the custody bound.** Three units of `q / 2^160` (the collisions of F, H
-and T, the digit hash, and the hidden inputs) with the term `q / 2^320` of the hidden inputs, and
-the linear terms `17/8 · q / 2^160 + q / 2^320` of FORS coverage, sum to `c · q / 2^160` with
-`c = 41/8 + 2 / 2^160`. -/
+/-- **The linear terms of the custody bound.** Four units of `q / 2^160` (the collisions of F, H
+and T; the digit hash; the hidden inputs with the query keyed by SK.prf; the guessed
+randomizers), `q / 2^163` for the covered digests and the term `q / 2^320` of the hidden inputs
+sum to `c · q / 2^160` with `c = 33/8 + 1 / 2^160`. -/
 theorem custody_linear_eq (q : ℝ≥0∞) :
-    3 * q / 2 ^ 160 + q / 2 ^ 320 + (17 / 8 * q / 2 ^ 160 + q / 2 ^ 320) =
-      ((41 / 8 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have h41 : ((41 / 8 : ℝ≥0) : ℝ≥0∞) = 3 + 17 / 8 := by
-    rw [show (41 / 8 : ℝ≥0) = 3 + 17 / 8 by norm_num, ENNReal.coe_add,
+    4 * q / 2 ^ 160 + q / 2 ^ 163 + q / 2 ^ 320 =
+      ((33 / 8 + 1 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h33 : ((33 / 8 : ℝ≥0) : ℝ≥0∞) = 4 + 1 / 8 := by
+    rw [show (33 / 8 : ℝ≥0) = 4 + 1 / 8 by norm_num, ENNReal.coe_add,
       ENNReal.coe_div (by norm_num)]
     rfl
   have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
     rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h41]
-  simp only [div_eq_mul_inv, h320]
+  have h163 : ((2 : ℝ≥0∞) ^ 163)⁻¹ = (2 ^ 160)⁻¹ * 8⁻¹ := by
+    have hp : (2 : ℝ≥0∞) ^ 163 = 2 ^ 160 * 8 := by
+      rw [show (163 : ℕ) = 160 + 3 from rfl, pow_add]
+      congr 1
+      norm_num
+    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_one, h33]
+  simp only [div_eq_mul_inv, h320, h163]
   ring
 
 set_option exponentiation.threshold 513 in
@@ -230,21 +228,28 @@ theorem custody_eta_le {q qs E : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^ 28)
     (ENNReal.div_le_div_right (Nat.cast_le.2 h1) _))
     (ENNReal.div_le_div_right (Nat.cast_le.2 h2) _)).trans key'
 
-/-- **The linear terms of the regular bound.** The three units of `q / 2^160` and the term
-`q / 2^320` of `custody_linear_eq`, one unit for the preimage of a derived sibling, and the linear
-terms `45/16 · q / 2^160 + q / 2^320` of FORS coverage, sum to `c · q / 2^160` with
-`c = 109/16 + 2 / 2^160`. -/
+/-- **The linear terms of the regular bound.** Four units of `q / 2^160` (the collisions of F, H
+and T; the digit hash; the hidden inputs with the query keyed by SK.prf; the preimage of a
+derived sibling), `5/4 · q / 2^160` for the accepted randomizers (`guess_le`), `q / 2^162` for the
+covered digests and the term `q / 2^320` of the hidden inputs sum to `c · q / 2^160` with
+`c = 11/2 + 1 / 2^160`. -/
 theorem regular_linear_eq (q : ℝ≥0∞) :
-    3 * q / 2 ^ 160 + q / 2 ^ 320 + q / 2 ^ 160 + (45 / 16 * q / 2 ^ 160 + q / 2 ^ 320) =
-      ((109 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have h109 : ((109 / 16 : ℝ≥0) : ℝ≥0∞) = 4 + 45 / 16 := by
-    rw [show (109 / 16 : ℝ≥0) = 4 + 45 / 16 by norm_num, ENNReal.coe_add,
-      ENNReal.coe_div (by norm_num)]
+    4 * q / 2 ^ 160 + 5 / 4 * q / 2 ^ 160 + q / 2 ^ 162 + q / 2 ^ 320 =
+      ((11 / 2 + 1 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h11 : ((11 / 2 : ℝ≥0) : ℝ≥0∞) = 4 + 5 / 4 + 1 / 4 := by
+    rw [show (11 / 2 : ℝ≥0) = 4 + 5 / 4 + 1 / 4 by norm_num, ENNReal.coe_add, ENNReal.coe_add,
+      ENNReal.coe_div (by norm_num), ENNReal.coe_div (by norm_num)]
     rfl
   have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
     rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h109]
-  simp only [div_eq_mul_inv, h320]
+  have h162 : ((2 : ℝ≥0∞) ^ 162)⁻¹ = (2 ^ 160)⁻¹ * 4⁻¹ := by
+    have hp : (2 : ℝ≥0∞) ^ 162 = 2 ^ 160 * 4 := by
+      rw [show (162 : ℕ) = 160 + 2 from rfl, pow_add]
+      congr 1
+      norm_num
+    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_one, h11]
+  simp only [div_eq_mul_inv, h320, h162]
   ring
 
 /-- **The lower-order terms of the regular bound.** The exhaustion terms `2 / 2^E`, with
@@ -282,34 +287,31 @@ theorem weight_le {a : ℝ≥0∞} (ha : a ≠ 0) (haT : a ≠ ⊤) {m τ N : �
   rw [weight_cancel ha haT m, one_div, one_div, div_eq_mul_inv, ← mul_assoc,
     ENNReal.inv_mul_cancel (Nat.cast_ne_zero.mpr hm) (ENNReal.natCast_ne_top m), one_mul]
 
-/-- A ratio of natural numbers is at most `c/16` times another with the same numerator. -/
-theorem div_le_mul_div_of_le {c q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ c * m) :
-    (q : ℝ≥0∞) / m ≤ c / 16 * q / N := by
+/-- A ratio of natural numbers is at most `c/d` times another with the same numerator. -/
+theorem div_le_mul_div_of_le {c d q m N : ℕ} (hd : d ≠ 0) (hm : m ≠ 0) (hN : N ≠ 0)
+    (h : d * N ≤ c * m) :
+    (q : ℝ≥0∞) / m ≤ c / d * q / N := by
   have hmE : (m : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hm
   have hNE : (N : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hN
-  have hinv : (m : ℝ≥0∞)⁻¹ ≤ c / 16 * (N : ℝ≥0∞)⁻¹ := by
+  have hdE : (d : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr hd
+  have hinv : (m : ℝ≥0∞)⁻¹ ≤ c / d * (N : ℝ≥0∞)⁻¹ := by
     rw [ENNReal.inv_le_iff_le_mul (fun _ => hmE) (fun h => absurd h (ENNReal.natCast_ne_top m))]
-    have h' : (16 : ℝ≥0∞) * N ≤ c * m := by exact_mod_cast h
-    calc (1 : ℝ≥0∞) = (16 * N) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := by
-          rw [mul_mul_mul_comm, ENNReal.mul_inv_cancel (by norm_num) (by norm_num),
+    have h' : (d : ℝ≥0∞) * N ≤ c * m := by exact_mod_cast h
+    calc (1 : ℝ≥0∞) = (d * N) * ((d : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := by
+          rw [mul_mul_mul_comm, ENNReal.mul_inv_cancel hdE (ENNReal.natCast_ne_top d),
             ENNReal.mul_inv_cancel hNE (ENNReal.natCast_ne_top N), one_mul]
-      _ ≤ (c * m) * ((16 : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := mul_le_mul_left h' _
+      _ ≤ (c * m) * ((d : ℝ≥0∞)⁻¹ * (N : ℝ≥0∞)⁻¹) := mul_le_mul_left h' _
       _ = _ := by rw [div_eq_mul_inv]; ring
   calc (q : ℝ≥0∞) / m = q * (m : ℝ≥0∞)⁻¹ := div_eq_mul_inv _ _
-    _ ≤ q * (c / 16 * (N : ℝ≥0∞)⁻¹) := mul_le_mul_right hinv _
+    _ ≤ q * (c / d * (N : ℝ≥0∞)⁻¹) := mul_le_mul_right hinv _
     _ = _ := by rw [div_eq_mul_inv _ (N : ℝ≥0∞)]; ring
 
-/-- A ratio of natural numbers is at most `25/16` times another with the same numerator. -/
-theorem div_le_mul_div {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 25 * m) :
-    (q : ℝ≥0∞) / m ≤ 25 / 16 * q / N :=
-  div_le_mul_div_of_le (c := 25) hm hN h
-
-/-- **The guessed randomizers of a regular key.** The ratio `q / (2^160 - (q + 2^32))` is at most
-`25/16 · q / 2^160` as long as `45/16 · q / 2^160 < 1`. The subtraction is truncated. -/
-theorem guess_le {q : ℕ} (hq : 45 * q < 16 * 2 ^ 160) :
-    (q : ℝ≥0∞) / ((2 ^ 160 - (q + 2 ^ 32) : ℕ) : ℝ≥0∞) ≤ 25 / 16 * q / 2 ^ 160 := by
-  have h := div_le_mul_div (q := q) (m := 2 ^ 160 - (q + 2 ^ 32)) (N := 2 ^ 160) (by omega)
-    (by norm_num) (by omega)
+/-- **The accepted randomizers of a regular key.** The ratio `q / (2^160 - (q + 2^32))` is at
+most `5/4 · q / 2^160` as long as `11/2 · q / 2^160 < 1`. The subtraction is truncated. -/
+theorem guess_le {q : ℕ} (hq : 11 * q < 2 * 2 ^ 160) :
+    (q : ℝ≥0∞) / ((2 ^ 160 - (q + 2 ^ 32) : ℕ) : ℝ≥0∞) ≤ 5 / 4 * q / 2 ^ 160 := by
+  have h := div_le_mul_div_of_le (c := 5) (d := 4) (q := q) (m := 2 ^ 160 - (q + 2 ^ 32))
+    (N := 2 ^ 160) (by norm_num) (by omega) (by norm_num) (by omega)
   have e : ((2 ^ 160 : ℕ) : ℝ≥0∞) = 2 ^ 160 := by rw [Nat.cast_pow, Nat.cast_ofNat]
   rw [e] at h
   exact h
@@ -336,6 +338,25 @@ theorem regular_cover_eta_le {q qs : ℕ} (hq : q ≤ 2 ^ 160) (hqs : qs ≤ 2 ^
           ENNReal.mul_inv (by simp) (by simp), ← mul_assoc,
           ENNReal.mul_inv_cancel (by simp) (by simp), one_mul, one_div]
 
+/-- A linear bound with the constant `c/d` is at least 1 once `c · q ≥ d · 2^160`. -/
+theorem one_le_mul_div_of_le {c d q : ℕ} (hd : d ≠ 0) (h : d * 2 ^ 160 ≤ c * q) :
+    (1 : ℝ≥0∞) ≤ c / d * q / 2 ^ 160 := by
+  have hn : ((d * 2 ^ 160 : ℕ) : ℝ≥0∞) ≤ ((c * q : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr h
+  rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] at hn
+  rw [ENNReal.le_div_iff_mul_le (by simp) (by simp), one_mul, div_eq_mul_inv, mul_right_comm,
+    ← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (.inl (Nat.cast_ne_zero.mpr hd))
+      (.inl (ENNReal.natCast_ne_top d)), mul_comm]
+  exact hn
+
+/-- A linear bound with a constant `c/d + x` is at least 1 once `c · q ≥ d · 2^160`. -/
+theorem one_le_coe_mul_div {c d q : ℕ} (hd : d ≠ 0) (x : ℝ≥0) (h : d * 2 ^ 160 ≤ c * q) :
+    (1 : ℝ≥0∞) ≤ (((c : ℝ≥0) / d + x : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have hc : (c : ℝ≥0∞) / d = (((c : ℝ≥0) / d : ℝ≥0) : ℝ≥0∞) := by
+    rw [ENNReal.coe_div (Nat.cast_ne_zero.mpr hd), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  refine (one_le_mul_div_of_le hd h).trans ?_
+  rw [hc, ENNReal.coe_add]
+  exact ENNReal.div_le_div_right (mul_le_mul_left le_self_add _) _
+
 end Direct
 
 /-! ## The constants of the shared-budget finish -/
@@ -344,75 +365,13 @@ section Shared
 
 open ENNReal NNReal
 
-/-- **The linear terms of the custody bound of the shared-budget finish.** Three units of
-`q / 2^160` (the target hits with the guessed randomizers, the hidden inputs, the query keyed by
-SK.prf), `q / 2^163` for the covered digests and two terms `q / 2^320` sum to `c · q / 2^160`
-with `c = 25/8 + 2 / 2^160`. -/
+/-- **The linear terms of the custody bound of the shared-budget finish.** Two units of
+`q / 2^160` (the target hits with the guessed randomizers; the hidden inputs with the query keyed
+by SK.prf), `q / 2^163` for the covered digests and the term `q / 2^320` of the hidden inputs sum
+to `c · q / 2^160` with `c = 17/8 + 1 / 2^160`. -/
 theorem shared_custody_linear_eq (q : ℝ≥0∞) :
-    3 * q / 2 ^ 160 + q / 2 ^ 163 + (q / 2 ^ 320 + q / 2 ^ 320) =
-      ((25 / 8 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have h25 : ((25 / 8 : ℝ≥0) : ℝ≥0∞) = 3 + 1 / 8 := by
-    rw [show (25 / 8 : ℝ≥0) = 3 + 1 / 8 by norm_num, ENNReal.coe_add,
-      ENNReal.coe_div (by norm_num)]
-    rfl
-  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
-    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
-  have h163 : ((2 : ℝ≥0∞) ^ 163)⁻¹ = (2 ^ 160)⁻¹ * 8⁻¹ := by
-    have hp : (2 : ℝ≥0∞) ^ 163 = 2 ^ 160 * 8 := by
-      rw [show (163 : ℕ) = 160 + 3 from rfl, pow_add]
-      congr 1
-      norm_num
-    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h25]
-  simp only [div_eq_mul_inv, h320, h163]
-  ring
-
-/-- `59/16` is `23/16` for the target hits with the accepted randomizers, 2 for the hidden inputs
-and the query keyed by SK.prf, and `1/4` for the covered digests. -/
-theorem fiftyNine_sixteenths : ((59 / 16 : ℝ≥0) : ℝ≥0∞) = 23 / 16 + 2 + 1 / 4 := by
-  rw [show (59 / 16 : ℝ≥0) = 23 / 16 + 2 + 1 / 4 by norm_num, ENNReal.coe_add,
-    ENNReal.coe_add, ENNReal.coe_div (by norm_num), ENNReal.coe_div (by norm_num)]
-  rfl
-
-/-- **The linear terms of the regular bound of the shared-budget finish.** The term
-`23/16 · q / 2^160` of the target hits with the accepted randomizers, two units of `q / 2^160`
-(the hidden inputs, the query keyed by SK.prf), `q / 2^162` for the covered digests and two terms
-`q / 2^320` sum to `c · q / 2^160` with `c = 59/16 + 2 / 2^160`. -/
-theorem shared_regular_linear_eq (q : ℝ≥0∞) :
-    23 / 16 * q / 2 ^ 160 + 2 * q / 2 ^ 160 + q / 2 ^ 162 + (q / 2 ^ 320 + q / 2 ^ 320) =
-      ((59 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
-    rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
-  have h162 : ((2 : ℝ≥0∞) ^ 162)⁻¹ = (2 ^ 160)⁻¹ * 4⁻¹ := by
-    have hp : (2 : ℝ≥0∞) ^ 162 = 2 ^ 160 * 4 := by
-      rw [show (162 : ℕ) = 160 + 2 from rfl, pow_add]
-      congr 1
-      norm_num
-    rw [hp, ENNReal.mul_inv (by simp) (by simp)]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, fiftyNine_sixteenths]
-  simp only [div_eq_mul_inv, h320, h162]
-  ring
-
-/-- A ratio of natural numbers is at most `23/16` times another with the same numerator. -/
-theorem div_le_mul_div_23 {q m N : ℕ} (hm : m ≠ 0) (hN : N ≠ 0) (h : 16 * N ≤ 23 * m) :
-    (q : ℝ≥0∞) / m ≤ 23 / 16 * q / N :=
-  div_le_mul_div_of_le (c := 23) hm hN h
-
-end Shared
-
-/-! ## The constants with the query keyed by SK.prf on the shared budget -/
-
-section SharedPrf
-
-open ENNReal NNReal
-
-/-- **The linear terms of the custody bound with the query keyed by SK.prf on the shared
-budget.** Two units of `q / 2^160` (the target hits with the guessed randomizers and the query
-keyed by SK.prf; the hidden inputs), `q / 2^163` for the covered digests and two terms
-`q / 2^320` sum to `c · q / 2^160` with `c = 17/8 + 2 / 2^160`. -/
-theorem prf_custody_linear_eq (q : ℝ≥0∞) :
-    2 * q / 2 ^ 160 + q / 2 ^ 163 + (q / 2 ^ 320 + q / 2 ^ 320) =
-      ((17 / 8 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+    2 * q / 2 ^ 160 + q / 2 ^ 163 + q / 2 ^ 320 =
+      ((17 / 8 + 1 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
   have h17 : ((17 / 8 : ℝ≥0) : ℝ≥0∞) = 2 + 1 / 8 := by
     rw [show (17 / 8 : ℝ≥0) = 2 + 1 / 8 by norm_num, ENNReal.coe_add,
       ENNReal.coe_div (by norm_num)]
@@ -425,24 +384,21 @@ theorem prf_custody_linear_eq (q : ℝ≥0∞) :
       congr 1
       norm_num
     rw [hp, ENNReal.mul_inv (by simp) (by simp)]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, h17]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_one, h17]
   simp only [div_eq_mul_inv, h320, h163]
   ring
 
-/-- `45/16` is `25/16` for the target hits with the accepted randomizers and the query keyed by
-SK.prf, 1 for the hidden inputs, and `1/4` for the covered digests. -/
-theorem fortyFive_sixteenths : ((45 / 16 : ℝ≥0) : ℝ≥0∞) = 25 / 16 + 1 + 1 / 4 := by
-  rw [show (45 / 16 : ℝ≥0) = 25 / 16 + 1 + 1 / 4 by norm_num, ENNReal.coe_add,
-    ENNReal.coe_add, ENNReal.coe_div (by norm_num), ENNReal.coe_div (by norm_num)]
-  rfl
-
-/-- **The linear terms of the regular bound with the query keyed by SK.prf on the shared
-budget.** The term `25/16 · q / 2^160` of the target hits with the accepted randomizers and the
-query keyed by SK.prf, one unit of `q / 2^160` for the hidden inputs, `q / 2^162` for the covered
-digests and two terms `q / 2^320` sum to `c · q / 2^160` with `c = 45/16 + 2 / 2^160`. -/
-theorem prf_regular_linear_eq (q : ℝ≥0∞) :
-    25 / 16 * q / 2 ^ 160 + q / 2 ^ 160 + q / 2 ^ 162 + (q / 2 ^ 320 + q / 2 ^ 320) =
-      ((45 / 16 + 2 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+/-- **The linear terms of the regular bound of the shared-budget finish.** Two units of
+`q / 2^160` (the target hits with the accepted randomizers; the hidden inputs with the query
+keyed by SK.prf), `q / 2^162` for the covered digests and the term `q / 2^320` of the hidden
+inputs sum to `c · q / 2^160` with `c = 9/4 + 1 / 2^160`. -/
+theorem shared_regular_linear_eq (q : ℝ≥0∞) :
+    2 * q / 2 ^ 160 + q / 2 ^ 162 + q / 2 ^ 320 =
+      ((9 / 4 + 1 / 2 ^ 160 : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
+  have h9 : ((9 / 4 : ℝ≥0) : ℝ≥0∞) = 2 + 1 / 4 := by
+    rw [show (9 / 4 : ℝ≥0) = 2 + 1 / 4 by norm_num, ENNReal.coe_add,
+      ENNReal.coe_div (by norm_num)]
+    rfl
   have h320 : ((2 : ℝ≥0∞) ^ 320)⁻¹ = (2 ^ 160)⁻¹ * (2 ^ 160)⁻¹ := by
     rw [ENNReal.inv_pow, ENNReal.inv_pow, ← pow_add]
   have h162 : ((2 : ℝ≥0∞) ^ 162)⁻¹ = (2 ^ 160)⁻¹ * 4⁻¹ := by
@@ -451,29 +407,10 @@ theorem prf_regular_linear_eq (q : ℝ≥0∞) :
       congr 1
       norm_num
     rw [hp, ENNReal.mul_inv (by simp) (by simp)]
-  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_ofNat, fortyFive_sixteenths]
+  rw [ENNReal.coe_add, coe_div_two_pow, ENNReal.coe_one, h9]
   simp only [div_eq_mul_inv, h320, h162]
   ring
 
-/-- A linear bound with the constant `c/16` is at least 1 once `c · q ≥ 16 · 2^160`. -/
-theorem one_le_mul_div_of_le {c q : ℕ} (h : 16 * 2 ^ 160 ≤ c * q) :
-    (1 : ℝ≥0∞) ≤ c / 16 * q / 2 ^ 160 := by
-  have hn : ((16 * 2 ^ 160 : ℕ) : ℝ≥0∞) ≤ ((c * q : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr h
-  rw [Nat.cast_mul, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, Nat.cast_ofNat] at hn
-  rw [ENNReal.le_div_iff_mul_le (by simp) (by simp), one_mul, div_eq_mul_inv, mul_right_comm,
-    ← div_eq_mul_inv, ENNReal.le_div_iff_mul_le (by simp) (by simp), mul_comm]
-  exact hn
-
-/-- A linear bound with a constant `c/16 + x` is at least 1 once `c · q ≥ 16 · 2^160`. -/
-theorem one_le_coe_mul_div {c q : ℕ} (x : ℝ≥0) (h : 16 * 2 ^ 160 ≤ c * q) :
-    (1 : ℝ≥0∞) ≤ (((c : ℝ≥0) / 16 + x : ℝ≥0) : ℝ≥0∞) * q / 2 ^ 160 := by
-  have hc : (c : ℝ≥0∞) / 16 = (((c : ℝ≥0) / 16 : ℝ≥0) : ℝ≥0∞) := by
-    rw [ENNReal.coe_div (by norm_num), ENNReal.coe_natCast]
-    rfl
-  refine (one_le_mul_div_of_le h).trans ?_
-  rw [hc, ENNReal.coe_add]
-  exact ENNReal.div_le_div_right (mul_le_mul_left le_self_add _) _
-
-end SharedPrf
+end Shared
 
 end BonsaiProof.Numerics.FinishConstants
