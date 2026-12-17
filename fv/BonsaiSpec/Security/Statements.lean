@@ -120,22 +120,29 @@ shared (T9)   target hits → one potential, each query charged once → + the o
 
 Two other statements bound the same events outside the random-oracle model:
 
-- **Compression model** (`custody_releaseC`, `regular_releaseC`). The bounds with BLAKE2 built
-  from two ideal compression functions, the cost counted in compressions and the loss of that
-  step added to `η` (`BonsaiSpec/Security/Compression.lean`).
+- **Compression model** (`custody_releaseC`, `regular_releaseC`). BLAKE2 is built from two ideal
+  compression functions and the cost is counted in compressions
+  (`BonsaiSpec/Security/Compression.lean`). The proof is an event-level bound from the split of
+  a win of T6: at the hash family of a uniform compression table, each event of the split is
+  bounded against a lazily sampled compression function, and each compression query counts in
+  at most two of the events. With the terms of second order and the covered digests,
+  `c = 5/2` (custody) and `41/16` (regular), about 158.68 and 158.64 bits, with `c₀ = 0` and
+  no lower-order term.
 - **Compositional** (T6: `t6_custody`, `t6_regular`, not release statements). In place of the
   ROM, each event but the exhausted search is bounded by the advantage of an explicit adversary,
   built from the forger, against a notion of a tweakable hash (`BonsaiSpec/Security/Notions.lean`):
   an inequality between advantages for every hash family, with no random oracle (`StandardModel`). A
   number needs generic bounds for the notions (T7, deferred); classically they would give
   `c = 161/8` (custody) and `85/4` (regular) with `c₀ = 1`, about 155.67 and 155.59 bits. The
-  value of T6 is its shape: the modular statement of the literature, for every hash family that
-  meets the notions, and the one that carries over to quantum statements. A QROM statement is
-  future work along this route: T6 with quantum generic bounds for the notions.
+  compression model bounds the events directly: `c = 5/2` and `41/16` (`custody_releaseC`,
+  `regular_releaseC`). The value of T6 is its shape: the modular statement of the literature,
+  for every hash family that meets the notions, and the one that carries over to quantum
+  statements. A QROM statement is future work along this route: T6 with quantum generic
+  bounds for the notions.
 
 The numbers of the release theorems are upper bounds on the advantage of a forger against a
 single key in the classical ROM; the best proven levels are about 158.91 bits (custody) and
-158.83 bits (regular).
+158.83 bits (regular), and about 158.68 and 158.64 bits in the compression model.
 
 **The lower-order term** of the four theorems is
 
@@ -145,9 +152,10 @@ single key in the classical ROM; the best proven levels are about 158.91 bits (c
 The first summand bounds the exhausted counter searches; the others are the terms of the 512-bit
 first digest stage I, where a regular key tries up to `2^32` randomizers per signature. The summand
 `1/2^160` of `c` accounts for the key-guess term `q / 2^320` of the hidden inputs, at most
-`2^-160 · q / 2^160`. The release theorems `custody_releaseC` and `regular_releaseC` state the same
-bounds in the compression model (`BonsaiSpec/Security/Compression.lean`), and `completeness` states
-`Completeness`: seven release theorems in all.
+`2^-160 · q / 2^160`. The release theorems `custody_releaseC` and `regular_releaseC` state the bounds
+`5/2 · q / 2^160` and `41/16 · q / 2^160` in the compression model, with no lower-order term
+(`BonsaiSpec/Security/Compression.lean`), and `completeness` states `Completeness`: seven release
+theorems in all.
 
 **Completeness.** `Complete mode` says that every signature that `sign` produces under a key of
 `keyGen`, for a context of at most 255 bytes and a message, is accepted by `verify` under the
