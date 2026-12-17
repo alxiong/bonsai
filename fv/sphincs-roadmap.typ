@@ -558,7 +558,7 @@
   let y = 0
   let xs = (4.3, 7.4, 11.6)
   // the initial chaining value
-  content((1.45, y), t[$h_0 = "IV" xor (k, n, "label")$])
+  content((1.35, y), t[$h_0 = "IV" xor (k_"bytes", n_"bytes", "label")$])
   arr((3.25, y), (xs.at(0) - 0.6, y))
   for (i, x) in xs.enumerate() {
     comp(x, y)
@@ -578,7 +578,7 @@
   content((10.55, y + 0.27), t[$h_(L-1)$])
   arr((xs.at(2) + 0.6, y), (13.3, y))
   content((12.75, y + 0.25), t[$h_L$])
-  content((13.4, y), anchor: "west", t[$"digest" = sans("truncate")_n (h_L)$])
+  content((13.4, y), anchor: "west", t[$"digest" = sans("truncate")_(n_"bytes") (h_L)$])
   // the message
   content((xs.at(0) - 0.75, y + 1.35), anchor: "east", t(size: 8.5pt)[key block, if keyed])
   line((xs.at(0) - 0.6, y + 1.85), (xs.at(2) + 0.6, y + 1.85), stroke: 0.5pt + edge-col)
@@ -600,70 +600,256 @@
   )))
 })
 
-// ---------- three routes from the game sequence to a number ----------
-#let routes-figure = cetz.canvas(length: 1cm, {
+// ---------- how a collision of chaining values of G can help ----------
+#let merge-figure = cetz.canvas(length: 1cm, {
   import cetz.draw: *
-  let edge-col = luma(90)
-  let bx(x0, y0, x1, y1, fill, body, size: 8pt, stroke: 0.5pt + edge-col) = {
-    rect((x0, y0), (x1, y1), fill: fill, stroke: stroke, radius: 2pt)
-    content(((x0 + x1) / 2, (y0 + y1) / 2), box(width: (x1 - x0) * 1cm - 6pt, align(center, text(size: size, { set par(justify: false); body }))))
+  let edge-col = luma(80)
+  let ochre = rgb("#b5651d")
+  let t(body, size: 9.5pt) = text(size: size, body)
+  let arr(a, b, col: edge-col, dash: none) = line(a, b,
+    stroke: (paint: col, thickness: 0.7pt, dash: dash), mark: (end: ">", size: 0.13, fill: col))
+  let comp(x, y) = {
+    rect((x - 0.38, y - 0.34), (x + 0.38, y + 0.34), fill: col-ideal, stroke: 0.7pt + ochre, radius: 2pt)
+    content((x, y), t(size: 10pt)[$C$])
   }
-  let lab = 2.5
-  let lanes = ((2.8, 7.1), (7.4, 11.7), (12.0, 16.3))
-  let fills = (col-asm, col-rom, col-ideal)
-  let strokes = (0.5pt + edge-col, 0.5pt + edge-col, 1pt + rgb("#b5651d"))
-  let heads = (
-    [*Standard model* \ T6, then T7],
-    [*Random-oracle model* \ T8, T9],
-    [*Ideal compression model* \ T10],
-  )
-  let rows = (
-    ([The hash], (
-      [any hash family $H$],
-      [one random function per BLAKE2 call],
-      [one random compression $C$ per BLAKE2 variant; calls are chains of $C$],
-    ), 1.25),
-    ([The cost $q$], (
-      [running time $xi$],
-      [hash queries],
-      [compression queries],
-    ), 0.6),
-    ([The games], (
-      [the game sequence of T6, G−1 to G4],
-      [one run of its own: the honest structure is sampled before the adversary; a win shows a collision or a residual event],
-      [the game sequence of T6 at the hash of a uniform compression table: the advantage is the average over tables],
-    ), 1.7),
-    ([One event is bounded by], (
-      [a reduction to a notion: SM-TCR, SM-UD, ITSR, ...],
-      [a potential over the queries that can hit it],
-      [a twin game that plants its target first: $2^(-160)$ times the compressions of its class],
-    ), 1.35),
-    ([A query is paid for], (
-      [once per term, about 20 terms],
-      [once per class (T8); once for all targets and once for all hidden inputs (T9)],
-      [at most twice: as a possible hit and as a possible hidden input],
-    ), 1.35),
-    ([The constant $c$], (
-      [$161\/8$ #text(size: 7pt)[($85\/4$)], needs B1--B5],
-      [$33\/8$, $17\/8$ #text(size: 7pt)[($11\/2$, $9\/4$)], plus $eta$],
-      [$11\/4$ #text(size: 7pt)[($45\/16$)], no $eta$],
-    ), 0.95),
-  )
-  // the shared start
-  bx(lanes.at(0).at(0), 0.2, lanes.at(2).at(1), 0.85, luma(245), [*The hops of T6*, with Bonsai's additions: every bad event of a winning forgery is named], size: 8.5pt)
-  for (i, (a, b)) in lanes.enumerate() {
-    bx(a, -0.95, b, -0.2, fills.at(i), heads.at(i), size: 8.5pt, stroke: strokes.at(i))
-    line(((a + b) / 2, 0.2), ((a + b) / 2, -0.2), stroke: 0.6pt + edge-col)
+  let blk(x, y, body, w: 2.1, stroke: 0.5pt + edge-col) = {
+    rect((x - w / 2, y - 0.27), (x + w / 2, y + 0.27), fill: white, stroke: stroke, radius: 1pt)
+    content((x, y), t(size: 8.5pt, body))
   }
-  let y = -1.2
-  for (name, cells, h) in rows {
-    content((0, y - 0.15 - h / 2), anchor: "west", box(width: lab * 1cm, align(left, text(size: 8pt, weight: "bold", name))))
-    for (i, (a, b)) in lanes.enumerate() {
-      line(((a + b) / 2, y), ((a + b) / 2, y - 0.15), stroke: 0.6pt + edge-col)
-      bx(a, y - 0.15 - h, b, y - 0.15, white, cells.at(i), stroke: strokes.at(i))
+  let cv(x, y, body) = {
+    circle((x, y), radius: 0.3, fill: white, stroke: 0.7pt + edge-col)
+    content((x, y), t(size: 9pt, body))
+  }
+  let dsh = (paint: ochre, thickness: 0.8pt, dash: "dashed")
+
+  // ---- left: merged targets ----
+  let (y1, y2, ym) = (1.0, -0.2, 0.4)
+  content((3.4, 2.55), t[*Merged targets*])
+  blk(1.05, y1, [$A_1 parallel V_1 parallel u_1$])
+  blk(1.05, y2, [$A_2 parallel V_2 parallel u_2$])
+  comp(2.75, y1)
+  comp(2.75, y2)
+  arr((2.1, y1), (2.37, y1))
+  arr((2.1, y2), (2.37, y2))
+  cv(4.0, ym, [$h$])
+  arr((3.13, y1), (3.73, ym + 0.14))
+  arr((3.13, y2), (3.73, ym - 0.14))
+  comp(5.2, ym)
+  blk(5.2, ym + 0.95, [$"pad"(v)$], w: 1.1)
+  arr((5.2, ym + 0.68), (5.2, ym + 0.34))
+  arr((4.3, ym), (4.82, ym))
+  arr((5.58, ym), (6.0, ym))
+  content((6.05, ym), anchor: "west", t[$y = y_(A_1)$ or $y_(A_2)$?])
+  content((3.9, -0.95), align(center, t(size: 9pt)[two links reach one $h$: \ one final query tests both targets]))
+
+  // ---- right: an honest chaining value ----
+  let dx = 9.3
+  content((dx + 3.4, 2.55), t[*An honest chaining value*])
+  blk(dx + 1.05, y1, [$A parallel V_A parallel u$])
+  blk(dx + 1.05, y2, [$A parallel V' parallel u'$], stroke: 0.8pt + ochre)
+  comp(dx + 2.75, y1)
+  comp(dx + 2.75, y2)
+  arr((dx + 2.1, y1), (dx + 2.37, y1))
+  arr((dx + 2.1, y2), (dx + 2.37, y2), col: ochre)
+  cv(dx + 4.0, y1, [$h^*$])
+  arr((dx + 3.13, y1), (dx + 3.7, y1))
+  line((dx + 3.13, y2), (dx + 3.8, y1 - 0.24), stroke: dsh, mark: (end: ">", size: 0.13, fill: ochre))
+  comp(dx + 5.2, y1)
+  blk(dx + 5.2, y1 + 0.95, [$"pad"(v)$], w: 1.1)
+  arr((dx + 5.2, y1 + 0.68), (dx + 5.2, y1 + 0.34))
+  arr((dx + 4.3, y1), (dx + 4.82, y1))
+  arr((dx + 5.58, y1), (dx + 6.0, y1))
+  content((dx + 6.05, y1), anchor: "west", t[$y_A$])
+  content((dx + 3.9, -0.95), align(center, t(size: 9pt)[a new first block reaches $h^*$: \ it inherits the honest digest $y_A$]))
+})
+
+// ---------- from the terms of T6 to the constant of T10 ----------
+#let icm-figure = context cetz.canvas(length: 1cm, {
+  import cetz.draw: *
+  let edge-col = luma(120)
+  let gray = luma(85)
+  let ochre = rgb("#b5651d")
+  let green = rgb("#2f7a4f")
+  let bx(x0, y0, x1, y1, fill, body, size: 10pt, stroke: 0.5pt + edge-col, al: center) = {
+    rect((x0, y0), (x1, y1), fill: fill, stroke: stroke, radius: 3pt)
+    content(
+      ((x0 + x1) / 2, (y0 + y1) / 2),
+      box(width: (x1 - x0) * 1cm - 12pt, align(al, text(size: size, { set par(justify: false); body }))),
+    )
+  }
+  let head(x, body, y: 0.85) = content((x, y), align(center, text(size: 10.5pt, body)))
+  // a regular-key value, after the custody one
+  let r(v) = text(fill: gray)[(#v)]
+  let term(body, wt) = [#body #h(1fr) #text(fill: gray)[#wt]]
+  // the shape of the compressions of a class
+  let shape(body) = text(size: 8pt, fill: luma(60), body)
+  let cls-body(title, sh) = [*#title* \ #shape(sh)]
+
+  // columns
+  let (o0, o1) = (0, 3.9)        // the terms of T6
+  let (e0, e1) = (4.35, 9.95)    // the classes of compressions
+  let pl = (10.3, 11.75)         // the planted ticket
+  let hd = (11.95, 13.4)         // the hidden ticket
+  let tc = (13.8, 17.0)          // the units of T10
+
+  let pitch = 0.72
+  let bh = 0.54
+  let cpad = 6pt                 // top and bottom margin inside a class box
+  let cw = (e1 - e0) * 1cm - 12pt
+  // the height of a class box, from its content
+  let chOf(body) = (measure(box(width: cw, text(size: 10pt, { set par(justify: false); body }))).height + 2 * cpad) / 1cm
+  let gap = 0.3
+
+  // each class: key, body, planted ticket, hidden ticket
+  let groups = (
+    (
+      terms: (term([ITSR of $Hm$], [$1/8$ #r[$1/4$]]),),
+      classes: (
+        ("cov", cls-body([Covered digest], [no class: against the painted cells]), none, none),
+        ("guess", cls-body([Guessed randomizer], [BLAKE2b · final block of $D$]), [$1$ #r[$2$]], none),
+      ),
+    ),
+    (
+      terms: (term([S-TCR of $G$], [1]),),
+      classes: (("digit", cls-body([Digit-hash collision], [BLAKE2s · count 66 · final]), [$1$], none),),
+    ),
+    (
+      terms: (term([TCR of $H$], [1]), term([PreU of $H$], [0 #r[1]])),
+      classes: (("h", cls-body([Final of $H$: a collision, or the preimage of a derived sibling], [BLAKE2s · count 126 · final]), [$1$ #r[$2$]], none),),
+    ),
+    (
+      terms: (term([TCR of $Tk$], [1]), term([TCR of $Tlen$], [1])),
+      classes: (("t", cls-body([Collision of $Tk$ or $Tlen$], [BLAKE2b · final · 18 or 53 nodes]), [$1$], none),),
+    ),
+    (
+      terms: (term([TCR of $F$, leaves], [1]), term([L7: $3 times$ TCR + DSPR], [4])),
+      classes: (("leaf", cls-body([FORS leaf: a collision, or the unrevealed secret], [BLAKE2s · count 106 · final · FORS address]), [$1$], [$1$]),),
+    ),
+    (
+      terms: (term([TCR of $F$, chains], [1]), term([$(w - 2) times$ UD of $F$], [6]), term([PRE of $F$], [2])),
+      classes: (("chain", cls-body([Chain step: a collision, or a hidden chain value], [BLAKE2s · count 106 · final · chain address]), [$1$], [$1$]),),
+    ),
+    (
+      terms: (term([PRF of $skseed$], [1]),),
+      classes: (("seed", cls-body([Guess of $skseed$], [BLAKE2s · count 106 · final · secret address]), [$1$], none),),
+    ),
+    (
+      terms: (term([PRF of $skprf$], [1]),),
+      classes: (("prf", cls-body([Guess of $skprf$], [BLAKE2b · key block of $skprf$]), [$1$], none),),
+    ),
+  )
+
+  head((o0 + o1) / 2, [*T6* \ #text(size: 9.5pt)[term, weight in T7]])
+  head((e0 + e1) / 2, [*The class of compressions* \ #text(size: 9.5pt)[that can cause the event]])
+  head((pl.at(0) + pl.at(1)) / 2, [*Planted* \ #text(size: 9.5pt)[ticket]])
+  head((hd.at(0) + hd.at(1)) / 2, [*Hidden* \ #text(size: 9.5pt)[ticket]])
+  head((tc.at(0) + tc.at(1)) / 2, [*T10* \ #text(size: 9.5pt)[units of $q \/ 2^160$]])
+
+  let y = 0
+  let cls = (:)
+  for g in groups {
+    let n = g.terms.len()
+    let m = g.classes.len()
+    let hs = g.classes.map(c => chOf(c.at(1)))
+    let need = hs.sum() + 0.14 * (m - 1)
+    let span = calc.max(n * pitch, need)
+    let top = y
+    let bot = y - span
+    let cys = ()
+    let cy = top - (span - need) / 2
+    for (j, c) in g.classes.enumerate() {
+      let h = hs.at(j)
+      bx(e0, cy - h, e1, cy, col-rom, c.at(1), al: left)
+      cls.insert(c.at(0), (cy, cy - h, c.at(2), c.at(3)))
+      cys.push(cy - h / 2)
+      cy = cy - h - 0.14
     }
-    y = y - 0.15 - h
+    let first = top - (span - n * pitch) / 2 - pitch / 2
+    for (i, t) in g.terms.enumerate() {
+      let ry = first - i * pitch
+      bx(o0, ry - bh / 2, o1, ry + bh / 2, col-asm, t, size: 9.5pt, al: left)
+      for cy in cys { line((o1, ry), (e0, cy), stroke: 0.5pt + edge-col) }
+    }
+    y = bot - gap
   }
+  let ybot = y + gap
+
+  // the tickets, over faint guides from the classes
+  for (k, (t, bt, p, hid)) in cls {
+    line((e1, (t + bt) / 2), (tc.at(1), (t + bt) / 2), stroke: (paint: luma(200), thickness: 0.4pt, dash: "dotted"))
+  }
+  for (k, (t, bt, p, hid)) in cls {
+    if p != none { bx(pl.at(0), bt, pl.at(1), t, white, p, size: 11pt) }
+    if hid != none { bx(hd.at(0), bt, hd.at(1), t, col-ideal, hid, size: 11pt, stroke: 0.9pt + ochre) }
+  }
+
+  // the units of T10 for the classes
+  let span-of(a, b) = (cls.at(a).at(0), cls.at(b).at(1))
+  let (t, bt) = span-of("cov", "cov")
+  bx(tc.at(0), bt, tc.at(1), t, white, [$3/32$ #r[$5/32$]], size: 11pt)
+  let (t, bt) = span-of("guess", "prf")
+  bx(tc.at(0), bt, tc.at(1), t, col-share, [*at most two tickets per compression* \ #v(0.3em) $2$], size: 11pt, stroke: 0.9pt + green)
+
+  // the transfer of the hidden count, and the slack
+  let rh = 1.0
+  let ty0 = ybot - 0.3
+  let hx = (hd.at(0) + hd.at(1)) / 2
+  line((hx, cls.at("chain").at(1)), (hx, ty0), stroke: (paint: ochre, thickness: 0.8pt, dash: "dashed"), mark: (end: ">", size: 0.16, fill: ochre))
+  bx(e0, ty0 - rh, hd.at(1), ty0, col-ideal, [*The transfer* tests each count before query $j+1$ of its class. The two sums cost at most $t^2 <= (2\/5)t$.], size: 9.5pt, stroke: 0.9pt + ochre, al: left)
+  bx(tc.at(0), ty0 - rh, tc.at(1), ty0, col-ideal, [$2/5$], size: 11pt, stroke: 0.9pt + ochre)
+  let sy0 = ty0 - rh - 0.2
+  let sh0 = 1.0
+  bx(e0, sy0 - sh0, hd.at(1), sy0, luma(242), [*The slack* holds the compressions of no class, the exhausted searches and the guess of $K$: below $t \/ 400$.], size: 9.5pt, al: left)
+  bx(tc.at(0), sy0 - sh0, tc.at(1), sy0, luma(242), [$1/160$], size: 11pt)
+
+  // the results: T7 under the terms, T10 under its column
+  let ty = sy0 - sh0 - 0.35
+  let th = 1.85
+  let result(a, b, c, bits, rbits, stroke) = {
+    rect((a, ty - th), (b, ty), fill: white, stroke: stroke, radius: 3pt)
+    content(((a + b) / 2, ty - 0.36), text(size: 10pt)[$c =$ #c])
+    content(((a + b) / 2, ty - 0.95), [#text(size: 14pt, weight: "bold", bits) #text(size: 9pt, weight: "bold")[bits]])
+    content(((a + b) / 2, ty - 1.48), text(size: 10pt, fill: gray)[(#rbits)])
+  }
+  result(o0 + 0.4, o1 - 0.4, [$161/8$ #r[$85/4$]], "155.67", "155.59", (paint: black, thickness: 1pt, dash: "dashed"))
+  content(((o0 + o1) / 2, ty - th - 0.3), text(size: 9pt, fill: gray)[*T7*: needs B1--B5])
+  result(tc.at(0), tc.at(1), [$5/2$ #r[$41/16$]], "158.68", "158.64", 1pt + black)
+  content(((e0 + hd.at(1)) / 2, ty - th / 2), align(center, text(size: 10pt)[
+    security level $160 - log_2 c$, \
+    custody keys #text(fill: gray)[(regular keys)]; \
+    $t = q \/ 2^160$, $q$ counts compressions
+  ]))
+
+  // c term by term, against T9 (custody keys)
+  let u = 4.4
+  let bx0 = 1.9
+  let bar-h = 0.62
+  let by = ty - th - 0.8
+  content((bx0 + 2.5 * u / 2, by + 0.05), text(size: 10pt)[*The constant term by term*, custody keys])
+  let bar(y, label, segs, total) = {
+    content((bx0 - 0.2, y - bar-h / 2), anchor: "east", text(size: 10pt, label))
+    let x = bx0
+    for (w, fill, stroke, inside) in segs {
+      rect((x, y - bar-h), (x + w * u, y), fill: fill, stroke: stroke)
+      if inside != none { content((x + w * u / 2, y - bar-h / 2), text(size: 8.5pt, inside)) }
+      x = x + w * u
+    }
+    content((x + 0.15, y - bar-h / 2), anchor: "west", text(size: 10pt, total))
+  }
+  let sh = 0.5pt + green
+  let co = 0.5pt + edge-col
+  let oc = 0.9pt + ochre
+  bar(by - 0.4, [*T9*], (
+    (1, col-share, sh, [hits: one budget]),
+    (1, col-share, sh, [hidden inputs]),
+    (1 / 8, white, co, [$1/8$]),
+  ), [$= 17/8$])
+  bar(by - 0.4 - bar-h - 0.3, [*T10*], (
+    (2, col-share, sh, [two tickets per compression]),
+    (3 / 32, white, co, none),
+    (2 / 5, col-ideal, oc, [transfer $2/5$]),
+    (1 / 160, luma(242), co, none),
+  ), [$= 5/2$ #h(0.3em) #text(size: 8.5pt, fill: gray)[(slack $1/160$)]])
 })
 
 // ==========================================================================
@@ -1613,22 +1799,56 @@ Its first summand bounds the exhausted counter searches. The other summands are 
 // ==========================================================================
 = The ideal compression model <sec-icm>
 
-The random-oracle model of @sec-finishes treats each BLAKE2 call as one random function, however many compressions it takes. A real BLAKE2 is iterated: it runs a compression function block by block through a chaining value. This section opens that box. It first shows what an iterated hash looks like, then explains why the chaining value matters and what it adds to the analysis. Last, it describes how the Lean development proves a bound in a model where only the compression function is ideal (T10). The proof takes a route of its own, different from that of T8 and T9.
+The random-oracle model of @sec-finishes treats each BLAKE2 call as one random function, however many compressions it takes. A real BLAKE2 is iterated: it runs a compression function block by block through a chaining value. This section opens that box. @sec-icm-chain shows what an iterated hash looks like. @sec-icm-identity explains the one thing that changes: a prefix of an input keeps its identity only through a chaining value, and two prefixes can collide. @sec-icm-adds lists what this adds to the analysis. @sec-icm-route shows how the Lean development proves a bound in a model where only the compression function is ideal (T10), on a route of its own.
 
-== BLAKE2 as a chain of compressions
+== BLAKE2 as a chain of compressions <sec-icm-chain>
 
 #figure(
   blake-figure,
-  caption: [BLAKE2 (RFC 7693) as a chain of compressions. The initial chaining value $h_0$ is the IV with the parameter block folded in: the key length $k$, the digest length $n$ and the personalization $"label"$. A keyed call puts the zero-padded key in the first block. Each compression $C$ (shaded) reads the chaining value, one block, the byte count $sans("count")$ and the flag $sans("isFinal")$. In the ideal compression model $C$ is a uniformly random function $C : {0,1}^(8w) times {0,1}^(16w) times {0,1}^(2w) times {0,1} -> {0,1}^(8w)$, one for BLAKE2s and one for BLAKE2b, which the adversary may query at any input; the rest is RFC 7693 unchanged.],
+  caption: [BLAKE2 (RFC 7693) as a chain of compressions. The initial chaining value $h_0$ is the IV with the parameter block folded in: the key length $k_"bytes"$, the digest length $n_"bytes"$ and the personalization $"label"$. A keyed call puts the zero-padded key in the first block. Each compression $C$ (shaded) reads the chaining value, one block, the byte count $sans("count")$ and the flag $sans("isFinal")$. In the ideal compression model $C$ is a uniformly random function $C : {0,1}^(8w) times {0,1}^(16w) times {0,1}^(2w) times {0,1} -> {0,1}^(8w)$, one for BLAKE2s and one for BLAKE2b, which the adversary may query at any input; the rest is RFC 7693 unchanged.],
 ) <fig-blake>
 
-A BLAKE2 call starts from an initial chaining value $h_0 = "IV" xor (k, n, "label")$, which depends only on the parameter block: the key length $k$, the digest length $n$ and the personalization $"label"$. (In this section $k$ and $n$ are these two lengths, in bytes, not the FORS parameter and the security parameter.) The call cuts its input into $L$ blocks of 16 words; a keyed call first hashes the key, zero-padded to one block. It then applies the compression function $C$ once per block:
+A BLAKE2 call starts from an initial chaining value $h_0 = "IV" xor (k_"bytes", n_"bytes", "label")$, which depends only on the parameter block: the key length $k_"bytes"$, the digest length $n_"bytes"$ and the personalization $"label"$, the two lengths in bytes (`kk` and `nn` of RFC 7693). The call cuts its input into $L$ blocks of 16 words; a keyed call first hashes the key, zero-padded to one block. It then applies the compression function $C$ once per block:
 $ h_i = C(h_(i-1), m_i, sans("count")_i, sans("isFinal")_i), $
-where $sans("count")_i$ counts the bytes hashed so far and $sans("isFinal")_i$ marks the last block. The digest is $sans("truncate")_n (h_L)$, the first $n$ bytes of the last chaining value; Bonsai keeps 20 of them. @fig-blake gives the sizes.
+where $sans("count")_i$ counts the bytes hashed so far and $sans("isFinal")_i$ marks the last block. The number of blocks does not enter $h_0$: the length of the input enters through the byte counts. The digest is $sans("truncate")_(n_"bytes") (h_L)$, the first $n_"bytes"$ bytes of the last chaining value. Bonsai sets $n_"bytes" = 32$ for BLAKE2s and $64$ for BLAKE2b, and a node is the first 20 bytes of a BLAKE2s digest. @fig-blake gives the sizes.
 
 *The model.* The ideal compression model (ICM) replaces $C$ by a uniformly random function, one for BLAKE2s and one for BLAKE2b, and keeps everything else exactly as RFC 7693 composes it (`BonsaiSpec/Security/Compression.lean`). With the real compression function in place of the ideal one, the composition is the concrete BLAKE2 of the specification (`hashes_compression_F`). The adversary may query $C$ at any input, including the middle of a chain that it never started from $h_0$. Its cost $q$ is the number of its compression queries.
 
-*Why the chaining value matters.* In the ROM a 256-bit hash cut to 160 bits is as good as any 160-bit random function. An iterated hash is not: if two inputs reach the same chaining value after some blocks, they continue identically for every common suffix. A collision of a 256-bit chaining value takes about $2^128$ queries, fewer than the $2^160$ that Bonsai targets. The specification therefore follows a *hash rule*. It uses BLAKE2s, with its 256-bit chaining value, only where a call is one compression after the block of the public seed. Every longer input goes to BLAKE2b, with its 512-bit chaining value. @tab-roles lists the calls.
+== A prefix keeps its identity only through a chaining value <sec-icm-identity>
+
+In the ROM an oracle point is a whole call: the variant, the key, the personalization and the complete input (`BonsaiSpec/Security/Oracle.lean`). Two calls with different inputs get independent answers, whatever they share. In the ICM a point is one compression: the variant, a chaining value $h$, a block $m$, the byte count and the final flag (`Compression.Input`), and nothing else. The public seed, the address and the earlier blocks reach a compression only through $h$, unless its block repeats them. @tab-identity compares the two.
+
+#figure(
+  table(
+    columns: (1.3fr, 1fr, 1.5fr),
+    stroke: 0.4pt + luma(190), inset: 4.5pt, align: left,
+    table.header([*Information*], [*ROM*], [*ICM*]),
+    [personalization, key length], [part of the oracle point], [folded into $h_0$],
+    [the key], [part of the oracle point], [a key block, then only through $h$],
+    [public seed, address, nodes], [part of the input], [a block, then only through $h$],
+    [the earlier blocks of a call], [part of the input], [only through $h$],
+    [the position in the call], [not visible], [the byte count and the final flag],
+  ),
+  caption: [What identifies an answer. In the ROM a complete input keeps its identity until the oracle answers. In the ICM a prefix keeps it only through a chaining value of 256 bits (BLAKE2s) or 512 bits (BLAKE2b).],
+) <tab-identity>
+
+*Collisions are cheap, second preimages are not.* Fix $h_0$, the byte count and the flag. Then $m |-> C(h_0, m, 64, 0)$ is a random function from 512 to 256 bits. An adversary who chooses both blocks finds two with one answer after about $2^128$ compressions, by the birthday bound. Both are legitimate prefixes: they start from the right $h_0$, with the right counter and flag, and from then on they give equal answers for every common continuation. To reach a chaining value that it did not choose, such as one of an honest call, the adversary needs about $2^256$ compressions instead. So a fixed $h_0$ does not prevent collisions. It only fixes where both prefixes start; the adversary still chooses both ends of the equality.
+
+*A collision is not a forgery.* A collision of chaining values makes BLAKE2s distinguishable from a random oracle far below $2^160$ queries. Take $G$, whose first block holds the address, the signed node and two counter bytes. Collide two first blocks at one address, about $2^128$ candidate nodes, and the two calls agree on every final block: two queries of the whole hash per candidate show equal pairs with probability about 0.39, where a random oracle gives them with probability below $2^(-65)$. So no proof can treat such a hash as a random oracle up to $2^160$ queries. A forgery needs more, however: the proof asks for a second preimage of an honest value at a given address, and a collision of two inputs of the adversary's choice is not one. A collision helps in two ways only (@fig-merge):
+- *Merged targets.* Two prefixes with different addresses reach one chaining value $h$. The final compression at $h$ has lost the address, so one query there tests the targets of both addresses.
+- *An honest chaining value.* A new prefix reaches a chaining value of an honest call, and inherits its digest.
+The byte count and the final flag separate compressions at different positions in a call. They cannot restore what a collision of two prefixes at the same position has lost.
+
+#figure(
+  merge-figure,
+  caption: [The two ways in which a collision of chaining values of $G$ can help a forgery. The first block of $G$ holds the address $A$, the node $V$ and two counter bytes $u$; the final block holds the other two, $v$. Left: two first blocks with different addresses reach one $h$, so one final query tests the targets of both addresses. Right: a new first block (orange) reaches the chaining value $h^*$ of an honest call, and every final at $h^*$ then gives the honest digest.],
+) <fig-merge>
+
+*The hash rule.* The specification chooses its hashes so that both cases are simple to bound. @tab-roles lists the calls.
+- $F$ and $H$ use BLAKE2s, but their only chaining value is the one after the block of the public seed, fixed before the adversary runs. The address and all input nodes are in the final block, so a final compression determines the call (`F_final_inj`, `H_final_inj`). There is nothing to merge.
+- The longer calls, $Tk$, $Tlen$, the digest stages and the keyed calls, use BLAKE2b. Its 512-bit chaining value makes every collision negligible: at most $(2 N_b^2 + N_b) \/ 2^512$ for $N_b$ compressions (`TChain.lean`).
+- $G$ is the one exception. Its middle chaining value moves with the signed node and the counter, and its proof counts both ways directly (@sec-icm-adds, item 1).
+The rule is a choice that keeps the proof simple. It does not show that a variable 256-bit chaining value would bring Bonsai below 160 bits: $G$ has one and keeps 160 bits.
 
 #figure(
   table(
@@ -1646,45 +1866,68 @@ where $sans("count")_i$ counts the bytes hashed so far and $sans("isFinal")_i$ m
   caption: [Bonsai's hash calls as compressions. Only $F$, $H$ and $G$ use BLAKE2s, and only $G$ has a 256-bit chaining value that the input moves.],
 ) <tab-roles>
 
-== What the model adds to the analysis
+== What the model adds to the analysis <sec-icm-adds>
 
 The game sequence is the same. Five things are new.
 
-+ *Chaining values are new places to be lucky.* In the ROM a query wins only at its output. Here a query can also hit a chaining value inside some call. The hash rule leaves one BLAKE2s chaining value in $F$ and $H$, the one after the seed block. It is fixed by the public seed before the adversary runs, so the adversary has nothing to collide. $G$ is the exception: two compressions without a seed block, so its middle chaining value moves with the signed node and the counter. It costs a second-order term, below $2^(-31) dot q \/ 2^160$. The 512-bit chaining values of BLAKE2b cost less than $q \/ 2^170$.
-+ *The roles are no longer independent functions by assumption.* In the ROM every personalization and key length is a separate oracle. Here they are one compression function started from eight initial chaining values: two of BLAKE2s and six of BLAKE2b. That different roles never answer for each other is a theorem: within one key, the final compression of $F$, $H$ or $G$ and the first block determine the call (`F_final_inj`, `H_final_inj`, `G_final_inj`).
++ *The chaining values of $G$.* The honest digest $y_A$ of the digit hash at an address $A$ is fixed before the adversary runs. A forged $G$ at $A$ with a node $V' != V_A$ wins if it gives $y_A$. A fresh final compression does so with probability $epsilon = 2^(-160)$, as for $F$ and $H$. Write $delta = 2^(-256)$ for a hit of a chosen chaining value and $N approx 2^32$ for the number of honest targets of $G$. A chain of $G$ can also win in three ways (`ChainHit.lean`):
+  - *Merged links.* If $r$ first blocks reach one $h$, a final at $h$ tests $r$ targets. A new first block hits an earlier one with probability at most $q delta$, so the redundant first blocks number at most $q^2 delta$ in expectation, and each helps at most $2^32$ finals: $epsilon dot 2^32 delta q^2$.
+  - *An honest chaining value.* A new first block reaches one of the $N_1$ chaining values of the honest first blocks: $N_1 delta q$. A first block holds only two counter bytes, so one target has at most $2^16$ first blocks and $N_1 <= N dot 2^16$.
+  - *The final first.* The adversary evaluates a final at a chaining value of its choice and hits a target, and a later first block reaches that value: $delta q dot N epsilon q$.
+  With $t = q \/ 2^160$ the sum is $2^(-64) t^2 + N 2^(-80) t + N 2^(-96) t^2$, below $2^(-47) t$ for $q <= 2^160$ (`gErr_le_47`). The largest part is the second: a multi-target second preimage of an honest chaining value, linear in $q$ with a small factor. The collisions of the adversary cost less, since a collision must also hit a target. There is no term $q^2 \/ 2^256$ on its own. The 512-bit chaining values of BLAKE2b cost less than $q \/ 2^170$.
++ *The roles are no longer independent functions by assumption.* In the ROM every personalization and key length selects an oracle of its own. Here they are one compression function started from eight initial chaining values: two of BLAKE2s and six of BLAKE2b, distinct within each variant (`Decoder.lean`). Distinct starts separate only the first compressions of the calls, and chains can merge later. That different roles never answer for each other comes from the blocks: within one key, the final compression of $F$ or $H$ determines the call (`F_final_inj`, `H_final_inj`), and so do the two blocks of $G$ together (`G_final_inj`). The final block of $G$ alone does not.
 + *A query is a compression, not a call.* The adversary may enter a chain anywhere. Each call takes at least one compression, so $q$ still bounds the number of calls. For the targets of $F$ and $H$ what counts is the final compression, one per call: one lottery ticket per query, as before.
 + *Long messages cost.* The verification of a forgery hashes $M'$ with BLAKE2b, one compression per 128 bytes. So no constant $c_0$ covers it, and $q$ counts the verification ($c_0 = 0$). The signer's compressions are not counted in $q$. Two long messages could share a chaining value inside the signer's hashes, so the cost model bounds every signed $M'$ to fewer than $2^64$ bytes.
 + *Truncation is harmless.* A node is the first 20 bytes of a chaining value. A fresh compression answer hits a given node with probability $2^(-160)$, as in the ROM.
 
-== A third route to a number
+== A third route to a number <sec-icm-route>
 
-#figure(
-  routes-figure,
-  caption: [Three routes from the hops of T6 to a constant $c$ in $c dot q \/ 2^160$: values for custody keys, regular keys in brackets. The routes share the game sequence and differ in the model of the hash, in what bounds one event and in how often one query is charged.],
-) <fig-routes>
+*Why not transfer T9.* The direct way to a bound in the ICM is a simulator: answer the compression queries of the adversary from a random oracle, and apply T9 to the result. A simulator of this kind must reproduce the behaviour of $G$, and the collision test of @sec-icm-identity tells the two apart near $2^128$ queries. An earlier Lean route did this and paid the birthday bound of the 256-bit chaining values, a factor $2^32$ in $c$. The other way bounds one notion at a time in the ICM. It is sound, but it counts some forgeries twice: a collision at an unrevealed FORS leaf wins both SM-TCR and T-openPRE. That route reached $c = 63\/8$. The proof of T10 takes a third way. It keeps the game sequence and the events of T6, and bounds each event at the level of compressions, as T8 and T9 do at the level of calls.
 
-The proof in the compression model does not reuse the run of T8 and T9. In that run each BLAKE2 call is one oracle point, while here a call is a chain the adversary can enter in the middle. It reuses T6 instead, in three steps (@fig-routes).
+It keeps the currency of @sec-finishes: every bound has the form $c dot q \/ 2^160$, and $c$ is the number of times the proof pays for one query. Here $q$ counts compressions. Write $t = q \/ 2^160$. @fig-icm follows each term of T6 to the constant, column by column, and the steps below read it from left to right.
 
-*Step 1: average over tables.* Sample the whole compression table first. Under a fixed table every hash is a fixed function, the hash family of the table. So the advantage in the compression model is the average, over a uniform table, of the standard-model advantage of T6 at that family (`advantage_eq_avg`, `Averaging.lean`). The game sequence of T6 applies as it stands: the key hops G−1 to G2, then the last game.
+*Step 1: the standard model, averaged over tables.* Sample the whole compression table first. Under a fixed table every hash is a fixed function, the hash family of the table, and T6 holds for it as for any family. So the advantage in the compression model is the average, over a uniform table, of the advantage of T6 at that family (`advantage_eq_avg`, `Averaging.lean`). This is an equality, with no loss. The key hops G−1 to G2 apply as they stand. After them, T6 serves only to cover a winning forgery: every win of its last game is in at least one of its events (`win_unionN`), and a union bound adds their probabilities. The events may overlap; what keeps the sum small is the count of the compressions that each event needs, in Step 3. The proof does not reduce these events to notions, which would count the overlaps twice. It bounds each event directly (`EventAssembly.lean`).
 
-*Step 2: events, not notions.* T6 bounds each event of its last game by the advantage of a reduction against a notion. That sum counts some forgeries twice: a collision at an unrevealed FORS leaf wins both SM-TCR and T-openPRE. The events themselves do not overlap (`win_unionN`). So the proof bounds the average probability of each event directly (`EventAssembly.lean`). For each event it uses a *twin* of the last game. The twin samples the event's target in its first stage, before the adversary runs, as a reduction plants a challenge. The event then becomes "a fresh compression answer in the target's class equals the planted value", and its probability is $2^(-160)$ times the expected number of compressions of that class.
+*Step 2: one lottery per class of compressions.* Each event has a *twin* of the last game. The twin samples the target of the event before the adversary runs, as a reduction plants a challenge. The event then becomes "a fresh compression answer equals a value that was planted in advance". A fresh answer is uniform and a node is 20 bytes of it, so one compression wins with probability $2^(-160)$. The event costs $2^(-160)$ times the expected number of compressions that could win it. These compressions can be told by their shape alone: the variant, the byte counter, the final flag and the type of the address in the block (the middle column of @fig-icm). A collision of $H$ needs a final BLAKE2s compression with counter 126. A collision of $G$ needs counter 66. A collision at a FORS leaf needs counter 106 and a FORS address in the block. The shapes of different classes are disjoint, so one compression belongs to at most one class (`weightsEv_le`). This is the "one target per point" of T9, with the shape of a compression in place of the point of a call. The guesses of $skseed$ and $skprf$ are lotteries of the same kind: the key is planted first, and a compression of its shape guesses it with probability $2^(-160)$.
 
-*Step 3: pay for each query at most twice.* A compression query can be paid for as a possible hit of a target and as a possible hidden input: a query at a hidden chain value or an unrevealed secret. Its weights in the classes add up to at most 2, and to at most 1 among the hidden ones (`weightsEv_le`). Write $t = q \/ 2^160$. The targets and the hidden inputs together cost at most $2 t$. The hidden inputs are counted in an ideal game. Moving that count back to the last game costs a factor: the count $Y$ satisfies $Y <= a + r + t Y$, with $a <= t$, so it grows to about $t \/ (1 - t)$. Add the covered digests, $s t$ with $s = 1\/8$ or $1\/4$. The total is at most $c t$ when
-$ c >= 2 + s + 1 / (c - 1) quad "(up to terms of order" 2^(-10) ")", $
-which holds at $c = 11\/4$ for custody keys and $c = 45\/16$ for regular keys (`IcmEvents.lean`). The last summand is the price of the transfer: where $c t <= 1$, $t \/ (1 - t) - t <= t \/ (c - 1)$. Where $c t > 1$ the bound is trivial. The slack between $2 + s + 1\/(c - 1)$ and $c$ absorbs every small term: the chaining values, the exhausted searches and the key guesses. So the statement has no lower-order term.
+*Step 3: at most two tickets per compression.* Two classes give a compression a second ticket. A final compression of $F$ at a chain address or at a FORS leaf can hit the honest node there. Its input can also be a hidden value: a chain value below the signed digit, or an unrevealed FORS secret. This is the double luck of @sec-finishes. Take the honest leaf $y = F(x)$ with the secret $x$: a query at $x'$ wins if $x' = x$, because it guessed the hidden input, and if $F(x') = y$ with $x' != x$, because it collided. The proof charges such a compression once in each column of @fig-icm: a *planted* ticket and a *hidden* ticket. No compression holds more than two tickets. For regular keys a final of $D$ has the weight 2 of the prepared randomizers, and a final of $H$ can be both a collision and the preimage of a derived sibling, but these compressions have no hidden ticket. Compressions of no class, such as the non-final blocks, the block of the public seed and the first block of $G$, hold no ticket. They enter only the small terms of the chaining values (@sec-icm-adds, item 1). With $T$ and $a$ the planted and the hidden tickets of the last game, times $2^(-160)$:
+$ T + a <= 2 t, quad a <= t. $
+These two units are the two units of T9, one for the hits and one for the hidden inputs, now counted per compression. For regular keys they also cover what T9 needed its pair counting for: the weight 2 on a final of $D$ costs nothing, since the cap of two tickets holds anyway.
 
+*Step 4. Test the count before the next query.* The two-ticket bound compares counts in the last game of T6. Yet the proof of a hidden guess counts queries in an ideal game. For example, the honest leaf $y = F(x)$ in the last game depends on the table at $x$. An adversary can try candidates and stop on seeing $y$. It may stop early precisely because it guessed $x$. Multiplying the expected number of tries in that game by $2^(-160)$ can therefore undercount success. The ideal game builds the leaf independently of the table at the secret. There the guessing bound holds, but the number of tries can change.
+
+Write $epsilon = 2^(-160)$. For one hidden family let $I$ and $R$ count the recorded queries of its shape in the ideal and real twins. To test $I > j$, run the program until it asks for query $j+1$ of that shape. Return true *before answering it*, or false if the program finishes first. This gives the same test under either handler, even for adaptive queries. Only the first $j$ answers of this shape can have exposed a hidden guess. Thus the reverse comparison costs at most $j epsilon$ (`prefix_record`, `prEvent_rcW_tail`, `prEvent_rc_tail`):
+$ Pr[I > j] <= Pr[R > j] + j epsilon. $
+Sum over $0 <= j < q$. The left side gives the expected ideal count. The real count contributes to $a$ in Step 3, up to the exhausted searches for the chains. Scaling the two sums by $epsilon$, one for WOTS and one for FORS, gives the total extra cost
+$ 2 epsilon^2 sum_(j=0)^(q-1) j = q (q - 1) epsilon^2 <= t^2. $
+This compares each ideal game directly with the same last game (`walkErr_le`, `openErr_le`). No bound on the number of queries of either shape is needed beyond the common budget $q$.
+
+*Step 5. One calculation for both profiles.* The exact coverage fractions of NUM2 give $s = 3\/32$ for custody keys and $5\/32$ for regular keys when rounded up in units of $1\/32$. Including the exhausted searches, the chaining values of $G$ and BLAKE2b, and the guess of $K$, the bound is
+$ "Adv" <= (2 + s) t + t^2 + (1/8192 + 1/512) t. $
+Both release constants are at least $5\/2$. Whenever $c t <= 1$, we have $t <= 2\/5$ and $t^2 <= (2\/5)t$. For regular keys this range still gives $q + 2^64 + q_s dot 2^96 + 1 <= 2^159$, as required for prepared randomizers. The two sums $2 + s + 2\/5$ leave exactly $1\/160$ in each release constant. This covers the two small fractions. Where $c t > 1$ the probability bound is automatic.
+
+*What remains.* Hiding both families in one game could remove the transfer for custody keys. This would require a proof that the joint experiment reproduces the last game, including the table reads during setup and the writes when FORS secrets open. The bounds below use the two existing games.
+
+#pagebreak(weak: true)
 #result("Theorem", "T10", [Bonsai in the ideal compression model], src: [`*_releaseC`, `Compression/Release.lean`])[
   With BLAKE2s and BLAKE2b built from ideal compression functions as in RFC 7693, for every adversary of $q$ compression queries, the verification of its output included, and $q_s$ signing queries within the budget, each on fewer than $2^64$ bytes:
-  $ "Adv"^("eu-cma")(cal(A)) <= c dot q / 2^160, quad c_("custody") = 11/4 quad (approx 158.54 "bits"), quad c_("regular") = 45/16 quad (approx 158.51 "bits"), $
+  $ "Adv"^("eu-cma")(cal(A)) <= c dot q / 2^160, quad c_("custody") = 5/2 quad (approx 158.68 "bits"), quad c_("regular") = 41/16 quad (approx 158.64 "bits"), $
   with no lower-order term.
 ][
   - *Goal.* A bound in a model that sees the iteration of BLAKE2, and checks the hash rule of the specification.
-  - *Intuition.* The game sequence of T6 at a random compression table; each event of its last game bounded by a twin; each compression charged at most twice.
-  - *Comparison.* The model is stronger than the ROM: it idealizes only the compression function. Its constants, $11\/4$ for custody keys and $45\/16$ for regular keys, are above those of T9, $17\/8$ and $9\/4$. Both routes charge a query at most twice, as a possible hit and as a possible hidden input. Here the count of the hidden inputs is transferred from an ideal game, and the transfer costs $1\/(c - 1)$.
+  - *Intuition.* The game sequence of T6 at a random compression table. Each event of its last game is a lottery of one class of compressions, and one compression holds at most two tickets: a planted one and a hidden one. The hidden tickets are counted in an ideal game, and testing each count just before its next query limits the combined transfer to $t^2$.
+  - *Comparison.* T10 counts compressions. T9 counts whole calls. The linear T10 bound allows $2\/5$ for the transfer even though the cost per unit of $t$ is at most $t$. The release levels are about 0.23 bits below T9 for custody keys and 0.19 bits below for regular keys.
   - *Caveat.* Classical and single-key, like T8 and T9.
 ][
-  `advantage_eq_avg` turns the compression advantage into an average of T6's advantage. `advantage_le_of_events` runs the key hops and bounds the last game by the sum of its events. `eventBounds` bounds each event against a lazily sampled compression function through its twin. `total_le_rest` adds the weighted counts, and `fits_custody_rest` and `fits_regular_rest` check the two constants. An adversary with $q = 0$ has advantage 0, since its output cannot be verified (`advantage_eq_zero`).
+  `advantage_eq_avg` turns the compression advantage into an average of T6's advantage. `advantage_le_of_events` runs the key hops and bounds the last game by the sum of its events. `eventBounds` bounds each event against a lazily sampled compression function through its twin. `prefix_pair_le` sums the two transfer costs and `total_le` checks the shared arithmetic (`Numerics/IcmEvents.lean`). An adversary with $q = 0$ has advantage 0, since its output cannot be verified (`advantage_eq_zero`).
 ] <thm-icm>
+
+#page[
+#figure(
+  icm-figure,
+  caption: [From T6 to the constant of T10. Left: each term of T6 with its weight in T7, as in @fig-finishes. Middle: the event of the last game that bounds the term, and the shape of the compressions that can cause it; disjoint shapes make disjoint lotteries. Next: the tickets of one compression of that shape, in units of $2^(-160)$. A *planted* ticket wins if the answer hits a value fixed before the adversary runs, or if the input guesses a key. A *hidden* ticket wins if the input is a hidden value of the honest structure; it is counted in an ideal game (orange). Right: the units of $t = q \/ 2^160$ that T10 charges; the green box is one budget. Bottom: the constant of custody keys term by term, against T9. Regular keys in brackets.],
+) <fig-icm>
+]
 
 // ==========================================================================
 = From the notes to the Lean development <sec-lean>
