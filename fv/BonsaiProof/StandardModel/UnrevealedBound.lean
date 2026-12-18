@@ -29,6 +29,11 @@ not reveal. The FORS secret of the forgery at that tree is the honest secret, wh
 message of the target at the leaf. An opened index is the index of a leaf selected by the digest
 of an answered signing query; if it were the index of this leaf, the query would reveal the leaf
 (`forsSecret_inj`).
+
+**The secret** (`unrevealed_secret`, `prEvent_unrevealed_eq_expX`). On such a run the output of
+the second stage is the secret of the table at the leaf, and the event of `game3` is the event
+of the data of `expX`. A proof that bounds the event `UnrevealedEv` itself, and not a win of
+T-openPRE, starts from these two.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -155,6 +160,44 @@ theorem openPre_eq (H : Hashes Id) (mode : Mode) (A : Adversary) :
   simp only [Function.comp_apply, winOpen]
   generalize (trip H S (leafAddrs.zip xs))[j]? = d
   rcases d with _ | ⟨a, x, y⟩ <;> rfl
+/-- **The secret of an unrevealed honest secret.** If the outcome of the data of a run shows the
+event `UnrevealedEv`, the output of the second stage is a FORS secret of the forgery at a leaf
+of the digest, and that secret is the secret of the table at the leaf. -/
+theorem unrevealed_secret (H : Hashes Id) (mode : Mode) (S : Node) (sec : Address → Node)
+    (sib : Address → Vector UInt8 64) (M sig : Bytes) (signed : QueryLog signSpec)
+    (hev : UnrevealedEv H mode (dataO H mode (S, sec, sib, (M, sig), signed))) :
+    ∃ (σ : Signature) (t : Fin 18), Signature.decode sig = some σ ∧
+      outO H ⟨S, rootOf H mode S sec sib⟩ ((M, sig), signed) =
+        (leafAddrs.idxOf ((position 0 (positionJ (digest H σ.R ⟨S, rootOf H mode S sec sib⟩
+          M))).forsNode 0 (forsIndex (forsIndices (digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M))
+            t)), σ.fors[t].secret) ∧
+      σ.fors[t].secret = sec (secAddr ((position 0 (positionJ (digest H σ.R
+        ⟨S, rootOf H mode S sec sib⟩ M))).forsNode 0 (forsIndex (forsIndices (digest H σ.R
+          ⟨S, rootOf H mode S sec sib⟩ M)) t))) := by
+  obtain ⟨-, σ, hσ, hres, t1, ht1⟩ := hev
+  change Signature.decode sig = some σ at hσ
+  change ResidualEvent (hk H S sec sib) (seeds0 mode S)
+    (positionJ (digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M))
+    (forsIndices (digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M)) σ .secretsHonest at hres
+  change ¬ Revealed (signedDigests H ⟨S, rootOf H mode S sec sib⟩ (signed.map fun e => (e.1, e.2)))
+    (positionJ (digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M)) t1
+    (forsIndices (digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M))[t1] at ht1
+  refine ⟨σ, ?_⟩
+  generalize hD : digest H σ.R ⟨S, rootOf H mode S sec sib⟩ M = D at hres ht1 ⊢
+  generalize hDs : signedDigests H ⟨S, rootOf H mode S sec sib⟩
+    (signed.map fun e => (e.1, e.2)) = Ds at ht1
+  obtain ⟨t0, hfind⟩ := Option.isSome_iff_exists.mp (List.find?_isSome.mpr
+    ⟨t1, List.mem_finRange t1, unrevealed_iff.mpr ht1⟩ :
+      ((List.finRange 18).find? (unrevealed Ds D)).isSome = true)
+  refine ⟨t0, hσ, ?_, ?_⟩
+  · simp only [outO, hσ, hD, hDs, hfind]
+  · cases hres with
+    | secretsHonest live secrets =>
+      rw [secrets t0]
+      have hs : IsSecretAddr ((position 0 (positionJ D)).forsSecret
+          (forsIndex (forsIndices D) t0)) := by
+        simp [IsSecretAddr, Position.forsSecret, Position.address]
+      exact congrArg Id.run (hk_F_secret H S sec sib hs zeroNode)
 
 /-- The experiment of the second stage in T-openPRE with the tables of `game3`: the public seed,
 the tables, the run of the adversary against `sgnF`, and the final state with the opened
@@ -224,6 +267,28 @@ theorem data_evalDistEq (H : Hashes Id) (mode : Mode) (A : Adversary) (S : Node)
 end Fors
 
 /-! ## The bound -/
+
+/-- **The unrevealed FORS secret of `game3` is an event of the data of `expX`.** -/
+theorem prEvent_unrevealed_eq_expX (H : Hashes Id) (mode : Mode) (A : Adversary) :
+    Pr{let o ← game3 H mode A}[UnrevealedEv H mode o] =
+      Pr{let w ← Fors.expX H mode A}[UnrevealedEv H mode (Itsr.dataO H mode w.1)] := by
+  open Fors Itsr in
+  have hW : Prod.fst <$> (do
+      let S ← $ᵗ Node
+      let sec ← $ᵗ (Address → Node)
+      let sib ← $ᵗ (Address → Vector UInt8 64)
+      let z ← (forgeRun unifS H (sgn3 H mode S sec sib)
+        (PublicKey.encode ⟨S, rootOf H mode S sec sib⟩) A).run ∅
+      return (((S, sec, sib, z.1) : RedData), z.2)) =ᵈ Prod.fst <$> expX H mode A := by
+    simp only [expX, map_bind, map_pure]
+    refine EvalDistEq.bind_right _ fun S => EvalDistEq.bind_right _ fun sec =>
+      EvalDistEq.bind_right _ fun sib => ?_
+    simp only [bind_pure_comp]
+    exact Fors.data_evalDistEq H mode A S sec sib
+  rw [Itsr.game3_eq_map]
+  have e := hW.prEvent_eq fun d => UnrevealedEv H mode (dataO H mode d)
+  simp only [Functor.map_map] at e ⊢
+  exact e
 
 /-- **G4, the unrevealed FORS secret** (A-FORS-SK). The probability of the event `UnrevealedEv`
 in `game3` is at most the T-openPRE advantage of `redOpen`. -/

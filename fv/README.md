@@ -77,131 +77,51 @@ The Lean specification implements the [Bonsai design](../docs/spec.md). The Lean
 
 ## Layout
 
-| Path | Lean library | Contents |
-| --- | --- | --- |
-| [`BonsaiSpec/Scheme/`](BonsaiSpec/Scheme) | `BonsaiSpec` | Hash-generic specification: parameters, addresses, WOTS+C, FORS, the hypertree, key generation, signing, verification and the signature codec |
-| [`BonsaiSpec/Concrete/`](BonsaiSpec/Concrete) | `BonsaiSpec` | RFC 7693 BLAKE2s and BLAKE2b, and the scheme run with them |
-| [`BonsaiSpec/Security/`](BonsaiSpec/Security) | `BonsaiProof` | Random-oracle declaration, EU-CMA experiment, hash-function notions, compression model, assumptions and security statements |
-| [`BonsaiProof/README.md`](BonsaiProof/README.md) | | The proof folders file by file: the import order, the namespaces, and the main definitions and theorems of each file |
-| [`BonsaiProof/Generic/`](BonsaiProof/Generic) | `BonsaiProof` | Results for any hash, any tree and any encoding: the extraction lemmas L1 to L5, WOTS-TW (T1, T2), WOTS+C (L8), the preimage results L6 and L7, and the target counts |
-| [`BonsaiProof/Numerics/`](BonsaiProof/Numerics) | `BonsaiProof` | Arithmetic at Bonsai's parameters: the acceptance probability of the counter search, FORS coverage at the signing budgets, and the constants of the security bounds |
-| [`BonsaiProof/Scheme/`](BonsaiProof/Scheme) | `BonsaiProof` | Lemmas about the specification: bits and digits, positions, sizes and layout, the codec, the parts of the signer and of the verifier, one-time use of the one-time keys, completeness, domain separation, the honest structure, extraction, and the hash calls of the signer |
-| [`BonsaiProof/StandardModel/`](BonsaiProof/StandardModel) | `BonsaiProof` | The standard-model theorem T6: the game hops, the reductions to the hash-function notions, the bound, and the target and query counts of its adversaries |
-| [`BonsaiProof/ROM/`](BonsaiProof/ROM) | `BonsaiProof` | The random-oracle model: generic lemmas about a lazily sampled random oracle, the EU-CMA experiment with the owner of every hash query, its run with the honest structure computed before the adversary, the extraction theorem on the run, the bound of each event of a winning run, and their sums by the direct finish and by the shared-budget finish, the security bounds of custody and regular keys |
-| [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean) | `BonsaiProof` | The released theorems, each at its full type with a one-line proof |
-| [`Audit.lean`](Audit.lean) | `BonsaiProof` | Internal audit: the release gate `#release`, one `#release` line for each release theorem, and the axioms of the standard-model theorem and of the main results that are not release theorems |
-| [`Vectors.lean`](Vectors.lean) | executable `vectors` | Writes `vectors/kat.json` from the specification, or checks the file against it |
-| [`scripts/ci_checks.py`](scripts/ci_checks.py), [`REVIEWED`](REVIEWED) | | Source checks and the hashes of the reviewed files |
+| Path | Contents |
+| --- | --- |
+| [`BonsaiSpec/Scheme/`](BonsaiSpec/Scheme) | The hash-generic specification: parameters, addresses, WOTS+C, FORS, the hypertree, key generation, signing, verification and the signature codec |
+| [`BonsaiSpec/Concrete/`](BonsaiSpec/Concrete) | RFC 7693 BLAKE2s and BLAKE2b, and the scheme run with them |
+| [`BonsaiSpec/Security/`](BonsaiSpec/Security) | The random-oracle declaration, the EU-CMA experiment, the hash-function notions, the compression model, the assumptions and the security statements |
+| [`BonsaiProof/`](BonsaiProof) | The proofs, one folder per layer: `Generic/` and `Numerics/` (no scheme), `Scheme/` (lemmas about the specification), `StandardModel/` (T6), `ROM/` (T8, T9) and `Compression/` (T10) |
+| [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean) | The release theorems, each at its full type with a one-line proof |
+| [`Audit.lean`](Audit.lean) | The release gate `#release` and the axioms of the main results |
+| [`Vectors.lean`](Vectors.lean) | Writes `vectors/kat.json` from the specification, or checks the file against it |
+| [`scripts/ci_checks.py`](scripts/ci_checks.py), [`REVIEWED`](REVIEWED) | The source checks, and the hashes of the reviewed files |
 
-## Specification
+Each file opens with a docstring that lists its statements. The labels in the docstrings, such as L2, T6 or D14, name items of the roadmap.
 
-The specification in `BonsaiSpec/Scheme` takes the hash family as a parameter, `H : Hashes m` for a monad `m`, and uses Bonsai's fixed scheme dimensions. Every hash of the scheme is one of ten calls of four primitives, each with a personalization: unkeyed BLAKE2s-256 truncated to 20 bytes, unkeyed BLAKE2b-512, and BLAKE2b-512 keyed by 40 or by 20 bytes. A personalization is part of the point that a call evaluates, so calls with different personalizations are different functions. Signing and verification take a context of at most 255 bytes with the message. The same definition runs with BLAKE2 for the reference outputs and with hash oracles in the security games.
+## What to review
 
-`BonsaiSpec/Concrete` defines BLAKE2 by RFC 7693, with the personalization field of the BLAKE2 specification, and checks it against the examples of the RFC and against digests computed with Python's `hashlib`. The [executable reference](BonsaiSpec/Concrete/Scheme.lean) is the BLAKE2 instance `Hashes.blake2` of the hash family and key generation, signing and verification with it; `BonsaiSpec/Scheme` imports no hash function. The `BonsaiSpec` library imports nothing beyond Lean's standard library.
+A reader who wants to trust the development reads three things. If they are right and the build passes, the Lean kernel has checked everything else.
 
-## Vectors and completeness
+1. **The specification and the statements**, every file of `BonsaiSpec/`. `Scheme/` and `Concrete/` must be the scheme of [`docs/spec.md`](../docs/spec.md). In `Security/`, `Statements.lean` gives the form of every claim, `Games.lean` and `Oracle.lean` the EU-CMA experiment and the random oracles, `Compression.lean` the ideal compression model, and `Assumptions.lean` collects what the statements assume.
+2. **[`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean)**: each release theorem at its full type. Its proof only names the theorem of `BonsaiProof/` that carries it.
+3. **[`Audit.lean`](Audit.lean)**: `#release thm` accepts `thm` only if its type is a release statement applied to closed arguments, it has no hypotheses of its own, and it uses no axiom other than `propext`, `Classical.choice` and `Quot.sound`. One `#release` line per release theorem, then `#print axioms` for the main results that are not release theorems.
 
-Two checks say that the specification is the scheme and that it is consistent.
+`REVIEWED` holds the hashes of the files of items 1 and 2 at their last review, and CI fails when one of them changes without a new sign-off.
 
-- **Vectors.** `lake exe vectors --check ../vectors/kat.json` computes [`vectors/kat.json`](../vectors/kat.json) from the specification with BLAKE2 ([`Vectors.lean`](Vectors.lean)) and compares it with the file byte for byte. The Rust tests write the same file from the Rust signer and fail when the file on disk differs. So the two agree on the 36 cases of the file: the public key, the derived seeds, the intermediate values and the 7,812 signature bytes of ten honest signatures, by regular and custody keys, with and without a context, and the verdict of `verify` on all 36, which include a signature with a wrong digit sum or a set leading bit in each layer, single-bit changes across the signature, the message and the public key, wrong lengths, and a context that is added, dropped, moved into the message or too long.
-- **Completeness.** `completeness` in [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean) is a release theorem: for every hash family, both key modes, every context of at most 255 bytes and every message, the bytes of a signature that `sign` produces under a key of `keyGen` are accepted by `verify` under the public key, the same context and the same message. Its proof is `verify_sign` in [`BonsaiProof/Scheme/Functional.lean`](BonsaiProof/Scheme/Functional.lean), over the lemmas of `BonsaiProof/Scheme/` and `BonsaiProof/Generic/`. It uses no property of the hash, so it holds for BLAKE2 and for the oracles of the security games alike.
+## Release theorems
 
-The agreement of the vector files is strong evidence that the Lean specification and the Rust code compute the same scheme, but it is not unconditional: it covers these fixtures only, and says nothing about other keys, messages or contexts. The Lean specification is much shorter and cleaner than the Rust code, which is why it is the one to read.
+The security theorems are single-key EU-CMA bounds of the form `Adv ≤ c · q / 2^160 + η`, where `q` counts the adversary's hash queries (compressions in the compression model), the verification of its output included. The signing budget is `2^28` signatures for a custody key and `2^21` for a regular key. In the random-oracle model `η ≤ 2^-160` for `q ≤ 2^160`; in the compression model `η = 0`.
 
-## Generic results and numerics
+| Theorem | Model | `c` | `160 − log₂ c` |
+| --- | --- | --- | --- |
+| `completeness` | every hash family | | |
+| `custody_release` | ROM, direct finish (T8) | `33/8 + 2^-160` | 157.96 |
+| `regular_release` | ROM, direct finish (T8) | `11/2 + 2^-160` | 157.54 |
+| `custody_release_shared` | ROM, shared budget (T9) | `17/8 + 2^-160` | 158.91 |
+| `regular_release_shared` | ROM, shared budget (T9) | `9/4 + 2^-160` | 158.83 |
+| `custody_releaseC` | ideal compression (T10) | `5/2` | 158.68 |
+| `regular_releaseC` | ideal compression (T10) | `41/16` | 158.64 |
 
-The roadmap derives the security of SPHINCS+ from results that mention no scheme, and `BonsaiProof/Generic/` proves each of them once, for an arbitrary step function, tree, encoding or collection of tweakable hash functions. The extraction lemmas L1 to L5 are deterministic. They say what a verifying forgery contains: a strictly smaller digit in some chain (L1), the honest value or a collision on a chain (L2 and chain extraction), on a Merkle path (L3, with its form for a pruned tree), in a layer of the hypertree (L4) or in a FORS key (L5). The reductions bound an advantage by advantages against the notions of `BonsaiSpec/Security/Notions.lean`, for explicit adversaries and with no random oracle: `d` instances of WOTS-TW by SM-UD, SM-TCR and SM-PRE of the chain function (T1 and T2, `WotsTw.advantage_le`), WOTS+C by S-TCR(Prop) of the digit hash and WOTS-TW (L8, `WotsC.advantage_le`), and preimage resistance by SM-DSPR and three times SM-TCR, with opening queries (L7, `openPreAdvantage_le`) and without them (L6, `preAdvantage_le`). `TargetCounts.lean` defines the target counts of Table 2 of the roadmap for any parameters and evaluates them for Bonsai.
-
-`BonsaiProof/Numerics/` has the arithmetic at Bonsai's parameters. The counter search of a one-time signature accepts a counter with probability `|S| / 2^160`, where `S` is the set of the vectors of 53 digits in base 8 with sum 232, so it takes between 4,140 and 4,141 trials on average (NUM1). The average fraction of the digests that the revealed FORS secrets cover is at most `2^-160` at the budget of `2^28` signatures of a custody key and of `2^21` signatures of a regular key (NUM2). The last two files evaluate the constants of the security bounds (NUM3). None of these results is a release theorem; `Audit.lean` prints the axioms of the main ones. [`BonsaiProof/README.md`](BonsaiProof/README.md) lists every file with its main definitions and theorems.
-
-## Lemmas about the specification
-
-`BonsaiProof/Scheme/` proves what the security proofs need to know about the specification itself. Every statement is for an arbitrary hash family in the monad `Id`, a deterministic function, with no oracle and no probability.
-
-- **Domain separation.** Distinct calls of the table of spec section 3 evaluate distinct points: `Call.point` is injective (`point_injective` in [`Encodings.lean`](BonsaiProof/Scheme/Encodings.lean)), with no condition on the public seed or on the inputs. The proof is a decoder that reads a point back into its call. It tells the calls of one primitive apart by their personalization and, for the calls that share one, by the length of their input. The address encoding is injective, and two honest calls of F, H or T of one key with the same role and address are the same call (`HonestCall.eq_of_tweak_eq` in [`Classify.lean`](BonsaiProof/Scheme/Classify.lean)).
-- **Extraction.** A signature that verifies under a key of `keyGen` shows one of a fixed list of events against the values that the honest signer computes: a collision of F, H or T, a collision of the digit hash, a hidden chain value, a preimage of a derived sibling, an exhausted counter search, or FORS secrets that are all honest (`extraction_keyGen` in [`Extraction.lean`](BonsaiProof/Scheme/Extraction.lean), from L1 to L5 of `BonsaiProof/Generic/`). [`ExtractionWotsForgery.lean`](BonsaiProof/Scheme/ExtractionWotsForgery.lean) states it with one event for a forgery against a one-time key, the form that the WOTS+C game counts.
-- **The hash calls of the signer.** Every hash call of key generation and of signing is a call of the key, and an honest call if its role is F, H or T (`classified_keyGen`, `classified_sign`). The sequence of the calls of `sign`, without payloads, keys and outputs, is a function of the key mode, the public key, the message with its context, the signature and the number of rejected randomizer candidates (`observation_sign` in [`Leakage.lean`](BonsaiProof/Scheme/Leakage.lean)); a context of more than 255 bytes is refused before any hash call.
-- **Congruences.** The honest computations give the same results under two hash families and two sets of secrets that agree where the computations use them (`Sim`, `SeedSim`), and when the secret values are read through an interface of cells (`Cells`). The specification commutes with monad morphisms (`Natural`). The game hops and the reductions of the security proofs are instances of these statements.
-
-None of these results is a release theorem; `Audit.lean` prints the axioms of the main ones.
-
-## The standard-model theorem
-
-`BonsaiProof/StandardModel/` proves Theorem T6 of the roadmap for Bonsai. For every hash family `H`, an arbitrary function, and every adversary `A`, the EU-CMA advantage of `A` in the experiment of `BonsaiSpec/Security/Games.lean`, with every hash query answered by `H`, is at most a sum of advantages against hash-function notions plus one term for exhausted counter searches. Each advantage is that of an explicit attack on one primitive, an adversary built from `A` and written out as a program:
-
-| Term | Notion | What the attack does |
-| --- | --- | --- |
-| A-PRF-K, A-PRF-SEED, A-PRF-MSG and A-PRF-SIB | PRF, three advantages | tells the seed derivation from `K`, the secrets from SK.seed, or the randomizers and derived siblings from SK.prf, apart from random values |
-| A-ITSR | ITSR | outputs a message whose FORS indices are all covered by the signed messages |
-| A-TCR-F, A-TCR-H, A-TCR-T18, A-TCR-T53 | SM-TCR, five advantages: F has one at the FORS leaves and one in the chains | finds another input that collides with an honest call of F, H or T |
-| A-PREU-H | SM-PRE with uniform targets | finds a pair of nodes that H maps to a derived sibling (regular keys; the term is 0 for a custody key) |
-| A-STCR-G, A-UD-F, A-PRE-F | S-TCR(Prop), SM-UD, SM-PRE | forges a one-time signature: a collision of the digit hash, or an attack on a chain (L8 and T2) |
-| A-FORS-SK | SM-DSPR and SM-TCR, by L7 | finds a FORS secret that no signature has revealed |
-
-The table of [`AdvantageBound.lean`](BonsaiProof/StandardModel/AdvantageBound.lean) gives the term and the adversary of each game hop, and `bound` is their sum. The last term, `exhaustion H mode`, is the probability that some one-time key has no qualifying counter for the node that it signs. It depends on no adversary.
-
-The theorem holds for any fixed hash family. It assumes nothing about BLAKE2 and uses no random oracle: it says that an attack on the signature scheme is an attack on one of the notions, with what advantage. A security level follows once each notion has a bound of its own, and the same inequality serves every model in which the notions are bounded. With classical generic bounds for the notions it would give about 155.67 bits for a custody key and about 155.59 bits for a regular key; [`CompositionalConstants.lean`](BonsaiProof/Numerics/CompositionalConstants.lean) has the arithmetic. With quantum generic bounds it would give a statement in the quantum random-oracle model, so the theorem is the route to one. This development proves neither set of generic bounds.
-
-The proof works on the message with its context M', the byte string that the scheme hashes. An adversary of the experiment signs and forges pairs of a context and a message; [`ContextExperiment.lean`](BonsaiProof/StandardModel/ContextExperiment.lean) translates it into an adversary on M'. A signing query with a context of more than 255 bytes is refused before any reduction sees it, and a pair is fresh exactly when its M' is. The notions range over all byte strings M'.
-
-The adversaries stay within the target counts of Table 2 of the roadmap at Bonsai's parameters, `q_4` to `q_8` and `q_sib` for the notions with targets, and `q_G`, `q_2` and `q_3` for the one-time signatures. For an adversary with at most `q_s` signing queries with a context of at most 255 bytes, the ITSR adversary makes at most `q_s` queries, and the PRF adversary for SK.prf makes at most `q_s` function queries for a custody key and `2^32 q_s` for a regular key, apart from the derived siblings. That PRF takes a role and input bytes, so the adversary evaluates BLAKE2b keyed by SK.prf only under the two personalizations of the scheme.
-
-T6 is not a release theorem: it is an inequality between advantages, not a security level. [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean) states it for the two key modes (`t6_custody`, `t6_regular`), and `Audit.lean` prints its axioms.
-
-## The random-oracle bounds
-
-`BonsaiProof/ROM/` proves the security theorems of the two key modes in [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean): `custody_release` and `regular_release`, and the same two statements at smaller constants, `custody_release_shared` and `regular_release_shared`. All four are release theorems.
-
-**The model.** The experiment is single-key EU-CMA at the byte level, in the classical random-oracle model (`BonsaiSpec/Security/Games.lean`, `BonsaiSpec/Security/Oracle.lean`): every hash query of key generation, of the signing oracle, of the adversary and of the final verification is answered by a lazily sampled uniform function, one for each primitive, key and personalization. The adversary signs and forges pairs of a context and a message. Its cost `q` is the number of its hash queries, including those that verify its output, and `qs` is the number of its signing queries with a context of at most 255 bytes. A signing query with a longer context is refused without a hash query, and is not counted.
-
-**The statements.** For `qs` within the signing budget of the key mode, `2^28` for a custody key and `2^21` for a regular key, the advantage is at most `c · q / 2^160 + η q qs`, and `η q qs ≤ 2^-160` for `q ≤ 2^160`. The lower-order term is the same for the two theorems of a key mode:
-
-- custody: `η q qs = 2 / 2^1496310 + q · qs / 2^512 + (q + qs)² / 2^513`;
-- regular: `η q qs = 2 / 2^1496310 + (q + 2^32 qs)² / 2^512 + (q + 2^32 qs)² / 2^513`.
-
-| Theorem | Key mode | Finish | `c` | `160 − log₂ c` |
-| --- | --- | --- | --- | --- |
-| `custody_release` | custody | direct | `33/8 + 1/2^160` | about 157.96 |
-| `regular_release` | regular | direct | `11/2 + 1/2^160` | about 157.54 |
-| `custody_release_shared` | custody | shared budget | `17/8 + 1/2^160` | about 158.91 |
-| `regular_release_shared` | regular | shared budget | `9/4 + 1/2^160` | about 158.83 |
-
-A forger that succeeds with probability close to 1 therefore needs about `2^160 / c` hash queries, and `160 − log₂ c` is the security level in bits, against the 160-bit target of the specification. The two theorems of a key mode state one bound at two constants; the smaller constant gives the level of the key mode, about 158.91 bits for a custody key and about 158.83 bits for a regular key.
-
-**The direct finish** proves `custody_release` and `regular_release`: every event of a winning run is bounded on its own, against all `q` hash queries, and the bounds are added. The run computes the honest structure of the key before the adversary starts, so that every honest value is in the cache of the oracle, with the owner of every hash query on record ([`DirectRun.lean`](BonsaiProof/ROM/DirectRun.lean)). By the extraction theorem on the run, a win shows one of six events:
-
-| Event | Bound | File |
-| --- | --- | --- |
-| a collision with an honest call of F, H or T | `q / 2^160` | `CollisionBound.lean` |
-| a second preimage of the accepted digit hash | `q / 2^160` | `DigitTarget.lean` |
-| a hash query whose input is a hidden chain value or an unrevealed FORS secret, or a hash query keyed by SK.prf | `q / 2^160 + q / 2^320 + 1 / 2^1496310` | `HiddenPrfBound.lean` |
-| an exhausted counter search | `1 / 2^1496310` | `Exhaustion.lean` |
-| an output of H equal to a derived sibling | `q / 2^160` for a regular key, 0 for a custody key | `SiblingPreimage.lean` |
-| a forged digest covered by the revealed FORS secrets, with no hash query keyed by SK.prf | custody: `9/8 · q / 2^160` and the two 512-bit terms of `η`; regular: `q / (2^160 − (q + 2^32)) + q / 2^162` and the two 512-bit terms of `η` | `CoverageCustodyBound.lean`, `CoverageRegularBound.lean` |
-
-The constant is the sum of the linear terms ([`DirectAssembly.lean`](BonsaiProof/ROM/DirectAssembly.lean), with the arithmetic of [`FinishConstants.lean`](BonsaiProof/Numerics/FinishConstants.lean)). For a custody key, `33/8 = 1 + 1 + 1 + 9/8`: the collisions, the digit hash, the hidden inputs, and the covered digest, which is 1 for a randomizer that the adversary guessed and `1/8` for the covered digests. For a regular key, whose signer searches for a randomizer with a live position, `11/2 = 1 + 1 + 1 + 1 + 5/4 + 1/4`: the sibling adds one unit, an accepted randomizer that the adversary prepared costs `q / (2^160 − (q + 2^32))`, at most `5/4 · q / 2^160` wherever the whole bound is below 1, and the covered digests `1/4`. The term `q / 2^320` gives the summand `1/2^160` of `c`. It is the loss of the hop for the key `K` of the seed derivation: a hash query keyed by `K` has probability at most `q / 2^320`. The hidden inputs and the hash queries keyed by SK.prf are one class: each is a guess of a value that the adversary has not seen, a query of F at the address of a secret and a query of BLAKE2b with a 20-byte key are different points, and the bound charges each query once and pays the hop for `K` once ([`HiddenPrfBound.lean`](BonsaiProof/ROM/HiddenPrfBound.lean), with the experiment with SK.prf forced in [`ForceLabBody.lean`](BonsaiProof/ROM/ForceLabBody.lean) and the deferred game with an oblivious SK.prf in [`DeferredPrf.lean`](BonsaiProof/ROM/DeferredPrf.lean)).
-
-**The shared-budget finish** proves the two other theorems from the same events. The sum of the direct finish counts a query once for every class of events, but the one uniform answer to a query hits a target in at most one way. At the end of the phase before the adversary, the state of the oracle fixes at most one target node for every point: the accepted digit hash at a digit-hash point, the derived sibling at a point of H at its address, and otherwise the node of the honest point with the same role and address. So a collision with an honest call of F, H or T, a second preimage of the accepted digit hash and an output of H equal to a derived sibling have probability at most `q / 2^160` together ([`SharedBudget.lean`](BonsaiProof/ROM/SharedBudget.lean)). A point of a randomizer, of the first digest stage or of the digest has no target, and a query at such a point is charged for the randomizers instead: the guessed randomizers of a custody key are on the same budget. For a regular key, an accepted randomizer that the adversary prepared is paid by one of its first-stage queries and one of its digest queries, each charged at most `2^-160` for `q + 2^32 ≤ 2^159`, so the target hits with the accepted randomizers cost `q / 2^160` together ([`TargetWinOrBadAtUnit.lean`](BonsaiProof/ROM/TargetWinOrBadAtUnit.lean); [`SharedRegular.lean`](BonsaiProof/ROM/SharedRegular.lean) has the bound `q / (2^160 − (q + 2^32))` for every `q`). For `q + 2^32 > 2^159` the regular bound is at least 1. The hidden inputs with the queries keyed by SK.prf, the exhausted searches and the covered digests keep their terms ([`SharedAssembly.lean`](BonsaiProof/ROM/SharedAssembly.lean)):
-
-| Theorem | `c` without `1/2^160` | Shared budget | Hidden inputs and SK.prf | Covered digests |
-| --- | --- | --- | --- | --- |
-| `custody_release_shared` | `17/8` | 1 | 1 | `1/8` |
-| `regular_release_shared` | `9/4` | 1 | 1 | `1/4` |
-
-The event bounds are stated on the message with its context M', as the standard-model theorem is. The signing log of a run is read over M': a refused signing query has no entry in it, and the pair of a forgery is fresh exactly when its M' is.
-
-## Security statements
-
-`BonsaiSpec/Security` states what the development claims, as definitions of type `Prop`.
-
-- `Statements.lean`: EU-CMA bounds for a single custody or regular key in the classical random-oracle model, completeness of the specification for every hash family, and the form of the standard-model statement, a bound by advantages against hash-function notions.
-- `Games.lean` and `Oracle.lean`: the EU-CMA experiment over pairs of a context and a message, the adversary's cost, and the random oracles that replace the BLAKE2 primitives, one for each primitive, key and personalization.
-- `Notions.lean`: the security notions of tweakable hash functions and keyed hashes that the standard-model statement uses.
-- `Compression.lean`: the same bounds with BLAKE2 built from two ideal compression functions and the cost counted in compressions.
-- `Assumptions.lean`: everything that the security statements assume, with the place where each assumption is stated.
-
-The release theorems are declared in [`BonsaiProof/Theorems.lean`](BonsaiProof/Theorems.lean), each at its full type, with a proof of one line that names the theorem that carries the proof: `completeness`, and the four security theorems of the random-oracle model, `custody_release` and `regular_release` with their `_shared` forms. `Audit.lean` defines `#release thm`. It reads the declared type `Statement` of the theorem `thm` and accepts `thm` only if `Statement` is a release statement applied to closed arguments, `thm` has no hypotheses of its own, and `thm` depends on no axiom other than `propext`, `Classical.choice` and `Quot.sound`. `Audit.lean` has one `#release` line for each release theorem. After them come `#print axioms` lines for the generic results, the numerics and the main lemmas about the specification, then the standard-model theorem and the counts of its adversaries, and then the bounds of the random-oracle model that the security theorems add up; none of these is a release theorem.
+`Theorems.lean` also states the standard-model theorem T6 for both key modes (`t6_custody`, `t6_regular`). It bounds the advantage by advantages against hash-function notions, for any hash family. It is not a release theorem, since it gives no security level by itself.
 
 ## Checks
 
-In `fv/`, `lake build --wfail` builds both libraries and the executable `vectors`, and checks every `#release` line. `lake exe vectors --check ../vectors/kat.json` checks the test vectors. `python3 -I scripts/ci_checks.py` runs the source checks: the files of `BonsaiSpec/` and `BonsaiProof/Theorems.lean` match their hashes in `REVIEWED`, no file contains `sorry`, an `axiom` declaration, `native_decide` or `bv_decide`, and the standard-model modules, which include `BonsaiProof/Generic/`, `BonsaiProof/Numerics/`, `BonsaiProof/Scheme/` and `BonsaiProof/StandardModel/`, do not import the random-oracle declaration. The three files that state the standard-model theorem about the experiment of `BonsaiSpec/Security/Games.lean` import the declaration and nothing else of the random-oracle model ([`BonsaiProof/README.md`](BonsaiProof/README.md)). The workflow [`fv.yml`](../.github/workflows/fv.yml) runs all three.
+In `fv/`:
+
+- `lake build --wfail` builds both libraries and the executable `vectors`, and checks every `#release` line.
+- `lake exe vectors --check ../vectors/kat.json` recomputes [`vectors/kat.json`](../vectors/kat.json) from the specification with BLAKE2 and compares it byte for byte. The Rust tests write the same file from the Rust signer, so the two agree on its 36 cases: the keys, the intermediate values, ten honest signatures, and the verdict of `verify` on all 36, most of them altered signatures, messages or contexts. This is evidence for these fixtures only, not a proof that the Rust code is the specification.
+- `python3 -I scripts/ci_checks.py` checks the hashes in `REVIEWED` and rejects `sorry`, `axiom` declarations, `native_decide` and `bv_decide`. It also checks the *ROM line*: `Generic/`, `Numerics/`, `Scheme/` and `StandardModel/` never import the random-oracle declaration, so T6 holds for any hash function. The three files of `StandardModel/` that state T6 about the oracle experiment are listed as the only exception.
+
+The workflow [`fv.yml`](../.github/workflows/fv.yml) runs all three.

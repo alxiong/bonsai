@@ -223,14 +223,13 @@ theorem card_sig_digest :
   rw [card_sig, Fintype.card_fin]
   norm_num [BonsaiSpec.Scheme.forsHeight]
 
-/-- NUM2 in the form of `avgCov`, custody keys: given that the position and indices of a uniform
-digest are uniform, the ideal coverage with `n ≤ 2^28` signatures is at most `2^-163`. -/
-theorem avgCov_digestDraw_le
+/-- A finer dyadic bound from the exact NUM2 fraction for custody keys. -/
+theorem avgCov_digestDraw_le_fine
     (hunif : ∀ a : Sig (Fin (2 ^ 32)) 18 (2 ^ BonsaiSpec.Scheme.forsHeight),
       Pr{let D ← ($ᵗ Vector UInt8 64 : ProbComp (Vector UInt8 64))}[digestSig D = a] =
         1 / 2 ^ 212)
     {n : ℕ} (hn : n ≤ 2 ^ 28) :
-    avgCov digestDraw Covered n [] ≤ 1 / 2 ^ 163 := by
+    avgCov digestDraw Covered n [] ≤ 3 / 2 ^ 165 := by
   have hdraw : ∀ a, Pr{let b ← digestDraw}[b = a] =
       1 / (Fintype.card (Sig (Fin (2 ^ 32)) 18 (2 ^ BonsaiSpec.Scheme.forsHeight)) : ℝ≥0∞) := by
     intro a
@@ -244,12 +243,31 @@ theorem avgCov_digestDraw_le
     rw [liveSig_refl] at h
     rw [hdraw a, h]
   have hnum : avgCoveredFraction (Function.Embedding.refl (Fin (2 ^ 32))) 18
-      (2 ^ BonsaiSpec.Scheme.forsHeight) n ≤ ((1 : ℕ) : ℚ) / ((2 ^ 163 : ℕ) : ℚ) := by
-    rw [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat]
-    exact avgCoveredFraction_custody_le_sharp _ (Fintype.card_fin _) (Fintype.card_fin _) hn
+      (2 ^ BonsaiSpec.Scheme.forsHeight) n ≤ ((3 : ℕ) : ℚ) / ((2 ^ 165 : ℕ) : ℚ) := by
+    rw [Nat.cast_ofNat, Nat.cast_pow, Nat.cast_ofNat]
+    refine (avgCoveredFraction_le _ n (by norm_num) (by norm_num)
+      (by rw [Fintype.card_fin _]; norm_num)).trans ?_
+    rw [Fintype.card_fin]
+    refine (coverageBound_mono _ _ _ _ hn).trans ?_
+    change coverageBound 18 (2 ^ 10) _ _ _ ≤ _
+    rw [coverageBound_custody_eq]
+    norm_num
   have h := avgCov₂_le_of_live (Function.Embedding.refl (Fin (2 ^ 32))) digestDraw hdraw n
     (Nat.pow_pos (by norm_num)) hnum
-  rw [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat] at h
+  rw [Nat.cast_ofNat, Nat.cast_pow, Nat.cast_ofNat] at h
   refine le_of_eq_of_le (expDraw_congr fun a => covProb_congr hsame n [] a) h
+
+/-- NUM2 in the form of `avgCov`, custody keys: given that the position and indices of a uniform
+digest are uniform, the ideal coverage with `n ≤ 2^28` signatures is at most `2^-163`. -/
+theorem avgCov_digestDraw_le
+    (hunif : ∀ a : Sig (Fin (2 ^ 32)) 18 (2 ^ BonsaiSpec.Scheme.forsHeight),
+      Pr{let D ← ($ᵗ Vector UInt8 64 : ProbComp (Vector UInt8 64))}[digestSig D = a] =
+        1 / 2 ^ 212)
+    {n : ℕ} (hn : n ≤ 2 ^ 28) :
+    avgCov digestDraw Covered n [] ≤ 1 / 2 ^ 163 := by
+  refine (avgCov_digestDraw_le_fine hunif hn).trans ?_
+  rw [ENNReal.div_le_iff (by norm_num) (by simp), mul_comm, mul_one_div,
+    ENNReal.le_div_iff_mul_le (.inl (by positivity)) (.inl (by simp))]
+  norm_num
 
 end BonsaiProof.ROM.Coverage

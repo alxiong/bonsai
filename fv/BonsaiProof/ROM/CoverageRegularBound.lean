@@ -109,20 +109,34 @@ theorem isCond_live : IsCond digestDraw liveDraw keepLive (1 / 2 ^ 9) where
     rw [this] at ha
     cases ha
 
-/-- NUM2 for regular keys: the ideal coverage with `n ≤ 2^21` live signatures is at most
-`2^-162`. -/
-theorem avgCov₂_live_le {n : ℕ} (hn : n ≤ 2 ^ 21) :
-    avgCov₂ digestDraw liveDraw Covered n [] ≤ 1 / 2 ^ 162 := by
+/-- A finer dyadic bound from the exact NUM2 fraction for regular keys. -/
+theorem avgCov₂_live_le_fine {n : ℕ} (hn : n ≤ 2 ^ 21) :
+    avgCov₂ digestDraw liveDraw Covered n [] ≤ 5 / 2 ^ 165 := by
   have hdraw : ∀ a, Pr{let b ← digestDraw}[b = a] =
       1 / (Fintype.card (Sig (Fin (2 ^ 32)) 18 (2 ^ forsHeight)) : ℝ≥0∞) := fun a => by
     rw [card_sig_digest, Nat.cast_pow, Nat.cast_ofNat]
     exact prEvent_digestDraw a
   have hnum : avgCoveredFraction livePosEmb 18 (2 ^ forsHeight) n ≤
-      ((1 : ℕ) : ℚ) / ((2 ^ 162 : ℕ) : ℚ) := by
-    rw [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat]
-    exact avgCoveredFraction_regular_le_sharp _ card_livePos (Fintype.card_fin _) hn
+      ((5 : ℕ) : ℚ) / ((2 ^ 165 : ℕ) : ℚ) := by
+    rw [Nat.cast_ofNat, Nat.cast_pow, Nat.cast_ofNat]
+    refine (avgCoveredFraction_le _ n (by norm_num) (by norm_num)
+      (by rw [card_livePos]; norm_num)).trans ?_
+    rw [card_livePos, Fintype.card_fin]
+    refine (coverageBound_mono _ _ _ _ hn).trans ?_
+    change coverageBound 18 (2 ^ 10) _ _ _ ≤ _
+    rw [coverageBound_regular_eq]
+    norm_num
   have h := avgCov₂_le_of_live livePosEmb digestDraw hdraw n (Nat.pow_pos (by norm_num)) hnum
-  rwa [Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat] at h
+  rwa [Nat.cast_ofNat, Nat.cast_pow, Nat.cast_ofNat] at h
+
+/-- NUM2 for regular keys: the ideal coverage with `n ≤ 2^21` live signatures is at most
+`2^-162`. -/
+theorem avgCov₂_live_le {n : ℕ} (hn : n ≤ 2 ^ 21) :
+    avgCov₂ digestDraw liveDraw Covered n [] ≤ 1 / 2 ^ 162 := by
+  refine (avgCov₂_live_le_fine hn).trans ?_
+  rw [ENNReal.div_le_iff (by norm_num) (by simp), mul_comm, mul_one_div,
+    ENNReal.le_div_iff_mul_le (.inl (by positivity)) (.inl (by simp))]
+  norm_num
 
 end Live
 
