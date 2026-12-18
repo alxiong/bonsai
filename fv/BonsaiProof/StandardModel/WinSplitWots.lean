@@ -3,7 +3,7 @@ import BonsaiProof.Scheme.ExtractionWotsForgery
 import BonsaiProof.StandardModel.Collection
 
 /-!
-# T6-B: the events of G3, with the forgery against a one-time key
+# T6: the events of G3, with the forgery against a one-time key
 
 The split of a win of `game3` of `BonsaiProof/StandardModel/WinSplit.lean` with the event `WotsEv`
 replaced by `WotsForgeEv`, and the bound
@@ -12,7 +12,7 @@ replaced by `WotsForgeEv`, and the bound
 
 with that event (`advantage_le_eventsW`). Compositional finish.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 **Why the refinement is needed.** `WotsEv` is an F collision in one chain, a digit-hash collision or
 a hidden chain value. The game for `d` instances of WOTS+C counts a win
@@ -190,7 +190,7 @@ theorem prEvent_game3_leW (H : Hashes Id) (mode : Mode) (A : Adversary) :
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl le_rfl)
 
-/-- **The events of T6-B, with the forgery.** For every hash family and every adversary, the
+/-- **The events of T6, with the forgery.** For every hash family and every adversary, the
 EU-CMA advantage is at most the PRF advantages of the three key reductions plus the probabilities
 of the nine events of `game3`, with `WotsForgeEv` in the place of `WotsEv`. -/
 theorem advantage_le_eventsW (H : Hashes Id) (mode : Mode) (A : Adversary) :

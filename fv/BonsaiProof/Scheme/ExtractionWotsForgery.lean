@@ -8,7 +8,7 @@ event, `WotsForgery`: a forgery against the one-time key of a layer, in the form
 game for `d` instances of WOTS+C counts a win.
 
 Source: lemmas L3 to L5 of `fv/sphincs-roadmap.typ`, through `BonsaiProof/Generic/`, with L3 in
-its form for a pruned tree; Theorem T8 of the same notes, whose game for WOTS+C fixes the form of
+its form for a pruned tree; lemma L8 of the same notes, whose game for WOTS+C fixes the form of
 a win.
 
 **Why the refinement is needed.** A win of the game of WOTS+C (`WotsC.Wins` of

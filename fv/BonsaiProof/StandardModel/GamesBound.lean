@@ -6,13 +6,13 @@ import BonsaiProof.StandardModel.WotsTargetCounts
 import BonsaiSpec.Security.Statements
 
 /-!
-# T6-B as a statement about the experiment of the specification
+# T6 as a statement about the experiment of the specification
 
-T6-B in the form of `BonsaiSpec.Security.Statements.StandardModel`.
+T6 in the form of `BonsaiSpec.Security.Statements.StandardModel`.
 
-Source: `fv/sphincs-roadmap.typ` (T6-B).
+Source: `fv/sphincs-roadmap.typ` (T6).
 
-`standardModel mode` states T6-B for the experiment of `BonsaiSpec/Security/Games.lean` with every
+`standardModel mode` states T6 for the experiment of `BonsaiSpec/Security/Games.lean` with every
 hash query answered by a fixed hash family: for every hash family `H` and every adversary `A`,
 `Statements.advantageAt H mode A ≤ bound H mode (toStandard A)`. The adversary `toStandard A` of
 `BonsaiProof/StandardModel/TableExperiment.lean` is `A` against the scheme on messages with their
@@ -37,7 +37,7 @@ namespace BonsaiProof.StandardModel.GamesBound
 
 open BonsaiSpec.Scheme BonsaiSpec.Security BonsaiSpec.Security.Games TableExperiment
 
-/-- **T6-B.** For every hash family and every adversary, the EU-CMA advantage against the hash
+/-- **T6.** For every hash family and every adversary, the EU-CMA advantage against the hash
 family is at most the bound of `BonsaiProof/StandardModel/AdvantageBound.lean`: the advantages of
 explicit adversaries against the notions of `BonsaiSpec/Security/Notions.lean`, and the
 exhaustion term. -/
@@ -49,7 +49,7 @@ theorem standardModel (mode : Mode) :
       = StandardModel.advantage H mode (toStandard A) := (advantage_eq_advantageAt H mode A).symm
     _ ≤ bound H mode (toStandard A) := advantage_le H mode (toStandard A)
 
-/-- **The ITSR adversary of T6-B asks at most `q_s` ITSR queries** for an adversary of the
+/-- **The ITSR adversary of T6 asks at most `q_s` ITSR queries** for an adversary of the
 experiment of `BonsaiSpec/Security/Games.lean` with at most `q_s` signing queries with a context
 of at most 255 bytes. -/
 theorem isQueryBoundP_redItsr {q qs : ℕ} (H : Hashes Id) (mode : Mode) (A : Games.Adversary)

@@ -4,14 +4,14 @@ import BonsaiProof.StandardModel.UnrevealedBound
 import BonsaiProof.StandardModel.WotsCTerm
 
 /-!
-# T6-B
+# T6
 
 Bonsai's standard-model theorem, for the scheme on the message with its context M'.
 
 Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the game sequence G0 to G4) and its section "Where
-Bonsai bends the roadmap"; T8, T2 and L7 for the last two hops.
+Bonsai bends the roadmap"; L8, T2 and L7 for the last two hops.
 
-**T6-B** (`advantage_le`). For every hash family `H : Hashes Id`, every key mode and every
+**T6** (`advantage_le`). For every hash family `H : Hashes Id`, every key mode and every
 adversary `A`, the EU-CMA advantage of `A` against `H` (`BonsaiProof.StandardModel.advantage`, the
 experiment of `BonsaiProof/StandardModel/Experiment.lean`) is at most `bound H mode A`: a sum of
 advantages against the notions of `BonsaiSpec/Security/Notions.lean`, each for an explicit
@@ -30,7 +30,7 @@ message.
 | G3.1 → G3.2 | A-TCR-T18 | `redRootsColl` |
 | G3.2 → G3.3 | A-TCR-T53 | `redOtsKeyColl` |
 | G3.3 → G3.4 | A-TCR-F at the FORS leaves | `redLeafColl` |
-| G3.4 → G4 | T8, then T2: A-STCR-G, six times A-UD-F, A-TCR-F in the chains, A-PRE-F | the adversaries of `BonsaiProof/Generic/WotsC.lean` and `BonsaiProof/Generic/WotsGames.lean` for `redWots` |
+| G3.4 → G4 | L8, then T2: A-STCR-G, six times A-UD-F, A-TCR-F in the chains, A-PRE-F | the adversaries of `BonsaiProof/Generic/WotsC.lean` and `BonsaiProof/Generic/WotsGames.lean` for `redWots` |
 | G4 | L7: A-FORS-SK as SM-DSPR plus three times SM-TCR of F | `BonsaiProof.Generic.OpenPreFromDspr.toDspr` and `BonsaiProof.Generic.OpenPreFromDspr.toTcr` of `redOpen` |
 | — | the exhaustion term `exhaustion H mode` | none |
 
@@ -55,7 +55,7 @@ namespace BonsaiProof.StandardModel
 open BonsaiSpec BonsaiSpec.Security BonsaiSpec.Scheme BonsaiSpec.Security.Notions
   BonsaiProof.StandardModel.Collection BonsaiProof.Generic.Wots BonsaiProof.Scheme
 
-/-- **The bound of T6-B**: the advantages of the explicit adversaries against the notions, and
+/-- **The bound of T6**: the advantages of the explicit adversaries against the notions, and
 the exhaustion term. -/
 noncomputable def bound (H : Hashes Id) (mode : Mode) (A : Adversary) : ℝ≥0∞ :=
   (prfK H).prfAdvantage (redK H mode A) +
@@ -80,7 +80,7 @@ noncomputable def bound (H : Hashes Id) (mode : Mode) (A : Adversary) : ℝ≥0�
               ((wots H).preRed ((wotsC H).wotsRed (redWots H mode A)))))) +
       exhaustion H mode)
 
-/-- **T6-B.** For every hash family, key mode and adversary, the EU-CMA advantage in the standard
+/-- **T6.** For every hash family, key mode and adversary, the EU-CMA advantage in the standard
 model is at most the bound: three PRF advantages, the ITSR advantage, SM-DSPR and three times
 SM-TCR of F for the FORS secrets, SM-TCR of H, SM-PRE with uniform targets of H, SM-TCR of T over
 18 and over 53 nodes, SM-TCR of F at the FORS leaves, S-TCR(Prop) of the digit hash, six SM-UD

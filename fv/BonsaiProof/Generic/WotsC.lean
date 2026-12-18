@@ -1,13 +1,13 @@
 import BonsaiProof.Generic.WotsGames
 
 /-!
-# WOTS+C over WOTS-TW (T8)
+# WOTS+C over WOTS-TW (L8)
 
-The WOTS+C layer, its game for `d` instances, and the adversaries of Theorem T8.
+The WOTS+C layer, its game for `d` instances, and the adversaries of lemma L8.
 
-Source: Theorem T8 and definition D14 of `fv/sphincs-roadmap.typ` (the notes).
+Source: lemma L8 and definition D14 of `fv/sphincs-roadmap.typ` (the notes).
 
-WOTS+C over WOTS-TW ([SPX+C]; Theorem T8 of the notes). The message of the one-time signature is
+WOTS+C over WOTS-TW ([SPX+C]; lemma L8 of the notes). The message of the one-time signature is
 a node. A digit hash G maps the node and a counter to a digest; the signer takes the first counter
 of a fixed order whose digest satisfies a predicate, and signs the code word of that digest with
 WOTS-TW. There are no checksum chains: the code words satisfy L1 by themselves.

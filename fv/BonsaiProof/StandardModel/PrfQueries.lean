@@ -4,7 +4,7 @@ import BonsaiProof.StandardModel.CollisionTargetCounts
 import BonsaiProof.StandardModel.WotsTargetCounts
 
 /-!
-# T6-B: the queries of the PRF adversaries for SK.seed and SK.prf
+# T6: the queries of the PRF adversaries for SK.seed and SK.prf
 
 The function queries of `redSeed` and `redPrf` are bounded by their distinct inputs. Compositional
 finish.

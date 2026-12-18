@@ -1,7 +1,7 @@
 import BonsaiProof.StandardModel.WotsSigningOracle
 
 /-!
-# T6-B: the forgery against a one-time key and the game of WOTS+C
+# T6: the forgery against a one-time key and the game of WOTS+C
 
 The bound
 
@@ -10,7 +10,7 @@ The bound
 (`prEvent_wotsForge_le`), for the adversary `redWots` of
 `BonsaiProof/StandardModel/WotsReduction.lean`. Compositional finish.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 **The game against the adversary** (`Wots.game_evalDistEq`). The first stage samples the tables
 `sec` and `sib` and runs its signing queries under the memo (`Wots.run_choose`). By

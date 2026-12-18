@@ -1,12 +1,12 @@
 import BonsaiProof.StandardModel.WotsReduction
 
 /-!
-# T6-B: the one-time secrets of the game of WOTS+C as a table
+# T6: the one-time secrets of the game of WOTS+C as a table
 
 The first stage of `redWots` in the game for `d` instances of WOTS+C has the distribution of a
 deterministic run with a uniform table of one-time secrets. Compositional finish.
 
-Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and Theorem T8.
+Source: Theorem T6 of `fv/sphincs-roadmap.typ` (the hop G3.4 → G4) and lemma L8.
 
 The signing oracle of the game draws 53 fresh uniform secrets for each query whose counter search
 succeeds. Under the memo of the first stage, each position is asked at most once, so the secrets

@@ -3,7 +3,7 @@ import BonsaiProof.StandardModel.SiblingReduction
 import BonsaiProof.Generic.TargetCounts
 
 /-!
-# T6-B: the numbers of targets of the reductions
+# T6: the numbers of targets of the reductions
 
 The first stage of each of the four SM-TCR reductions of
 `BonsaiProof/StandardModel/CollisionReductions.lean` asks at most as many targets as the count of

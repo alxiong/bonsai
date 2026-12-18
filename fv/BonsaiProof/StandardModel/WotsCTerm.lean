@@ -3,12 +3,12 @@ import BonsaiProof.Generic.WotsCBound
 import BonsaiProof.StandardModel.Collection
 
 /-!
-# The WOTS+C term of T6-B
+# The WOTS+C term of T6
 
-Source: Theorems T8 and T2 of `fv/sphincs-roadmap.typ`; the rows A-STCR-G, A-UD-F, A-TCR-F and
+Source: lemma L8 and Theorem T2 of `fv/sphincs-roadmap.typ`; the rows A-STCR-G, A-UD-F, A-TCR-F and
 A-PRE-F of `BonsaiSpec/Security/Notions.lean`.
 
-T8 and T2 at Bonsai, for every hash family `H : Hashes Id`: the advantage against the one-time
+L8 and T2 at Bonsai, for every hash family `H : Hashes Id`: the advantage against the one-time
 keys of Bonsai, as `d` instances of WOTS+C under one public seed (the game of D2,
 `BonsaiProof.Generic.Wots.WotsC.game` at `BonsaiProof.StandardModel.Collection.wotsC H`), is at most
 
@@ -19,7 +19,7 @@ for explicit adversaries: one S-TCR(Prop) adversary against the digit hash with 
 (`w − 2 = 6` for `w = 8`), one SM-TCR adversary and one SM-PRE adversary against F, all as
 members of the collection of `BonsaiSpec/Security/Notions.lean`.
 
-This is the bound of the hop G3.4 → G4 of T6-B once the forgery is reduced to a forgery of this
+This is the bound of the hop G3.4 → G4 of T6 once the forgery is reduced to a forgery of this
 game. The statement is in the standard model: `H` is an arbitrary function.
 -/
 
@@ -29,7 +29,7 @@ namespace BonsaiProof.StandardModel.Collection
 
 open BonsaiSpec.Scheme BonsaiSpec.Security.Notions BonsaiProof.Generic.Wots BonsaiProof.Scheme
 
-/-- **T8 and T2 at Bonsai.** The advantage against `d` instances of Bonsai's WOTS+C is at most
+/-- **L8 and T2 at Bonsai.** The advantage against `d` instances of Bonsai's WOTS+C is at most
 the S-TCR(Prop) advantage against the digit hash, six SM-UD advantages, the SM-TCR advantage and
 the SM-PRE advantage against F, for the adversaries of `BonsaiProof/Generic/WotsC.lean` and
 `BonsaiProof/Generic/WotsGames.lean`. -/

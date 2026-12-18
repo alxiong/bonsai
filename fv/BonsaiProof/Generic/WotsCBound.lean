@@ -1,13 +1,13 @@
 import BonsaiProof.Generic.WotsC
 
 /-!
-# WOTS+C adds one S-TCR(Prop) term (T8)
+# WOTS+C adds one S-TCR(Prop) term (L8)
 
 The advantage against `d` instances of WOTS+C is at most S-TCR(Prop) plus WOTS-TW.
 
-Source: Theorem T8 of `fv/sphincs-roadmap.typ` (the notes).
+Source: lemma L8 of `fv/sphincs-roadmap.typ` (the notes).
 
-This file proves Theorem T8 of the notes, `WotsC.advantage_le`: the advantage against `d`
+This file proves lemma L8 of the notes, `WotsC.advantage_le`: the advantage against `d`
 instances of WOTS+C is at most the S-TCR(Prop) advantage of `WotsC.stcrRed` against the digit
 hash plus the advantage of `WotsC.wotsRed` against `d` instances of WOTS-TW.
 
@@ -803,7 +803,7 @@ theorem WotsC.wots_eq (adv : W.Adversary) :
   rw [W.wotsRed_eq adv]
   simp [WotsTw.wots, WotsTw.game, experiment, WotsC.wotsStage, WotsC.redChoose]
 
-/-- **T8.** A win against `d` instances of WOTS+C is a collision of the digit hash at a target of
+/-- **L8.** A win against `d` instances of WOTS+C is a collision of the digit hash at a target of
 S-TCR(Prop), or a win against `d` instances of WOTS-TW. -/
 theorem WotsC.advantage_le (hS : S.Lawful) (hW : W.Lawful) (adv : W.Adversary) :
     W.advantage adv ≤

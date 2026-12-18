@@ -4,7 +4,7 @@ import BonsaiProof.Generic.TargetCounts
 import BonsaiProof.Generic.WotsQueryBounds
 
 /-!
-# T6-B: the queries of the PRF adversary for `K`
+# T6: the queries of the PRF adversary for `K`
 
 The adversary `redK` of A-PRF-K makes at most `q_K = 2` queries to its function oracle on every
 path (`isQueryBoundP_redK`): the two seed derivations of key generation. Compositional finish.

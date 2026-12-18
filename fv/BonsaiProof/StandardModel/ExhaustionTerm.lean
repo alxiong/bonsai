@@ -1,12 +1,12 @@
 import BonsaiProof.StandardModel.WinSplitWots
 
 /-!
-# T6-B: the exhaustion term
+# T6: the exhaustion term
 
 The probability that an honest counter search of the key is exhausted, as a function of the hash
 family and the key mode alone. Compositional finish.
 
-Source: Theorem T8 of `fv/sphincs-roadmap.typ` (the counter search of WOTS+C may fail; its
+Source: lemma L8 of `fv/sphincs-roadmap.typ` (the counter search of WOTS+C may fail; its
 exhaustion is bounded separately).
 
 `exhaustion H mode` is the probability, over a uniform public seed and uniform tables of secrets
@@ -28,7 +28,7 @@ def Exhausted (H : Hashes Id) (mode : Mode) (S : Node) (sec : Address → Node)
   ∃ p : Position, Live (seeds0 mode S) p ∧
     Honest.counter (hk H S sec sib) (seeds0 mode S) p = none
 
-/-- **The exhaustion term of T6-B**: the probability that a key with a uniform public seed and
+/-- **The exhaustion term of T6**: the probability that a key with a uniform public seed and
 uniform tables has an exhausted honest counter search. -/
 noncomputable def exhaustion (H : Hashes Id) (mode : Mode) : ℝ≥0∞ :=
   Pr{let S ← $ᵗ Node

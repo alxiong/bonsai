@@ -70,8 +70,8 @@ in `BonsaiSpec/Scheme/Hash.lean`), and each answer type has a uniform sampler.
 `fv/scripts/ci_checks.py`). They are the specification (`BonsaiSpec/Scheme/`,
 `BonsaiSpec/Concrete/`), the notions (`BonsaiSpec/Security/Notions.lean`), the generic lemmas
 and the arithmetic (`BonsaiProof/Generic/`, `BonsaiProof/Numerics/`), the lemmas about the
-specification (`BonsaiProof/Scheme/`), and the proof of the standard-model theorem T6-B
-(`BonsaiProof/StandardModel/`), up to the files that state T6-B against the experiment of
+specification (`BonsaiProof/Scheme/`), and the proof of the standard-model theorem T6
+(`BonsaiProof/StandardModel/`), up to the files that state T6 against the experiment of
 `BonsaiSpec/Security/Games.lean`. The notions of `BonsaiSpec/Security/Notions.lean` treat the hash
 as a function, and the statement `StandardModel` of `BonsaiSpec/Security/Statements.lean` answers
 the queries of this interface with a fixed hash family, so no random oracle appears in either.

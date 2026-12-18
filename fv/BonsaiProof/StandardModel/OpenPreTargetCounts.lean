@@ -2,7 +2,7 @@ import BonsaiProof.StandardModel.CollisionTargetCounts
 import BonsaiProof.StandardModel.OpenPreReduction
 
 /-!
-# T6-B: the number of targets of the T-openPRE reduction
+# T6: the number of targets of the T-openPRE reduction
 
 The first stage of `redOpen` asks one target at every address of
 `BonsaiProof.StandardModel.Fors.leafAddrs`, the addresses of the FORS leaves of the positions of the

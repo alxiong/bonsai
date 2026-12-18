@@ -3,13 +3,13 @@ import BonsaiProof.StandardModel.ContextExperiment
 import BonsaiSpec.Security.Statements
 
 /-!
-# T6-B: the standard-model experiment is the oracle experiment under a table
+# T6: the standard-model experiment is the oracle experiment under a table
 
 The experiment of `BonsaiSpec/Security/Games.lean` with every hash query answered by a table is
 the standard-model experiment of `BonsaiProof/StandardModel/Experiment.lean` for the translated
 adversary.
 
-Source: `fv/sphincs-roadmap.typ` (D1, T6-B).
+Source: `fv/sphincs-roadmap.typ` (D1, T6).
 
 **The adversaries.** An adversary `A` of `BonsaiSpec/Security/Games.lean` is a program over
 uniform sampling, the hash oracles and the signing oracle on pairs of a context and a message.
@@ -19,7 +19,7 @@ uniform sampling, the hash oracles and the signing oracle on pairs of a context 
 - `toStandard A` is `A` against the scheme on messages with their contexts
   (`CtxAdversary.toMsg`): a signing query with a context of at most 255 bytes becomes a signing
   query on its M', a signing query with a longer context is refused without a query, and the
-  output is read on M'. The adversaries of the bound of T6-B are built from `toStandard A`.
+  output is read on M'. The adversaries of the bound of T6 are built from `toStandard A`.
 
 **The experiments agree.** `ctxExperiment_eq_simulateQ`: the standard-model experiment with
 contexts for the hash family of a table `f` is the experiment of `BonsaiSpec/Security/Games.lean`

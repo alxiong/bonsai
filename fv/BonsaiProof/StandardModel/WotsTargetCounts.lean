@@ -4,12 +4,12 @@ import BonsaiProof.Generic.TargetCounts
 import BonsaiProof.Generic.WotsQueryBounds
 
 /-!
-# T6-B: the numbers of targets of the WOTS+C term
+# T6: the numbers of targets of the WOTS+C term
 
 The first stage of `redWots` makes at most `q_G = 2^32 + 2^24 + 2^16` signing queries on every path
 (`isQueryBoundP_redWots`), one per one-time key of the hypertree, in both key modes. Through the
-reductions of T8 and T2 (`BonsaiProof/Generic/WotsQueryBounds.lean`) the targets of the adversaries
-of the WOTS+C term of T6-B are at most the counts of Table 2 at Bonsai's parameters:
+reductions of L8 and T2 (`BonsaiProof/Generic/WotsQueryBounds.lean`) the targets of the adversaries
+of the WOTS+C term of T6 are at most the counts of Table 2 at Bonsai's parameters:
 
 | adversary | notion | targets | count |
 | --- | --- | --- | --- |
@@ -20,8 +20,8 @@ of the WOTS+C term of T6-B are at most the counts of Table 2 at Bonsai's paramet
 | `(wots H).tcrRed` | SM-TCR of F | `length_targets_tcr_run` | `q_3 = 53 · 7 · q_G` |
 | `(wots H).preRed` | SM-PRE of F | `length_targets_pre_run` | `q_2 = 53 · q_G` |
 
-Source: Table 2 of `fv/sphincs-roadmap.typ` (the target counts `q_2` and `q_3`), and Theorems T8 and
-T2.
+Source: Table 2 of `fv/sphincs-roadmap.typ` (the target counts `q_2` and `q_3`), and lemma L8 and
+Theorem T2.
 
 - `isQueryBoundP_memo`: under the memo, a computation whose signing queries are at keys of the
   hypertree asks each key at most once, so it makes at most as many signing queries as there are

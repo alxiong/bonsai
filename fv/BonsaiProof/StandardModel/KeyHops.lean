@@ -4,7 +4,7 @@ import BonsaiProof.Scheme.FCalls
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
-# T6-B: the key hops
+# T6: the key hops
 
 The hops G−1 → G0 → G1 → G2 of the compositional finish, in the standard model: three PRF
 adversaries and the game `game2`, with
@@ -789,7 +789,7 @@ theorem prEvent_game1_le_game2 (H : Hashes Id) (mode : Mode) (A : Adversary) :
 
 /-! ## The three hops -/
 
-/-- **The key hops of T6-B.** For every hash family and every adversary, the EU-CMA advantage is
+/-- **The key hops of T6.** For every hash family and every adversary, the EU-CMA advantage is
 at most the PRF advantages of the three reductions plus the probability that the adversary wins
 `game2`. -/
 theorem advantage_le_game2 (H : Hashes Id) (mode : Mode) (A : Adversary) :
