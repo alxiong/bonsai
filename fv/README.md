@@ -114,6 +114,8 @@ The security theorems are single-key EU-CMA bounds of the form `Adv ≤ c · q /
 | `custody_releaseC` | ideal compression (T10) | `5/2` | 158.68 |
 | `regular_releaseC` | ideal compression (T10) | `41/16` | 158.64 |
 
+The table lists the reviewed statements. The stronger [`Compression.custodyBoundJoint`](BonsaiProof/Compression/Release.lean) proves `c = 17/8` (158.91 bits) with `η = 0` under the same custody budget. It bounds hidden WOTS and FORS guesses together. The reviewed `custody_releaseC` follows by weakening.
+
 `Theorems.lean` also states the standard-model theorem T6 for both key modes (`t6_custody`, `t6_regular`). It bounds the advantage by advantages against hash-function notions, for any hash family. It is not a release theorem, since it gives no security level by itself.
 
 ## Checks

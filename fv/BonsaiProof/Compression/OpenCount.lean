@@ -135,7 +135,7 @@ theorem direct_tailCX (mode : Mode) (S : Node) (sec : Address → Node)
     (D : Vector UInt8 64) : direct.B 0 (tailCX mode S sec sib leaf fs root R D) := by
   have hH : ∀ p, direct.B 0 ((guardS OkF (hkX S sec sib)).query p) :=
     direct.guardS _ fun p _ =>
-      direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S) p trivial
+      direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S).toPublicRoles p trivial
   unfold tailCX
   refine direct.map _ ?_
   rw [← Cells.detailTail_congr_at (H := hkX S sec sib) (H' := guardS OkF (hkX S sec sib))
@@ -146,7 +146,7 @@ theorem direct_tailCX (mode : Mode) (S : Node) (sec : Address → Node)
     (fun G => map_cells_detailTailO (simulateQ' G) hcHashes hcCells _ 0 R D)
     (guardS OkF (hkX S sec sib)) (cellsOX mode S sec sib leaf fs) hH
     (fun p i t => ?_) (fun _ _ => direct.pure' _) (fun _ _ => direct.pure' _)
-  unfold cellsOX
+  unfold cellsOX withFors
   dsimp only
   rw [← (treeSim_guardF (hkX S sec sib) (seeds0 mode S)).otsChainValue_eq]
   exact direct.natural (g := fun _ _ H => otsChainValue H (seeds0 mode S) p i t)
@@ -176,7 +176,7 @@ theorem directO_sgnOX (mode : Mode) (S : Node) (sec : Address → Node)
   split
   · exact directO.pure' _
   · refine directO.map _ ?_
-    unfold tailOX
+    unfold tailFrom
     refine directO.zero_bind (directO_liftO (direct.natural
       (g := fun _ _ H => messageDigest H _ _ M) ⟨fun F H => map_messageDigest F H _ _ _⟩ _
       fun p => direct_hashesX p)) fun D => ?_

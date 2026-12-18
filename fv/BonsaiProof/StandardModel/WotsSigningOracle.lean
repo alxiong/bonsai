@@ -1,3 +1,4 @@
+import BonsaiProof.Scheme.CellsSim
 import BonsaiProof.StandardModel.WotsHonestStage
 
 /-!
@@ -137,21 +138,26 @@ theorem xmssSign_eq_of_reads (k : Seeds) (p : Position) (hp : StandardModel.Coun
   rw [← Cells.xmssSign_ofHashes]
   simp only [Cells.xmssSign, ht, ho]
 
-/-- **Signing after the randomizer over cells that agree on its reads.** The cells agree with the
-cells of the specification on the FORS leaves and secrets, on the chain ends of the leaves of the
-built slices of the trees of the hypertree, and on each chain of a key of the hypertree at the
-digit of the honest counter search of its position. Then `cellTail` is `detailTail`. -/
-theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Vector UInt8 64)
-    (hleaf : ∀ p x, C.forsLeaf p x = (Cells.ofHashes H sk.toSeeds).forsLeaf p x)
-    (hsec : ∀ p x, C.forsSecret p x = (Cells.ofHashes H sk.toSeeds).forsSecret p x)
+/-- Replace a sparse chain reader by a full one when the FORS output agrees
+and its public key is honest. The FORS proof may contain dummy secrets. -/
+theorem cellTail_eq_of_reads (C' : Cells Id) (sk : SecretKey) (rc : UInt32) (R : Node)
+    (D : Vector UInt8 64)
+    (hf : Cells.forsSign H C sk.toSeeds (position 0 (positionJ D)) (forsIndices D) =
+      Cells.forsSign H C' sk.toSeeds (position 0 (positionJ D)) (forsIndices D))
+    (hv0 : (Cells.forsSign H C' sk.toSeeds (position 0 (positionJ D)) (forsIndices D)).run.1 =
+      (forsSign H sk.toSeeds (position 0 (positionJ D)) (forsIndices D)).run.1)
+    (hfull : ∀ p i t, t ≤ chainSteps →
+      C'.chainValue p i t = (Cells.ofHashes H sk.toSeeds).chainValue p i t)
     (hend : ∀ q, StandardModel.Counts.InTree q → Live sk.toSeeds q → ∀ i : Fin 53,
       C.chainValue q i chainSteps = (Cells.ofHashes H sk.toSeeds).chainValue q i chainSteps)
     (hdig : ∀ p, StandardModel.Counts.InHypertree p → ∀ c d,
       Honest.counter H sk.toSeeds p = some (c, d) →
       ∀ i : Fin 53, C.chainValue p i d[i] = (Cells.ofHashes H sk.toSeeds).chainValue p i d[i]) :
-    cellTail H C sk rc R D = detailTail H sk rc R D := by
-  have hf : ∀ p idx, Cells.forsSign H C sk.toSeeds p idx = forsSign H sk.toSeeds p idx :=
-    fun p idx => Cells.forsSign_congr_leaves (TreeRoles.refl H _) p (hleaf p) (hsec p) idx
+    cellTail H C sk rc R D = cellTail H C' sk rc R D := by
+  have hxm : ∀ p v, Cells.xmssSign H C' sk.toSeeds p v = xmssSign H sk.toSeeds p v := by
+    intro p v
+    rw [← Cells.xmssSign_ofHashes]
+    exact Cells.xmssSign_congr (PubSim.refl H _ _) rfl rfl rfl hfull p v
   have hx : ∀ ℓ, Cells.xmssSign H C sk.toSeeds (pathPos (positionJ D) ℓ)
       (Honest.signedNode H sk.toSeeds (pathPos (positionJ D) ℓ)) =
       xmssSign H sk.toSeeds (pathPos (positionJ D) ℓ)
@@ -167,13 +173,13 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
   have hp1 : pathPos (positionJ D) 1 = position 1 (position 0 (positionJ D)).tree := rfl
   have hp2 : pathPos (positionJ D) 2 =
       position 2 (position 1 (position 0 (positionJ D)).tree).tree := rfl
-  simp only [cellTail, detailTail, hf]
+  simp only [cellTail, hf, hxm]
   refine id_bind_congr fun v hv => ?_
   obtain ⟨V0, fors⟩ := v
   have h0 : V0 = Honest.signedNode H sk.toSeeds (position 0 (positionJ D)) := by
     rw [← hp0, Honest.signedNode_pathPos_zero,
       ← Honest.forsSign_run_fst H sk.toSeeds _ (forsIndices D)]
-    exact congrArg Prod.fst hv
+    exact (congrArg Prod.fst hv).trans hv0
   subst h0
   simp only [hx0]
   refine id_bind_congr fun w hw => ?_
@@ -194,7 +200,28 @@ theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Ve
     exact (OneTimeUse.signedNode_pathPos_two H sk.toSeeds (positionJ D)).symm
   subst h2
   simp only [hx2]
-  rfl
+
+/-- **Signing after the randomizer over cells that agree on its reads.** The cells agree with the
+cells of the specification on the FORS leaves and secrets, on the chain ends of the leaves of the
+built slices of the trees of the hypertree, and on each chain of a key of the hypertree at the
+digit of the honest counter search of its position. Then `cellTail` is `detailTail`. -/
+theorem cellTail_eq_detailTail (sk : SecretKey) (rc : UInt32) (R : Node) (D : Vector UInt8 64)
+    (hleaf : ∀ p x, C.forsLeaf p x = (Cells.ofHashes H sk.toSeeds).forsLeaf p x)
+    (hsec : ∀ p x, C.forsSecret p x = (Cells.ofHashes H sk.toSeeds).forsSecret p x)
+    (hend : ∀ q, StandardModel.Counts.InTree q → Live sk.toSeeds q → ∀ i : Fin 53,
+      C.chainValue q i chainSteps = (Cells.ofHashes H sk.toSeeds).chainValue q i chainSteps)
+    (hdig : ∀ p, StandardModel.Counts.InHypertree p → ∀ c d,
+      Honest.counter H sk.toSeeds p = some (c, d) →
+      ∀ i : Fin 53, C.chainValue p i d[i] = (Cells.ofHashes H sk.toSeeds).chainValue p i d[i]) :
+    cellTail H C sk rc R D = detailTail H sk rc R D := by
+  have hf : ∀ p idx, Cells.forsSign H C sk.toSeeds p idx = forsSign H sk.toSeeds p idx :=
+    fun p idx => Cells.forsSign_congr_leaves (TreeRoles.refl H _) p (hleaf p) (hsec p) idx
+  refine (cellTail_eq_of_reads H C (Cells.ofHashes H sk.toSeeds) sk rc R D
+    ?_ ?_ (fun _ _ _ _ => rfl) hend hdig).trans ?_
+  · rw [hf, Cells.forsSign_ofHashes]
+  · rw [Cells.forsSign_ofHashes]
+  · simp only [cellTail, detailTail, Cells.forsSign_ofHashes, Cells.xmssSign_ofHashes]
+    rfl
 
 end Reads
 

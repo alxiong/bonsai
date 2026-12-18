@@ -111,7 +111,7 @@ theorem cache_of_safe_noDir {cls : Security.Compression.Query → Bool} {α : Ty
 theorem noDir_hkX (S : Node) (sec : Address → Node) (sib : Address → Vector UInt8 64) (p : Point) :
     AllQueriesSatisfy ((hkX S sec sib).query p) NoDirX := by
   classical
-  have h := direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S) p trivial
+  have h := direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S).toPublicRoles p trivial
   rw [direct_iff] at h
   exact (isQueryBoundP_zero_iff _ _).1 (by simpa [NoDirX] using h)
 

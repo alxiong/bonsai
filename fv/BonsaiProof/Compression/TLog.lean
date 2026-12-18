@@ -23,7 +23,7 @@ first evaluation of each position: at most `cPos` compressions of BLAKE2b for ea
 - `length_bLog_plantTwin_le`, `nT`, `nT_le`: the twin logs at most `nT q qs ≤ 2^97 + q + qs · 2^96`
   compressions of BLAKE2b.
 - `hop_roots_closed`, `hop_otsKey_closed`: **the hops of T with the bad event at most
-  `(2 nT² + nT) / 2^512`.**
+  `(2 nT² + 3 nT) / 2^512`.**
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -452,24 +452,24 @@ theorem length_bLog_plantTwin_le (cls : Point → Bool) (mode : Mode)
 def nT (q qs : ℕ) : ℕ := nFirst + (nRoot + (q + qs * 2 ^ 96))
 
 /-- **SM-TCR of T at the FORS public keys**, with the bad event of the 512-bit chaining values of
-the twin at most `(2 nT² + nT) / 2^512`. -/
+the twin at most `(2 nT² + 3 nT) / 2^512`. -/
 theorem hop_roots_closed (mode : Mode) (A : Security.Compression.Adversary) {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     avg (fun g => tcrAdvantage (collection (hashesAt g)) (memberT (hashesAt g) 18)
         (redRootsColl (hashesAt g) mode (stdAdv g A))) ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 18 x = true then 1 else 0) +
-        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * nT q qs +
+        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * nT q qs +
           (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))) :=
   hop_roots_of_log mode A hA fun _ hz => length_bLog_plantTwin_le _ mode hA hz
 
 /-- **SM-TCR of T at the one-time public keys**, with the bad event of the 512-bit chaining values of
-the twin at most `(2 nT² + nT) / 2^512`. -/
+the twin at most `(2 nT² + 3 nT) / 2^512`. -/
 theorem hop_otsKey_closed (mode : Mode) (A : Security.Compression.Adversary) {q qs : ℕ}
     (hA : A.QueryBound q qs) :
     avg (fun g => tcrAdvantage (collection (hashesAt g)) (memberT (hashesAt g) 53)
         (redOtsKeyColl (hashesAt g) mode (stdAdv g A))) ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 53 x = true then 1 else 0) +
-        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * nT q qs +
+        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * nT q qs +
           (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))) :=
   hop_otsKey_of_log mode A hA fun _ hz => length_bLog_plantTwin_le _ mode hA hz
 

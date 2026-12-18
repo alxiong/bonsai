@@ -230,16 +230,16 @@ theorem tMsg_size (A : Address) (X : Array Node) : (tMsg A X).size = 22 + 20 * X
   simp [tMsg]
 
 /-- **The class of the member T over `n` nodes**: the final compressions of BLAKE2b with the
-counter of T over `n` nodes. -/
+counter of T over `n` nodes and outside the keyed starting states. -/
 def tShape (n : ℕ) : Security.Compression.Query → Bool
-  | .blake2b x => x.f && decide (x.t = counter (tlT n))
+  | .blake2b x => x.f && decide (x.t = counter (tlT n)) && decide (x.h ∉ keyIVs)
   | .blake2s _ => false
 
 /-- **The hit**: the answer of a final compression with the counter of T over `n` nodes, on the
 chain of T at an address in a table without collisions, has the value `tvf` at that address. -/
 def tHit (n : ℕ) (S : Node) (tvf : Address → Node) (s : OCache) :
     (x : Security.Compression.Query) → x.Out → Prop
-  | .blake2b x, u => x.t = counter (tlT n) ∧ TableInj (bTab s.cache) ∧
+  | .blake2b x, u => x.t = counter (tlT n) ∧ x.h ∉ keyIVs ∧ TableInj (bTab s.cache) ∧
       (∀ y, bTab s.cache y ≠ some ivT) ∧
       ∃ A X, IsFinT s.cache S (tMsg A X) x ∧ first20 (digest 64 u) = tvf A
   | .blake2s _, _ => False
@@ -249,8 +249,8 @@ theorem tShape_of_tHit {n : ℕ} {S : Node} {tvf : Address → Node} {s : OCache
   cases x with
   | blake2s _ => exact h.elim
   | blake2b x =>
-    obtain ⟨ht, -, -, A, X, ⟨d, b, -, -, -, hf, -⟩, -⟩ := h
-    simp [tShape, ht, hf]
+    obtain ⟨ht, hx, -, -, A, X, ⟨d, b, -, -, -, hf, -⟩, -⟩ := h
+    simp [tShape, ht, hf, hx]
 
 /-- In a table without collisions and without an answer `ivT`, a hit at a final compression of
 BLAKE2b is a value at one address. -/
@@ -260,7 +260,7 @@ theorem prEvent_tHitB_le (n : ℕ) (S : Node) (tvf : Address → Node) (s : OCac
     Pr{let u ← ($ᵗ CvB : ProbComp CvB)}[tHit n S tvf s (.blake2b x) u] ≤ 1 / 2 ^ 160 := by
   have hev : ∀ u : CvB, tHit n S tvf s (.blake2b x) u → first20 (digest 64 u) = tvf A₀ := by
     intro u hu
-    obtain ⟨-, -, -, A, X, h, hd⟩ := hu
+    obtain ⟨-, -, -, -, A, X, h, hd⟩ := hu
     have e := isFinT_inj hC hiv h h₀
     rw [← point_T, ← point_T] at e
     obtain ⟨-, eA, -⟩ := Call.T.inj (Encodings.point_injective e)
@@ -286,7 +286,7 @@ theorem prEvent_tHit_le (n : ℕ) (S : Node) (tvf : Address → Node) (s : OCach
         exact prEvent_tHitB_le n S tvf s x hC hiv A₀ X₀ h₀
       · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun u _ hu => hex ?_)
           zero_le
-        obtain ⟨-, hC, hiv, A, X, h, -⟩ := hu
+        obtain ⟨-, -, hC, hiv, A, X, h, -⟩ := hu
         exact ⟨hC, hiv, A, X, h⟩
   · rw [ite_eq_right hx]
     refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun u _ hu => hx ?_) le_rfl

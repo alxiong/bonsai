@@ -13,7 +13,7 @@ class of every mode, is restated here with the twin under a table of
   of the final compressions of T over 18 and over 53 nodes and the probability of the bad event of
   the 512-bit chaining values of the twin.
 - `hop_roots_of_log`, `hop_otsKey_of_log`: the same with that probability at most
-  `(2 N² + N) / 2^512` for a bound `N` on the compressions of BLAKE2b that the twin logs.
+  `(2 N² + 3 N) / 2^512` for a bound `N` on the compressions of BLAKE2b that the twin logs.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -102,7 +102,7 @@ theorem hop_roots_of_log {q qs N : ℕ} (hA : A.QueryBound q qs)
     avg (fun g => tcrAdvantage (collection (hashesAt g)) (memberT (hashesAt g) 18)
         (redRootsColl (hashesAt g) mode (stdAdv g A))) ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 18 x = true then 1 else 0) +
-        ((N * N : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * N +
+        ((N * N : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * N +
           (N * N : ℕ) * (1 / 2 ^ 512))) :=
   (hop_roots mode A hA).trans (add_le_add le_rfl (prEvent_badT_le _ hN))
 
@@ -113,7 +113,7 @@ theorem hop_otsKey_of_log {q qs N : ℕ} (hA : A.QueryBound q qs)
     avg (fun g => tcrAdvantage (collection (hashesAt g)) (memberT (hashesAt g) 53)
         (redOtsKeyColl (hashesAt g) mode (stdAdv g A))) ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 53 x = true then 1 else 0) +
-        ((N * N : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * N +
+        ((N * N : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * N +
           (N * N : ℕ) * (1 / 2 ^ 512))) :=
   (hop_otsKey mode A hA).trans (add_le_add le_rfl (prEvent_badT_le _ hN))
 

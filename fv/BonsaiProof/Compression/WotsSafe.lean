@@ -66,17 +66,20 @@ theorem Budget.guardS (b : Budget m) (Hm : Hashes m)
 
 variable (Ok)
 
-/-- The points of G, of H, of F at the FORS leaves and of BLAKE2b have `Ok`. -/
-structure OkRoles (S : Node) : Prop where
+/-- The roles needed without an ordinary FORS leaf evaluation. -/
+structure PublicRoles (S : Node) : Prop where
   G : ∀ (A : Address) (V : Node) (c : UInt32), Ok (Call.G S A V c).point
   H : ∀ (A : Address) (L R : Node), Ok (Call.H S A L R).point
-  leaf : ∀ (p : Position) (x : ℕ) (X : Node), Ok (Call.F S (p.forsNode 0 x) X).point
   other : ∀ p : Point, (∀ person input, p ≠ .blake2s person input) → Ok p
+
+/-- The separate walk experiment computes FORS leaves publicly. -/
+structure OkRoles (S : Node) : Prop extends PublicRoles Ok S where
+  leaf : ∀ (p : Position) (x : ℕ) (X : Node), Ok (Call.F S (p.forsNode 0 x) X).point
 
 variable {Ok}
 
 /-- **The guarded family agrees with the family on the public roles.** -/
-theorem pubSim_guardS {S : Node} (h : OkRoles Ok S) (Hm : Hashes m) (prf : Node) :
+theorem pubSim_guardS {S : Node} (h : PublicRoles Ok S) (Hm : Hashes m) (prf : Node) :
     PubSim Hm (guardS Ok Hm) S prf where
   roleG A V c := guardS_query Hm (h.G A V c)
   roleH A L R := guardS_query Hm (h.H A L R)
@@ -156,7 +159,7 @@ variable (b : Budget (OracleComp xSpec)) {Ok : Point → Prop}
 
 /-- The deterministic signer's hash family costs nothing at a point with `Ok`. -/
 theorem Budget.hkX (hhon : ∀ p, Ok p → b.B 0 (honQ p)) (S : Node) (sec : Address → Node)
-    (sib : Address → Vector UInt8 64) (h : OkRoles Ok S) (p : Point) (hp : Ok p) :
+    (sib : Address → Vector UInt8 64) (h : PublicRoles Ok S) (p : Point) (hp : Ok p) :
     b.B 0 ((hkX S sec sib).query p) := by
   cases p with
   | blake2s person input =>
@@ -216,11 +219,11 @@ theorem Budget.rootX (hhon : ∀ p, Ok p → b.B 0 (honQ p)) (mode : Mode) (S : 
   have e : Compression.rootX mode S st = Cells.xmssRoot (Compression.guardS Ok (Compression.hkX S st.1 st.2.1))
       (memoCellsM hashesX S st.1 st.2.2) (seeds0 mode S) 2 0 :=
     (Cells.xmssRoot_congr (k := seeds0 mode S) (k' := seeds0 mode S)
-      (pubSim_guardS h (Compression.hkX S st.1 st.2.1) _) rfl rfl rfl (fun _ _ => rfl) 2 0).symm
+      (pubSim_guardS h.toPublicRoles (Compression.hkX S st.1 st.2.1) _) rfl rfl rfl (fun _ _ => rfl) 2 0).symm
   rw [e]
   refine b.cells (fun n _ H C => Cells.xmssRoot H C (seeds0 mode S) 2 0)
     (fun G => map_cells_xmssRoot _ _ _ _ _ _) _ _
-    (b.guardS _ (b.hkX hhon S st.1 st.2.1 h)) (fun p i t => ?_) (fun p x => ?_)
+    (b.guardS _ (b.hkX hhon S st.1 st.2.1 h.toPublicRoles)) (fun p i t => ?_) (fun p x => ?_)
     (fun p x => ?_)
   · exact b.pure' _
   · exact b.pure' _
@@ -240,7 +243,7 @@ theorem Budget.sgnX (hhon : ∀ p, Ok p → b.B 0 (honQ p))
         (keyOf (seeds0 mode S) root) M :=
     (Cells.signMessageWithContext_congr (sk := keyOf (seeds0 mode S) root)
       (sk' := keyOf (seeds0 mode S) root)
-      (pubSim_guardS h (Compression.hashes3X S st.1 st.2.1) _)
+      (pubSim_guardS h.toPublicRoles (Compression.hashes3X S st.1 st.2.1) _)
       rfl rfl rfl rfl (fun _ _ _ _ => rfl) (fun _ _ => rfl) (fun _ _ => rfl) M).symm
   have hs : (b.stateT prfSpec.QueryCache).B 0 (Cells.signMessageWithContext
       (Compression.hashes3X S st.1 st.2.1) C (keyOf (seeds0 mode S) root) M) := by
@@ -270,7 +273,7 @@ structure SafeRoles (cls : Security.Compression.Query → Bool) (S : Node) : Pro
   blake2b : ∀ y, cls (.blake2b y) = false
 
 theorem SafeRoles.ok {S : Node} (h : SafeRoles cls S) : OkRoles (SafePt cls) S :=
-  ⟨h.G, h.H, h.leaf, safePt_blake2b h.blake2b⟩
+  ⟨⟨h.G, h.H, safePt_blake2b h.blake2b⟩, h.leaf⟩
 
 /-- **The root that the second stage computes** is computed with honest hashes at safe
 points. -/

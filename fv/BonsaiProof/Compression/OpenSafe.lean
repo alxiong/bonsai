@@ -109,7 +109,7 @@ theorem safe_tailCX (mode : Mode) (S : Node) (sec : Address → Node)
     (fun G => map_cells_detailTailO (simulateQ' G) hcHashes hcCells _ 0 R D)
     (guardS OkF (hkX S sec sib)) (cellsOX mode S sec sib leaf fs) (safe_guardF_hkX S sec sib)
     (fun p i t => ?_) (fun _ _ => (safe fShape).pure' _) (fun _ _ => (safe fShape).pure' _)
-  unfold cellsOX
+  unfold cellsOX withFors
   dsimp only
   rw [← (treeSim_guardF (hkX S sec sib) (seeds0 mode S)).otsChainValue_eq]
   exact (safe fShape).natural (g := fun _ _ H => otsChainValue H (seeds0 mode S) p i t)
@@ -192,7 +192,7 @@ theorem safeO_openN (k : ℕ) : (safeO cls).B 0 (openN k) := by
 theorem safeO_tailOX (mode : Mode) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) (leaf : Address → Node) (root : Node) (M : Bytes)
     (R : Node) : (safeO fShape).B 0 (tailOX mode S sec sib leaf root M R) := by
-  unfold tailOX
+  unfold tailOX tailFrom
   refine (safeO fShape).zero_bind (safeO_liftO (safe_digestX _ _ _)) fun D => ?_
   refine (safeO fShape).zero_bind (safeO_liftO (safe_tailCX _ _ _ _ _ _ _ _ _)) fun d => ?_
   split

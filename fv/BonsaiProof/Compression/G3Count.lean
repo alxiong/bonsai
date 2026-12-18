@@ -44,7 +44,7 @@ theorem direct_root3X (mode : Mode) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) :
     IsQueryBoundP (root3X mode S sec sib) (isDirect · = true) 0 :=
   direct.natural ⟨fun F H => map_xmssRoot F H (seeds0 mode S) 2 0⟩ (hkX S sec sib) fun p =>
-    direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S) p trivial
+    direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S).toPublicRoles p trivial
 
 /-- The signing oracle of `game3`, with honest hash queries. -/
 noncomputable def sgn3X (mode : Mode) (S : Node) (sec : Address → Node)

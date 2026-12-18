@@ -1,3 +1,4 @@
+import BonsaiProof.Compression.HopPrf
 import BonsaiProof.Compression.ItsrBad
 
 /-!
@@ -21,7 +22,7 @@ determined by its value.
 - `isFinT_inj`: **in a table without collisions and without an answer `ivT`, the final
   compression of T determines the point of the call.**
 - `BadT`, `BadT.record`, `prEvent_badT_le`: the bad event and its probability,
-  `(2 N² + N) / 2^512` for a program that logs at most `N` compressions of BLAKE2b.
+  `(2 N² + 3 N) / 2^512` for a program that logs at most `N` compressions of BLAKE2b.
 - `prEvent_first20_digest_le`: the first 20 digest bytes of a uniform answer of BLAKE2b.
 -/
 
@@ -214,18 +215,21 @@ theorem isFinT_inj {c : compSpec.QueryCache} (hC : TableInj (bTab c))
 
 /-! ## The bad event of the 512-bit chaining values -/
 
-/-- **The bad event of T.** Two compressions of BLAKE2b have one answer, an answer is the initial
-chaining value of T, or an answer is the chaining value of an older point. -/
+/-- Exclude the starting values of the key-block guesses from the class of T finals. -/
+def keyIVs : List CvB := [ivP .randomizer, ivP .sibling]
+
+/-- **The bad event of T.** Two compressions of BLAKE2b have one answer, an answer is an initial
+chaining value of T or a keyed role, or an answer is the chaining value of an older point. -/
 def BadT (s : OCache) : Prop :=
-  ¬ TableInj (bTab s.cache) ∨ (∃ y, bTab s.cache y = some ivT) ∨ PairHit linkB hitH s
+  ¬ TableInj (bTab s.cache) ∨ (∃ y, ∃ v ∈ ivT :: keyIVs, bTab s.cache y = some v) ∨ PairHit linkB hitH s
 
 /-- A bad state stays bad. -/
 theorem BadT.record {s : OCache} (h : BadT s) (o : Bool) {x : Security.Compression.Query}
     (hx : s.cache x = none) (u : x.Out) : BadT (s.record o x u) := by
   have hle := cache_le_record o hx u
-  rcases h with h | ⟨y, hy⟩ | h
+  rcases h with h | ⟨y, v, hv, hy⟩ | h
   · exact .inl fun hinj => h fun a b v ha hb => hinj a b v (hle ha) (hle hb)
-  · exact .inr (.inl ⟨y, hle hy⟩)
+  · exact .inr (.inl ⟨y, v, hv, hle hy⟩)
   · exact .inr (.inr (h.mono (List.suffix_cons _ _) hle))
 
 /-- A fresh answer that is the chaining value of a cached point is a pair of the log. -/
@@ -243,25 +247,26 @@ theorem pairHit_of_record {s : OCache} (hcov : s.Covered) (o : Bool) {x : Input 
   · exact cache_le_record o hx u hu'
 
 /-- **The bad event of T.** A program that logs at most `N` compressions of BLAKE2b, those of its
-honest hashes included, reaches a bad state with probability at most `(2 N² + N) / 2^512`. -/
+honest hashes included, reaches a bad state with probability at most `(2 N² + 3 N) / 2^512`. -/
 theorem prEvent_badT_le {α : Type} (oa : OracleComp xSpec α) {N : ℕ}
     (hL : ∀ z ∈ support (runO oa OwnedCache.empty), (bLog z.2.log).length ≤ N) :
     Pr{let z ← runO oa OwnedCache.empty}[BadT z.2] ≤
-      (N * N : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * N +
+      (N * N : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * N +
         (N * N : ℕ) * (1 / 2 ^ 512)) := by
   have hN : ∀ z ∈ support (runO oa OwnedCache.empty), pairCount linkB z.2.log ≤ N * N :=
     fun z hz => (pairCount_linkB_le z.2.log).trans (Nat.mul_le_mul (hL z hz) (hL z hz))
   have h1 := prEvent_pairHit_le (link := linkB) (hit := hitEq)
     (fun e e' _ u' => prEvent_hitEq_le e e' u') (simulateQ rhoO oa) hN
-  have h2 := prEvent_hitIv_le (iv := fun _ : Unit => ivT) [ivT]
-    (fun _ => List.mem_singleton_self _) prEvent_cvB_eq_le hL
+  let init := fun v : {v // v ∈ ivT :: keyIVs} => v.val
+  have h2 := prEvent_hitIv_le (iv := init) (ivT :: keyIVs)
+    (fun v => v.property) prEvent_cvB_eq_le hL
   have h3 := prEvent_pairHit_le (link := linkB) (hit := hitH)
     (fun e e' _ u' => prEvent_hitH_le e e' u') (simulateQ rhoO oa) hN
   refine (prEvent_mono_of_support _ _ (fun z => PairHit linkB hitEq z.2 ∨
-    (HitIv (fun _ : Unit => ivT) z.2 ∨ PairHit linkB hitH z.2)) fun z hz hb => ?_).trans ?_
-  · rcases hb with hb | ⟨x, hx⟩ | hb
+    (HitIv init z.2 ∨ PairHit linkB hitH z.2)) fun z hz hb => ?_).trans ?_
+  · rcases hb with hb | ⟨x, v, hv, hx⟩ | hb
     · exact .inl (pairHit_of_not_tableInj (covered_of_mem_support_run _ covered_empty hz) hb)
-    · exact .inr (.inl ⟨x, (), hx⟩)
+    · exact .inr (.inl ⟨x, ⟨v, hv⟩, hx⟩)
     · exact .inr (.inr hb)
   · refine (prEvent_or_le _ _ _).trans (add_le_add h1 ?_)
     exact (prEvent_or_le _ _ _).trans (add_le_add h2 h3)

@@ -110,7 +110,7 @@ point is not the value of a chain of T in a table without collisions. -/
 theorem cleanH_of_clean {s : OCache} {x : Input UInt64} {u : CvB}
     (hx : bTab s.cache x = some u) (hc : CleanPt s.cache x) (hb : ¬ BadT s) : CleanH s.cache u := by
   intro x' hx'
-  refine ⟨fun hon => ?_, fun S e => hb (.inr (.inl ⟨x, ?_⟩))⟩
+  refine ⟨fun hon => ?_, fun S e => hb (.inr (.inl ⟨x, ivT, by simp, ?_⟩))⟩
   · obtain ⟨S, d, n, hd, -, -, -, hch⟩ := hon
     rw [hx'] at hch
     have hinj : TableInj (bTab s.cache) := fun a b v ha hb' => by

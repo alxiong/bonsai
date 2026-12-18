@@ -124,7 +124,7 @@ theorem histHit_of_pWinT {n : ℕ} (hn : n = 18 ∨ n = 53) (mode : Mode)
   have hinj : TableInj (bTab z.2.cache) := fun a b w ha hb' => by
     by_contra hne
     exact hb (.inl fun h => hne (h a b w ha hb'))
-  have hiv : ∀ y', bTab z.2.cache y' ≠ some ivT := fun y' h => hb (.inr (.inl ⟨y', h⟩))
+  have hiv : ∀ y', bTab z.2.cache y' ≠ some ivT := fun y' h => hb (.inr (.inl ⟨y', ivT, by simp, h⟩))
   have hph : ¬ PairHit linkB hitH z.2 := fun h => hb (.inr (.inr h))
   -- the chain of the forged call is in the table
   have hst := mem_support_runO_of_recd hz
@@ -176,7 +176,15 @@ theorem histHit_of_pWinT {n : ℕ} (hn : n = 18 ∨ n = 53) (mode : Mode)
       subst h1
       exact hnh ((le_of_mem_support_run _ hz).1.subset ho')
   obtain ⟨l₁, l₂, hl⟩ := List.append_of_mem ho
-  refine ⟨l₁, (false, .blake2b x), l₂, hl, u, hxu, rfl, hnew, hxt, tableInj_cut l₂ hinj,
+  have hkey : x.h ∉ keyIVs := by
+    intro hx
+    obtain ⟨d, _, _, _, _, _, hc⟩ := hfin
+    rcases List.eq_nil_or_concat' (blkT y.1.1 :: d) with h0 | ⟨pre, b, e⟩
+    · cases h0
+    rw [e] at hc
+    obtain ⟨_, _, hy'⟩ := chainCv_concat_eq_some.mp hc
+    exact hb (.inr (.inl ⟨_, x.h, List.mem_cons_of_mem _ hx, hy'⟩))
+  refine ⟨l₁, (false, .blake2b x), l₂, hl, u, hxu, rfl, hnew, hxt, hkey, tableInj_cut l₂ hinj,
     hiv_cut l₂ hiv, A', X, ?_, ?_⟩
   · obtain ⟨d, b, hdb, hmb, ht, hf, hc⟩ := hfin
     refine ⟨d, b, hdb, hmb, ht, hf, ?_⟩

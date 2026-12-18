@@ -795,12 +795,12 @@
   let ty0 = ybot - 0.3
   let hx = (hd.at(0) + hd.at(1)) / 2
   line((hx, cls.at("chain").at(1)), (hx, ty0), stroke: (paint: ochre, thickness: 0.8pt, dash: "dashed"), mark: (end: ">", size: 0.16, fill: ochre))
-  bx(e0, ty0 - rh, hd.at(1), ty0, col-ideal, [*The transfer* tests each count before query $j+1$ of its class. The two sums cost at most $t^2 <= (2\/5)t$.], size: 9.5pt, stroke: 0.9pt + ochre, al: left)
-  bx(tc.at(0), ty0 - rh, tc.at(1), ty0, col-ideal, [$2/5$], size: 11pt, stroke: 0.9pt + ochre)
+  bx(e0, ty0 - rh, hd.at(1), ty0, col-ideal, [*Custody* counts both hidden guesses in one game. *Regular* transfers two counts at cost $t^2 <= (2\/5)t$.], size: 9.5pt, stroke: 0.9pt + ochre, al: left)
+  bx(tc.at(0), ty0 - rh, tc.at(1), ty0, col-ideal, [$0$ #r[$2/5$]], size: 11pt, stroke: 0.9pt + ochre)
   let sy0 = ty0 - rh - 0.2
   let sh0 = 1.0
   bx(e0, sy0 - sh0, hd.at(1), sy0, luma(242), [*The slack* covers exhaustion, 512-bit state coincidences and the guess of $K$, together below $t \/ 400$.], size: 9.5pt, al: left)
-  bx(tc.at(0), sy0 - sh0, tc.at(1), sy0, luma(242), [$1/160$], size: 11pt)
+  bx(tc.at(0), sy0 - sh0, tc.at(1), sy0, luma(242), [$1/32$ #r[$1/160$]], size: 11pt)
 
   // the results: T7 under the terms, T10 under its column
   let ty = sy0 - sh0 - 0.35
@@ -813,7 +813,7 @@
   }
   result(o0 + 0.4, o1 - 0.4, [$161/8$ #r[$85/4$]], "155.67", "155.59", (paint: black, thickness: 1pt, dash: "dashed"))
   content(((o0 + o1) / 2, ty - th - 0.3), text(size: 9pt, fill: gray)[*T7*: needs B1--B5])
-  result(tc.at(0), tc.at(1), [$5/2$ #r[$41/16$]], "158.68", "158.64", 1pt + black)
+  result(tc.at(0), tc.at(1), [$17/8$ #r[$41/16$]], "158.91", "158.64", 1pt + black)
   content(((e0 + hd.at(1)) / 2, ty - th / 2), align(center, text(size: 10pt)[
     security level $160 - log_2 c$, \
     custody keys #text(fill: gray)[(regular keys)]; \
@@ -838,18 +838,17 @@
   }
   let sh = 0.5pt + green
   let co = 0.5pt + edge-col
-  let oc = 0.9pt + ochre
   bar(by - 0.4, [*T9*], (
     (1, col-share, sh, [hits: one budget]),
     (1, col-share, sh, [hidden inputs]),
     (1 / 8, white, co, [$1/8$]),
   ), [$= 17/8$])
   bar(by - 0.4 - bar-h - 0.3, [*T10*], (
-    (2, col-share, sh, [two tickets per compression]),
+    (1, col-share, sh, [targets and key guesses]),
+    (1, col-share, sh, [hidden inputs together]),
     (3 / 32, white, co, none),
-    (2 / 5, col-ideal, oc, [transfer $2/5$]),
-    (1 / 160, luma(242), co, none),
-  ), [$= 5/2$ #h(0.3em) #text(size: 8.5pt, fill: gray)[(slack $1/160$)]])
+    (1 / 32, luma(242), co, none),
+  ), [$= 17/8$ #h(0.3em) #text(size: 8.5pt, fill: gray)[(slack $1/32$)]])
 })
 
 // ==========================================================================
@@ -1791,7 +1790,7 @@ Its first summand bounds the exhausted counter searches. The other summands are 
 ][
   - *Goal.* Charge each query once for all the events in which a fresh answer hits a value fixed in advance, the randomizers included.
   - *Intuition.* One target per point, one point per query: a query wins at most one of these lotteries. A guessed randomizer is paid by a query of the first digest stage, which carries no target (step 2 above).
-  - *Caveats.* For regular keys the unit cost needs $q + 2^32 <= 2^159$; beyond it the bound is at least 1. These are the best proven levels of the development in the random-oracle model. A separate pair of release theorems states bounds in a model where BLAKE2 is built from ideal compression functions: $c = 5\/2$ (custody) and $41\/16$ (regular), with no lower-order term (T10, @sec-icm).
+  - *Caveats.* For regular keys the unit cost needs $q + 2^32 <= 2^159$; beyond it the bound is at least 1. These are the best proven levels of the development in the random-oracle model. With ideal compression functions, T10 gives $c = 17\/8$ (custody) and $41\/16$ (regular), with no lower-order term (@sec-icm).
 ][
   At the end of the phase before the forger, the state fixes at most one target per point (`jointTarget`). Each target event is then a fresh hit of a non-honest query at its point (`freshHit_of_targetWin`). For custody keys the guessed randomizers are linked pairs: a randomizer point of the signer and an older point of $I$ that the forger queried, each in at most one pair. `prEvent_freshHit_or_pairHit_le` (`JointPotential.lean`) adds the two potentials and spends one budget of $q$ queries (`prEvent_targetWin_or_guess_le`, `SharedBudget.lean`). For regular keys the potential of the accepted randomizers is charged only at digest points whose first-stage point the forger queried (`guessPot_record_le_elig`). `two_mul_eligDigests_le` counts these points against the queries of the forger at $I$ and $D$ (`prEvent_targetWin_or_badAt_le_unit`, `TargetWinOrBadAtUnit.lean`). `sharedBound_custody` and `sharedBound_regular` add the hidden inputs with $skprf$ and the covered digests.
 ] <thm-shared>
@@ -1843,12 +1842,12 @@ The byte count and the final flag separate compressions at different positions i
 
 #figure(
   merge-figure,
-  caption: [The two ways in which a collision of chaining values of $G$ can help a forgery. The first block of $G$ holds the address $A$, the node $V$ and two counter bytes $u$; the final block holds the other two, $v$. Left: two first blocks with different addresses reach one $h$, so one final query tests the targets of both addresses. Right: a new first block (orange) reaches the chaining value $h^*$ of an honest call, and reusing the honest suffix $v$ gives the honest digest.],
+  caption: [Two uses of the same kind of state collision in $G$. The first block of $G$ holds the address $A$, the node $V$ and two counter bytes $u$; the final block holds the other two, $v$. Left: two first blocks with different addresses reach one $h$, so one final query tests the targets of both addresses. Right: a new first block (orange) reaches the chaining value $h^*$ of an honest call, and reusing the honest suffix $v$ gives the honest digest.],
 ) <fig-merge>
 
 *The hash rule.* The specification chooses its hashes so that both cases are simple to bound. @tab-roles lists the calls.
 - $F$ and $H$ use BLAKE2s, but their only chaining value is the one after the block of the public seed, fixed before the adversary runs. The address and all input nodes are in the final block, so a final compression determines the call (`F_final_inj`, `H_final_inj`). There is nothing to merge.
-- The longer calls, $Tk$, $Tlen$, the digest stages and the keyed calls, use BLAKE2b. Its 512-bit chaining value makes every collision negligible: at most $(2 N_b^2 + N_b) \/ 2^512$ for $N_b$ compressions (`TChain.lean`).
+- The longer calls, $Tk$, $Tlen$, the digest stages and the keyed calls, use BLAKE2b. For either $T$ call, the chance of a collision, hitting an older input state or hitting any of three initial states is at most $(2 N_b^2 + 3 N_b) \/ 2^512$ for $N_b$ compressions (`TChain.lean`).
 - $G$ is the one exception. Its middle chaining value moves with the signed node and the counter, and its proof charges the benefit of a merge to the queries that formed the prefixes (@sec-icm-adds, item 1).
 The rule is a choice that keeps the proof simple. It does not show that a variable 256-bit chaining value would bring Bonsai below 160 bits: $G$ has one and keeps 160 bits.
 
@@ -1874,7 +1873,7 @@ The game sequence is the same. Five things are new.
 
 + *Why both blocks of $G$ fit one budget.* Call the first compression a _link_ and the second a _final_. Let $L$ and $F$ denote their expected fresh adversarial counts, including verification. Write $epsilon = 2^(-160)$, $delta = 2^(-256)$, $N$ for the number of target digests, $N_1$ for a bound on honest states with cached finals and $K$ for a bound on the distinct valid finals at any state.
 
-  First consider a link followed by a fresh final. Count the same trials in two ways. Each final tests at most one ordinary target plus one extra target per redundant link at its state. Each link merges with a previous one with probability at most $q delta$, and serves at most $K$ finals. Alternatively, count _all_ trials by their links. In units of $epsilon$ the two bounds are
+  The distinction in @fig-merge matters inside this estimate. A cached honest answer can already match, while a fresh final must still hit a digest. First consider a link followed by a fresh final. Count the same trials in two ways. Each final tests at most one ordinary target plus one extra target per redundant link at its state. Each link merges with a previous one with probability at most $q delta$, and serves at most $K$ finals. Alternatively, count _all_ trials by their links. In units of $epsilon$ the two bounds are
   $ F + K q delta L quad "and" quad K L. $
 
   A final may also come first. A fresh final returns some target with probability at most $N epsilon$, and at most $q$ later links can try to reach its state. This costs $b F$ units, where $b = N q delta$. A link reaching any honest state with an existing final costs at most $N_1 (delta / epsilon) L$ units.
@@ -1897,42 +1896,45 @@ It keeps the currency of @sec-finishes: every bound has the form $c dot q \/ 2^1
 
 *Step 2. Count the queries that can cause each event.* The proof gives each target event a copy of the last game with the targets fixed before the adversary starts. For a single eligible target a fresh answer hits with probability $2^(-160)$. The final block of $F$ or $H$ identifies the address and input, so this argument applies directly. For $G$ it applies to the whole class by the two counts in @sec-icm-adds. That class includes the nonfinal WOT block at count 64 and finals at count 66. In all three cases the bound is $2^(-160)$ times the expected number of eligible queries. The variant, byte count, final flag, initial state and address type identify the relevant classes before the answer arrives. The classes can overlap, and `weightsEv_le` bounds their combined weight.
 
-*Step 3: at most two tickets per compression.* Two classes give a compression a second ticket. A final compression of $F$ at a chain address or at a FORS leaf can hit the honest node there. Its input can also be a hidden value: a chain value below the signed digit, or an unrevealed FORS secret. This is the double luck of @sec-finishes. Take the honest leaf $y = F(x)$ with the secret $x$: a query at $x'$ wins if $x' = x$, because it guessed the hidden input, and if $F(x') = y$ with $x' != x$, because it collided. The proof charges such a compression once in each column of @fig-icm: a *planted* ticket and a *hidden* ticket. No compression holds more than two tickets. For regular keys a final of $D$ has the weight 2 of the prepared randomizers, and a final of $H$ can be both a collision and the preimage of a derived sibling, but these compressions have no hidden ticket. The seed block carries no ticket. Both blocks of $G$ carry one planted ticket each, accounting for the whole class in expectation. With $T$ and $a$ the planted and the hidden tickets of the last game, times $2^(-160)$:
-$ T + a <= 2 t, quad a <= t. $
-These two units are the two units of T9, one for the hits and one for the hidden inputs, now counted per compression. For regular keys they also cover what T9 needed its pair counting for: the weight 2 on a final of $D$ costs nothing, since the cap of two tickets holds anyway.
+*Step 3. Separate a target hit from a hidden guess.* For an honest FORS leaf $y = F(x)$, a query at $x'$ can succeed in two ways. It can guess $x$ or it can produce $y$ with $x' != x$. A chain step has the same two chances. Call the target hits and key guesses in @fig-icm the *planted* tickets. The *hidden* tickets are guesses of unrevealed FORS secrets or chain values below the signed digit.
 
-*Step 4. Test the count before the next query.* The two-ticket bound compares counts in the last game of T6. Yet the proof of a hidden guess counts queries in an ideal game. For example, the honest leaf $y = F(x)$ in the last game depends on the table at $x$. An adversary can try candidates and stop on seeing $y$. It may stop early precisely because it guessed $x$. Multiplying the expected number of tries in that game by $2^(-160)$ can therefore undercount success. The ideal game builds the leaf independently of the table at the secret. There the guessing bound holds, but the number of tries can change.
+For custody, each compression gets at most one planted ticket. One detail matters here. The test for a keyed BLAKE2b block allows any counter. A final of $T$ could pass this test if its input state were a keyed initial value. That state came from an earlier compression, so we include both keyed initial values alongside the initial value of $T$ in the 512-bit bound. This leaves the two classes disjoint. Write $P$ for the expected planted count times $epsilon = 2^(-160)$. We have $P <= t$.
 
-Write $epsilon = 2^(-160)$. For one hidden family let $I$ and $R$ count the recorded queries of its shape in the ideal and real twins. To test $I > j$, run the program until it asks for query $j+1$ of that shape. Return true *before answering it*, or false if the program finishes first. This gives the same test under either handler, even for adaptive queries. Only the first $j$ answers of this shape can have exposed a hidden guess. Thus the reverse comparison costs at most $j epsilon$ (`prefix_record`, `prEvent_rcW_tail`, `prEvent_rc_tail`):
+*Step 4. Hide both families in one game.* The adversary can stop trying candidates when it sees $y$. Success can therefore make its own query count smaller. The proof uses an ideal game in which the public leaf is independent of the secret until it opens. Each eligible query then tests a single hidden value. The address in the final block of $F$ selects either a FORS leaf or a chain step. Even if the adversary switches between them adaptively, the total number of tests on any run is at most $q$, verification included.
+
+To justify using that game, first obtain the FORS leaves as challenges. Feed them to the existing WOTS preparation passes and save the chain results. Signing reads those results and opens the chosen FORS secrets only on a successful signature. Neither setup nor signing issues a raw query of either hidden class. In the real version all three phases share one compression table. The proof recovers the public root, signatures and verification trace of T6 whenever the counter searches succeed. The joint bound on the two hidden events together is $epsilon q = t$ (`Joint.avg_hidden_le`). Custody can now add $P + t <= 2 t$ without comparing any counts between games.
+
+#pagebreak(weak: true)
+*Why regular keys still need a comparison.* A final of $D$ can carry weight two for the prepared randomizers. A final of $H$ can test both a collision and a derived sibling. Neither has a hidden ticket. Let $a$ be the expected number of queries of the two hidden classes in the last game times $epsilon$. Now $P + a <= 2 t$ (`weightsEv_le`). Using only $P <= 2 t$ and the joint hidden bound would cost three units. To stay near two, we need to know how much of the budget the adversary actually spends on hidden queries.
+
+For one hidden family let $I$ and $R$ count the recorded queries of its shape in the ideal and real twins. To test $I > j$, run the program until it asks for query $j+1$ of that shape. Return true *before answering it*, or false if the program finishes first. This gives the same test under either handler, even for adaptive queries. Only the first $j$ answers of this shape can have exposed a hidden guess. Thus the reverse comparison costs at most $j epsilon$ (`prefix_record`, `prEvent_rcW_tail`, `prEvent_rc_tail`):
 $ Pr[I > j] <= Pr[R > j] + j epsilon. $
-Sum over $0 <= j < q$. The left side gives the expected ideal count. The real count contributes to $a$ in Step 3, up to the exhausted searches for the chains. Scaling the two sums by $epsilon$, one for WOTS and one for FORS, gives the total extra cost
+Sum over $0 <= j < q$. The left side gives the expected ideal count. The real count contributes to $a$, up to the exhausted searches for the chains. Scaling the two sums by $epsilon$, one for WOTS and one for FORS, gives the total extra cost
 $ 2 epsilon^2 sum_(j=0)^(q-1) j = q (q - 1) epsilon^2 <= t^2. $
 This compares each ideal game directly with the same last game (`walkErr_le`, `openErr_le`). No bound on the number of queries of either shape is needed beyond the common budget $q$.
 
-*Step 5. One calculation for both profiles.* The exact coverage fractions of NUM2 give $s = 3\/32$ for custody keys and $5\/32$ for regular keys when rounded up in units of $1\/32$. Including the exhausted searches, the 512-bit chaining values of BLAKE2b, and the guess of $K$, the bound is
-$ "Adv" <= (2 + s) t + t^2 + (1/8192 + 1/512) t. $
-Both release constants are at least $5\/2$. Whenever $c t <= 1$, we have $t <= 2\/5$ and $t^2 <= (2\/5)t$. For regular keys this range still gives $q + 2^64 + q_s dot 2^96 + 1 <= 2^159$, as required for prepared randomizers. The two sums $2 + s + 2\/5$ leave exactly $1\/160$ in each release constant. This covers the two small fractions. Where $c t > 1$ the probability bound is automatic.
+*Step 5. Add the costs.* The exact coverage fractions of NUM2 round up to $3\/32$ for custody keys and $5\/32$ for regular keys. Exhaustion, the 512-bit events and the guess of $K$ together cost at most $t\/512$. The regular comparison also allows $t\/8192$ for exhausted searches. Thus
+$ "Adv"_("custody") <= (2 + 3/32 + 1/512) t <= (17/8) t, $
+$ "Adv"_("regular") <= (2 + 5/32 + 1/512 + 1/8192) t + t^2 <= (41/16) t. $
+For each profile we need the calculation only when $c t <= 1$. Then $q <= 2^160$. For regular keys we also have $t <= 2\/5$, so $t^2 <= (2\/5)t$ and $q + 2^64 + q_s dot 2^96 + 1 <= 2^159$, as required for prepared randomizers.
 
-*What remains.* Hiding both families in one game could remove the transfer for custody keys. This would require a proof that the joint experiment reproduces the last game, including the table reads during setup and the writes when FORS secrets open. The bounds below use the two existing games.
-
-#pagebreak(weak: true)
-#result("Theorem", "T10", [Bonsai in the ideal compression model], src: [`*_releaseC`, `Compression/Release.lean`])[
-  With BLAKE2s and BLAKE2b built from ideal compression functions as in RFC 7693, for every adversary of $q$ compression queries, the verification of its output included, and $q_s$ signing queries within the budget, each on fewer than $2^64$ bytes:
-  $ "Adv"^("eu-cma")(cal(A)) <= c dot q / 2^160, quad c_("custody") = 5/2 quad (approx 158.68 "bits"), quad c_("regular") = 41/16 quad (approx 158.64 "bits"), $
+#result("Theorem", "T10", [Bonsai in the ideal compression model], src: [`Compression/Release.lean`])[
+  With BLAKE2s and BLAKE2b built from ideal compression functions as in RFC 7693, for every adversary of $q$ compression queries, the verification of its output included, and $q_s$ signing queries on fewer than $2^64$ bytes each, the bounds for $q_s <= 2^28$ (custody) and $q_s <= 2^21$ (regular) are
+  $ "Adv"^("eu-cma")(cal(A)) <= c dot q / 2^160, quad c_("custody") = 17/8 quad (approx 158.91 "bits"), quad c_("regular") = 41/16 quad (approx 158.64 "bits"), $
   with no lower-order term.
 ][
   - *Goal.* A bound in a model that sees the iteration of BLAKE2, and checks the hash rule of the specification.
-  - *Intuition.* The game sequence of T6 at a random compression table. Each event of its last game is a lottery of one class of compressions, and one compression holds at most two tickets: a planted one and a hidden one. The hidden tickets are counted in an ideal game, and testing each count just before its next query limits the combined transfer to $t^2$.
-  - *Comparison.* T10 counts compressions. T9 counts whole calls. The linear T10 bound allows $2\/5$ for the transfer even though the cost per unit of $t$ is at most $t$. The release levels are about 0.23 bits below T9 for custody keys and 0.19 bits below for regular keys.
+  - *Intuition.* Custody spends one unit on targets and key guesses and one on hidden inputs. Regular keys share the same two units by comparing query counts across games.
+  - *Comparison.* T10 counts compressions and T9 counts whole calls. Custody reaches the same rounded level as T9. Regular keys lose about 0.19 bits.
   - *Caveat.* Classical and single-key, like T8 and T9.
 ][
-  `advantage_eq_avg` turns the compression advantage into an average of T6's advantage. `advantage_le_of_events` runs the key hops and bounds the last game by the sum of its events. `eventBounds` bounds each event against a lazily sampled compression function through its twin. `prefix_pair_le` sums the two transfer costs and `total_le` checks the shared arithmetic (`Numerics/IcmEvents.lean`). An adversary with $q = 0$ has advantage 0, since its output cannot be verified (`advantage_eq_zero`).
+  `advantage_le_of_events` and `eventBounds` use one event for both hidden guesses. `custodyBoundJoint` applies `Joint.avg_hidden_le`. The reviewed `custody_releaseC` at $5\/2$ follows by weakening. `regularBoundIcm` uses `hidden_separate`, `prefix_pair_le` and `total_le`. At $q = 0$ verification is impossible (`advantage_eq_zero`).
 ] <thm-icm>
 
 #page[
 #figure(
   icm-figure,
-  caption: [From T6 to the constant of T10. Left: each term of T6 with its weight in T7, as in @fig-finishes. The middle column identifies the compression queries charged for each event. For $G$ the tickets bound the expected total over links and finals together. Next: the tickets of one compression of that shape, in units of $2^(-160)$. A *planted* ticket pays for a target hit or a key guess. A *hidden* ticket wins if the input is a hidden value of the honest structure; it is counted in an ideal game (orange). Right: the units of $t = q \/ 2^160$ that T10 charges; the green box is one budget. Bottom: the constant of custody keys term by term, against T9. Regular keys in brackets.],
+  caption: [From T6 to T10. The middle columns give the eligible compressions and their tickets in units of $2^(-160)$. For $G$ these bound the expected total over links and finals. Custody bounds the planted and hidden columns separately. Regular keys (in brackets) need the combined cap of two in each row and pay for transferring the hidden counts. In the custody bars the white segment is coverage ($1\/8$ or $3\/32$) and gray is slack.],
 ) <fig-icm>
 ]
 

@@ -34,7 +34,7 @@ in `game3` and the term of the 512-bit chaining values. -/
 theorem avg_rootsColl_le (hA : A.QueryBound q qs) :
     avgEv mode A RootsCollEv ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 18 x = true then 1 else 0) +
-        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * nT q qs +
+        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * nT q qs +
           (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))) :=
   (avg_mono fun g => prEvent_rootsColl_le (hashesAt g) mode (stdAdv g A)).trans
     (hop_roots_closed mode A hA)
@@ -44,7 +44,7 @@ nodes in `game3` and the term of the 512-bit chaining values. -/
 theorem avg_otsKeyColl_le (hA : A.QueryBound q qs) :
     avgEv mode A OtsKeyCollEv ≤
       1 / 2 ^ 160 * g3CountW mode A (fun x => if tShape 53 x = true then 1 else 0) +
-        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((1 : ℕ) * (1 / 2 ^ 512) * nT q qs +
+        ((nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) + ((3 : ℕ) * (1 / 2 ^ 512) * nT q qs +
           (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))) :=
   (avg_mono fun g => prEvent_otsKeyColl_le (hashesAt g) mode (stdAdv g A)).trans
     (hop_otsKey_closed mode A hA)

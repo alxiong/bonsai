@@ -72,7 +72,7 @@ theorem direct_memoX (cls : Point → Bool) (tr : Array Scheme.Query) (S : Node)
   dsimp only
   split
   · exact direct.pure' _
-  · exact direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S) p trivial
+  · exact direct.hkX (fun p _ => direct_hashesX p) S sec sib (okRoles_true S).toPublicRoles p trivial
 
 theorem direct_rootM (cls : Point → Bool) (mode : Mode) (a : PFirst) :
     IsQueryBoundP (rootM cls mode a) (isDirect · = true) 0 :=

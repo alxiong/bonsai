@@ -42,14 +42,13 @@ structure EventBounds where
   leaf : ℝ≥0∞
   chain : ℝ≥0∞
   digit : ℝ≥0∞
-  hiddenChain : ℝ≥0∞
-  unrevealed : ℝ≥0∞
+  hidden : ℝ≥0∞
   exhausted : ℝ≥0∞
 
 /-- The sum of the bounds. -/
 noncomputable def EventBounds.total (ε : EventBounds) : ℝ≥0∞ :=
   ε.key + ε.seedPrf + (ε.covered + ε.tree + ε.sibling + ε.roots + ε.otsKey + ε.leaf + ε.chain +
-    ε.digit + ε.hiddenChain + ε.unrevealed + ε.exhausted)
+    ε.digit + ε.hidden + ε.exhausted)
 
 /-- The average probability of an event of `game3` against the adversary of T6 at the hash
 family of a uniform table. -/
@@ -91,14 +90,8 @@ structure Events (mode : Mode) (A : Security.Compression.Adversary) (ε : EventB
   /-- The collisions of the digit hash at a node other than the honest node. -/
   digit : avgEv mode A (fun H mode o => DigitCollNEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ≤
     ε.digit
-  /-- The hidden chain values. -/
-  hiddenChain :
-    avgEv mode A (fun H mode o => HiddenChainEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ≤
-      ε.hiddenChain
-  /-- The unrevealed FORS secrets. -/
-  unrevealed :
-    avgEv mode A (fun H mode o => UnrevealedEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ≤
-      ε.unrevealed
+  /-- A hidden chain value or an unopened FORS secret. -/
+  hidden : avgEv mode A HiddenEv ≤ ε.hidden
   /-- The exhausted counter searches. -/
   exhausted : avgEv mode A AnyExhaustedEv ≤ ε.exhausted
 
@@ -141,7 +134,7 @@ theorem advantage_le_of_events {mode : Mode} {A : Security.Compression.Adversary
     Security.Compression.advantage mode A ≤ ε.total := by
   have h3 : avg (fun g => Pr{let o ← game3 (hashesAt g) mode (stdAdv g A)}[o.win = true]) ≤
       ε.covered + ε.tree + ε.sibling + ε.roots + ε.otsKey + ε.leaf + ε.chain + ε.digit +
-        ε.hiddenChain + ε.unrevealed + ε.exhausted := by
+        ε.hidden + ε.exhausted := by
     refine (avg_mono fun g => prEvent_game3_le_unionN (hashesAt g) mode (stdAdv g A)).trans ?_
     simp only [avg_add]
     gcongr
@@ -153,15 +146,14 @@ theorem advantage_le_of_events {mode : Mode} {A : Security.Compression.Adversary
     · exact h.leaf
     · exact h.chain
     · exact h.digit
-    · exact h.hiddenChain
-    · exact h.unrevealed
+    · exact h.hidden
     · exact h.exhausted
   refine (advantage_le_game3 h.key h.seedPrf).trans ?_
   rw [EventBounds.total]
   calc avg (fun g => Pr{let o ← game3 (hashesAt g) mode (stdAdv g A)}[o.win = true]) +
         ε.seedPrf + ε.key
       ≤ (ε.covered + ε.tree + ε.sibling + ε.roots + ε.otsKey + ε.leaf + ε.chain + ε.digit +
-          ε.hiddenChain + ε.unrevealed + ε.exhausted) + ε.seedPrf + ε.key := by gcongr
+          ε.hidden + ε.exhausted) + ε.seedPrf + ε.key := by gcongr
     _ = _ := by ring
 
 end BonsaiProof.Compression

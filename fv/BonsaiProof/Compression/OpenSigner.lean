@@ -35,19 +35,25 @@ theorem map_cells_detailTailO {m n : Type → Type} [Monad m] [Monad n] [LawfulM
     F (Cells.detailTail H C sk rc R D) = Cells.detailTail (H.map F) (C.map F) sk rc R D := by
   natural [Cells.detailTail]
 
+/-- Keep the chain reader and supply FORS reads by address. During preparation and
+the success test the secret reader can be a dummy. -/
+def withFors {m : Type → Type} [Monad m] (chain : Position → ℕ → ℕ → m Node)
+    (leaf fs : Address → Node) : Cells m where
+  chainValue := chain
+  forsSecret p x := pure (fs (p.forsNode 0 x))
+  forsLeaf p x := pure (leaf (p.forsNode 0 x))
+
 /-- The cells of the signer of the twin: the chain values by honest hash queries, the FORS leaves
 `leaf` and the FORS secrets `fs` by the address of the leaf. -/
 noncomputable def cellsOX (mode : Mode) (S : Node) (sec : Address → Node)
-    (sib : Address → Vector UInt8 64) (leaf fs : Address → Node) : Cells (OracleComp xSpec) where
-  chainValue := otsChainValue (hkX S sec sib) (seeds0 mode S)
-  forsSecret p x := pure (fs (p.forsNode 0 x))
-  forsLeaf p x := pure (leaf (p.forsNode 0 x))
+    (sib : Address → Vector UInt8 64) (leaf fs : Address → Node) : Cells (OracleComp xSpec) :=
+  withFors (otsChainValue (hkX S sec sib) (seeds0 mode S)) leaf fs
 
 theorem cellsOX_map (g : Table) (mode : Mode) (S : Node) (sec : Address → Node)
     (sib : Address → Vector UInt8 64) (leaf fs : Address → Node) :
     (cellsOX mode S sec sib leaf fs).map (simulateQ' (evalAt g)) =
       (cellsO (hashesAt g) mode S sec sib leaf fs).map (MonadHom.pure ProbComp) := by
-  simp only [Cells.map, cellsOX, cellsO, Cells.mk.injEq]
+  simp only [Cells.map, cellsOX, withFors, cellsO, Cells.mk.injEq]
   refine ⟨funext fun p => funext fun i => funext fun t => ?_, rfl, rfl⟩
   rw [← simulateQ'_apply, map_otsChainValue, hkX_map, lifted, ← map_otsChainValue]
 
@@ -109,28 +115,34 @@ theorem evalS_searchX (g : Table) (mode : Mode) (S : Node) (pk : PublicKey) (M :
 noncomputable def openN (k : ℕ) : OracleComp xoSpec (Option Node) :=
   if h : k < leafAddrs.length then liftM (xoSpec.query (.inr (.inr ⟨k, h⟩))) else pure none
 
-/-- **Signing after the randomizer, in the twin**: `tailO` of T6. It signs with the zero node
-for every FORS secret; if that succeeds, it opens the eighteen leaves that the digest selects and
-signs with the opened secrets. -/
-noncomputable def tailOX (mode : Mode) (S : Node) (sec : Address → Node)
-    (sib : Address → Vector UInt8 64) (leaf : Address → Node) (root : Node) (M : Bytes)
+/-- The two signers differ only in the implementation of the signing tail. -/
+abbrev ComputeTail := (Address → Node) → Node → Vector UInt8 64 → OracleComp xSpec (Option Bytes)
+
+/-- Test success with dummy secrets before opening any of the selected leaves. -/
+noncomputable def tailFrom (compute : ComputeTail) (S root : Node) (M : Bytes)
     (R : Node) : OracleComp xoSpec (Option Bytes) := do
   let D ← liftO (messageDigest hashesX R ⟨S, root⟩ M)
-  let d₀ ← liftO (tailCX mode S sec sib leaf (fun _ => zeroNode) root R D)
+  let d₀ ← liftO (compute (fun _ => zeroNode) R D)
   if d₀.isSome then do
     let zs ← (openAddrs D).mapM fun A => openN (leafAddrs.idxOf A)
-    liftO (tailCX mode S sec sib leaf (fsOf ((openAddrs D).zip zs)) root R D)
+    liftO (compute (fsOf ((openAddrs D).zip zs)) R D)
   else pure none
 
-/-- **The signer of the twin**: `sgnO` of T6 over the oracles of the twin. -/
-noncomputable def sgnOX (mode : Mode) (S : Node) (sec : Address → Node)
-    (sib : Address → Vector UInt8 64) (leaf : Address → Node) (root : Node) (M : Bytes) :
+noncomputable def signFrom (compute : ComputeTail) (mode : Mode) (S root : Node) (M : Bytes) :
     StateT prfSpec.QueryCache (OracleComp xoSpec) (Option Bytes) :=
   StateT.mk fun c => do
     let w ← liftO ((searchX mode S ⟨S, root⟩ M).run c)
     match w.1 with
     | none => pure (none, w.2)
-    | some rR => (fun a => (a, w.2)) <$> tailOX mode S sec sib leaf root M rR.2
+    | some rR => (fun a => (a, w.2)) <$> tailFrom compute S root M rR.2
+
+noncomputable abbrev tailOX (mode : Mode) (S : Node) (sec : Address → Node)
+    (sib : Address → Vector UInt8 64) (leaf : Address → Node) (root : Node) :=
+  tailFrom (fun fs => tailCX mode S sec sib leaf fs root) S root
+
+noncomputable def sgnOX (mode : Mode) (S : Node) (sec : Address → Node)
+    (sib : Address → Vector UInt8 64) (leaf : Address → Node) (root : Node) :=
+  signFrom (fun fs => tailCX mode S sec sib leaf fs root) mode S root
 
 section Under
 
@@ -150,7 +162,7 @@ theorem simulateQ_tailOX (mode : Mode) (S : Node) (sec : Address → Node)
           (openAddrs (digest (hashesAt g) R ⟨S, Itsr.rootOf (hashesAt g) mode S sec sib⟩ M)).mapM
             fun A => simulateQ Hd (openN (leafAddrs.idxOf A))
       else pure none := by
-  simp only [tailOX, simulateQ_bind, hlift, simulateQ_evalAt_digestX, simulateQ_evalAt_tailCX,
+  simp only [tailOX, tailFrom, simulateQ_bind, hlift, simulateQ_evalAt_digestX, simulateQ_evalAt_tailCX,
     MonadHom.mmap_pure, pure_bind]
   unfold tailC
   split_ifs with h
@@ -169,13 +181,13 @@ theorem simulateQ_sgnOX_run (mode : Mode) (S : Node) (sec : Address → Node)
         | none => pure (none, w.2)
         | some rR => (fun a => (a, w.2)) <$>
             simulateQ Hd (tailOX mode S sec sib leaf (Itsr.rootOf (hashesAt g) mode S sec sib) M rR.2) := by
-  rw [sgnOX, StateT.run_mk, simulateQ_bind, hlift, ← StateT.run_mapHom]
+  rw [sgnOX, signFrom, StateT.run_mk, simulateQ_bind, hlift, ← StateT.run_mapHom]
   change Lf ((evalS g _ (searchX mode S _ M)).run c) >>= _ = _
   rw [evalS_searchX]
   refine bind_congr fun w => ?_
   rcases w with ⟨_ | rR, c'⟩
   · simp
-  · simp
+  · simp [tailOX]
 
 end Under
 

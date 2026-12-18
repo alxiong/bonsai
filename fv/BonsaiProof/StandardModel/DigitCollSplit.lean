@@ -105,6 +105,11 @@ theorem wotsForgeEv_cases {H : Hashes Id} {mode : Mode} {o : Outcome3} (h : Wots
   · exact .inr (.inl ⟨hwin, σ, hσ, ℓ, h⟩)
   · exact .inr (.inr ⟨hwin, σ, hσ, h⟩)
 
+/-- The two hidden-input events on keys without an exhausted search. Keeping
+their union intact allows a single experiment to bound both. -/
+def HiddenEv (H : Hashes Id) (mode : Mode) (o : Outcome3) : Prop :=
+  (HiddenChainEv H mode o ∨ UnrevealedEv H mode o) ∧ ¬ AnyExhaustedEv H mode o
+
 /-- **The split of a win, event by event, with the digit-hash collisions at another node.**
 Every winning outcome of `game3` shows a covered digest, a collision of H, T or F at a FORS
 leaf, the preimage of a derived sibling, or, on a key without an exhausted counter search, a
@@ -117,13 +122,12 @@ theorem win_unionN (H : Hashes Id) (mode : Mode) (A : Adversary) (o : Outcome3)
       OtsKeyCollEv H mode o ∨ LeafCollEv H mode o ∨
       (ChainCollEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨
       (DigitCollNEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨
-      (HiddenChainEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨
-      (UnrevealedEv H mode o ∧ ¬ AnyExhaustedEv H mode o) ∨ AnyExhaustedEv H mode o := by
+      HiddenEv H mode o ∨ AnyExhaustedEv H mode o := by
   by_cases hany : AnyExhaustedEv H mode o
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hany)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hany))))))))
   rcases win_splitW H mode A o ho hwin with h | h | h | h | h | h | h | h | h
   · exact .inl h
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, hany⟩)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inr h, hany⟩))))))))
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inl h)))
@@ -132,11 +136,11 @@ theorem win_unionN (H : Hashes Id) (mode : Mode) (A : Adversary) (o : Outcome3)
   · rcases wotsForgeEv_cases h with h | h | h
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, hany⟩))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, hany⟩)))))))
-    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨h, hany⟩))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨.inl h, hany⟩))))))))
   · exact absurd (anyExhausted_of_exhausted h) hany
 
 /-- **The split of G3, event by event, with the digit-hash collisions at another node.** The
-probability that the adversary wins `game3` is at most the sum of the probabilities of the eleven
+probability that the adversary wins `game3` is at most the sum of the probabilities of the ten
 events of `win_unionN`. -/
 theorem prEvent_game3_le_unionN (H : Hashes Id) (mode : Mode) (A : Adversary) :
     Pr{let o ← game3 H mode A}[o.win = true] ≤
@@ -148,8 +152,7 @@ theorem prEvent_game3_le_unionN (H : Hashes Id) (mode : Mode) (A : Adversary) :
         Pr{let o ← game3 H mode A}[LeafCollEv H mode o] +
         Pr{let o ← game3 H mode A}[ChainCollEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
         Pr{let o ← game3 H mode A}[DigitCollNEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
-        Pr{let o ← game3 H mode A}[HiddenChainEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
-        Pr{let o ← game3 H mode A}[UnrevealedEv H mode o ∧ ¬ AnyExhaustedEv H mode o] +
+        Pr{let o ← game3 H mode A}[HiddenEv H mode o] +
         Pr{let o ← game3 H mode A}[AnyExhaustedEv H mode o] := by
   let mx := game3 H mode A
   refine (prEvent_mono_of_support mx _ _ fun o ho hwin => win_unionN H mode A o ho hwin).trans ?_
@@ -158,6 +161,6 @@ theorem prEvent_game3_le_unionN (H : Hashes Id) (mode : Mode) (A : Adversary) :
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
   refine prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl ?_)
-  exact prEvent_or_le_add mx _ _ le_rfl (prEvent_or_le_add mx _ _ le_rfl le_rfl)
+  exact prEvent_or_le_add mx _ _ le_rfl le_rfl
 
 end BonsaiProof.StandardModel

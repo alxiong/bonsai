@@ -131,7 +131,7 @@ theorem Natural.fst_run_logging {α : Type}
 end Logging
 
 theorem okRoles_true (S : Node) : OkRoles (fun _ => True) S :=
-  ⟨fun _ _ _ => trivial, fun _ _ _ => trivial, fun _ _ _ => trivial, fun _ _ => trivial⟩
+  ⟨⟨fun _ _ _ => trivial, fun _ _ _ => trivial, fun _ _ => trivial⟩, fun _ _ _ => trivial⟩
 
 /-! ## The lazy runs -/
 

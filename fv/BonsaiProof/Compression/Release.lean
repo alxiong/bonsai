@@ -7,7 +7,7 @@ import BonsaiProof.Compression.DigitCollWin
 import BonsaiProof.Compression.EventTargets
 import BonsaiProof.Compression.ChainColl
 import BonsaiProof.Compression.OneFinalEvents
-import BonsaiProof.Compression.OpenBad
+import BonsaiProof.Compression.JointHop
 import BonsaiProof.Compression.WalkCount
 import BonsaiProof.Numerics.IcmEvents
 
@@ -21,30 +21,33 @@ table and against a lazily sampled compression function, by `2^-160` times the e
 compression queries of a class. This file adds the bounds up.
 
 **The accounting.** Write `t = q / 2^160`. A query can supply a target value and guess
-a hidden input. Their combined weight is at most two. For each hidden family, testing
+a hidden input. In custody, targets cost at most one per query. The joint game
+charges both hidden families at most once per query on its own run.
+
+Regular keys can give two targets to one query. For each hidden family, testing
 whether there are more than `j` queries of its shape needs only the first `j` answers of
 that shape. The two transfers together cost at most `q (q − 1) / 2^320 ≤ t²`.
 The WOTS comparison also pays `t · exhAvg ≤ t / 8192`.
 
 The dyadic upper bounds on the exact NUM2 fractions contribute `3t/32` for custody
 or `5t/32` for regular. The two other remainders cost at most `t/1024` each.
-For either release, `c t ≤ 1` implies `t ≤ 2/5`, enough for the regular log bound
+For the regular bound, `c t ≤ 1` implies `t ≤ 2/5`, enough for the regular log bound
 and for charging `t² ≤ 2t/5`. The case `q = 0` uses `advantage_eq_zero`.
 
 - `udShape_iff`, `secShape_iff`, `fShape_iff`: the classes of F by the address of the block.
-- `wEv`, `weightsEv_le`: **the weights at one query**, at most 2, and at most 1 for the hidden
-  classes.
+- `wEv`, `weightsEv_le`: the target weights and the optional extra unit at a hidden shape.
 - `g3CountW_le_mul`: a weighted count of `game3` is at most the largest weight times `q`.
 - `pErr`, `iErr`, `tErr`, `kErr`: the terms of the 512-bit chaining values of the hops. The
   digit hash uses its own class budget.
 - `etaIcm_le`: the lower-order terms.
-- `cost_range`, `cost_range_nat`: the common range where `c t ≤ 1`.
+- `cost_range`, `cost_range_nat`: the regular range where `c t ≤ 1`.
 - `eventBounds`, `events_of`: **every event of `game3` in the compression model**, with its
   bound.
 - `advantage_le_eventSum`: **the sum**, from a bound of the covered digest.
 - `advantage_le_custody`, `advantage_le_regular`: the two key modes.
-- `custodyBoundIcm`, `regularBoundIcm`: **the release statements `CustodyBoundC` at `c = 5/2`
-  and `RegularBoundC` at `c = 41/16`, with `c₀ = 0` and the lower-order term 0.**
+- `custodyBoundIcm`, `regularBoundIcm`: the reviewed statements `CustodyBoundC` at `c = 5/2`
+  and `RegularBoundC` at `c = 41/16`, with `c₀ = 0` and the lower-order term 0.
+- `custodyBoundJoint`: the stronger custody statement at `c = 17/8`.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -111,30 +114,35 @@ theorem tShape_dFinal_disjoint (y : Input UInt64) :
     absurd (counter_inj_small (by norm_num [tlT]) (by norm_num [tlT]) e) (by norm_num [tlT])
   simp only [dFinal, tShape, Bool.and_eq_true, decide_eq_true_eq, Bool.and_eq_false_iff,
     decide_eq_false_iff_not]
-  refine ⟨fun h => ⟨.inr ?_, .inr ?_⟩, fun h => .inr ?_⟩
+  refine ⟨fun h => ⟨.inl (.inr ?_), .inl (.inr ?_)⟩, fun h => .inl (.inr ?_)⟩
   · rw [h.1.2]; exact h1
   · rw [h.1.2]; exact h2
-  · rw [h.2]; exact h3
+  · rw [h.1.2]; exact h3
 
-/-- The weight of a query in the event route: one for each target class, with the weight `wD` on
-the finals of D, and one more for each class of hidden inputs, F at a chain address and F at a
-FORS leaf. -/
-noncomputable def wEv (mode : Mode) (wD : ℕ) (x : Security.Compression.Query) : ℕ :=
+/-- Outside the bad event of T, the last chain state cannot be a keyed IV. -/
+theorem keyShape_of_tShape {n : ℕ} {y : Input UInt64} (ht : tShape n (.blake2b y) = true) :
+    keyShape (.blake2b y) = false := by
+  simp only [keyShape, decide_eq_false_iff_not]
+  rintro ⟨r, _, hr, _⟩
+  simp only [tShape, Bool.and_eq_true, decide_eq_true_eq] at ht
+  apply ht.2
+  rw [hr]
+  cases r <;> simp [keyIVs]
+
+/-- Target weights with an optional extra unit on the two hidden shapes.
+Custody uses only targets here. Regular uses the extra unit to transfer counts. -/
+noncomputable def wEv (mode : Mode) (wD extra : ℕ) (x : Security.Compression.Query) : ℕ :=
   (if secShape x = true then 1 else 0) + (if keyShape x = true then 1 else 0) +
-    wD * (if dFinal x = true then 1 else 0) + 2 * (if fShape x = true then 1 else 0) +
+    wD * (if dFinal x = true then 1 else 0) + (1 + extra) * (if fShape x = true then 1 else 0) +
     (if hShape x = true then 1 else 0) + (if sibShape mode x = true then 1 else 0) +
     (if tShape 18 x = true then 1 else 0) + (if tShape 53 x = true then 1 else 0) +
-    2 * (if udShape chainK x = true then 1 else 0) + (if gShape x = true then 1 else 0)
+    (1 + extra) * (if udShape chainK x = true then 1 else 0) + (if gShape x = true then 1 else 0)
 
-/-- **The weights at one query.** For a weight of at most 2 on the finals of D, the classes of
-one query have at most the weight 2 together, and the two classes of hidden inputs at most the
-weight 1. The classes of F are told apart by the type of the address, those of BLAKE2s by the
-counter (106 for F, 126 for H and the siblings, 66 for G); of BLAKE2b, a final of D is no key
-block of SK.prf (`keyShape_of_dFinal`) and no final of T, and the two classes of T have
-different counters. -/
-theorem weightsEv_le (mode : Mode) {wD : ℕ} (hwD : wD ≤ 2) (x : Security.Compression.Query) :
-    wEv mode wD x ≤ 2 ∧
-      (if udShape chainK x = true then 1 else 0) + (if fShape x = true then 1 else 0) ≤ 1 := by
+/-- Every custody target has weight at most one. For regular keys D and
+the sibling addresses can carry two targets. Neither can be a hidden input. -/
+theorem weightsEv_le (mode : Mode) {wD extra : ℕ} (hwD : wD ≤ 1 + extra)
+    (hm : mode = .custody ∨ 1 ≤ extra) (x : Security.Compression.Query) :
+    wEv mode wD extra x ≤ 1 + extra := by
   cases x with
   | blake2b y =>
     obtain ⟨hd, ht⟩ := tShape_dFinal_disjoint y
@@ -145,10 +153,13 @@ theorem weightsEv_le (mode : Mode) {wD : ℕ} (hwD : wD ≤ 2) (x : Security.Com
     · simp only [h1, (hd h1).1, (hd h1).2, keyShape_of_dFinal h1, ↓reduceIte, Bool.false_eq_true]
       omega
     · by_cases h2 : tShape 18 (.blake2b y) = true
-      · simp only [h1, h2, ht h2, ↓reduceIte, Bool.false_eq_true]
-        split_ifs <;> omega
-      · simp only [h1, h2, ↓reduceIte, Bool.false_eq_true]
-        split_ifs <;> omega
+      · simp only [h1, h2, ht h2, keyShape_of_tShape h2, ↓reduceIte, Bool.false_eq_true]
+        omega
+      · by_cases h3 : tShape 53 (.blake2b y) = true
+        · simp only [h1, h2, h3, keyShape_of_tShape h3, ↓reduceIte, Bool.false_eq_true]
+          omega
+        · simp only [h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
+          split_ifs <;> omega
   | blake2s y =>
     have hk : keyShape (.blake2s y) = false := rfl
     have hd : dFinal (.blake2s y) = false := rfl
@@ -167,7 +178,7 @@ theorem weightsEv_le (mode : Mode) {wD : ℕ} (hwD : wD ≤ 2) (x : Security.Com
       · obtain ⟨A, X, hm⟩ := hm
         simp only [udShape_iff hf hc hm, secShape_iff hf hc hm, fShape_iff hf hc hm, chainK,
           IsSecretAddr, Bool.false_eq_true, ↓reduceIte, mul_zero, add_zero]
-        cases A.type <;> simp only [reduceCtorEq, or_self, or_true, true_or, ↓reduceIte] <;>
+        cases A.type <;> simp only [reduceCtorEq, or_self, or_true, true_or, ↓reduceIte, mul_one, mul_zero] <;>
           omega
       · have hn : ∀ K : Address → Prop, udShape K (.blake2s y) = false := fun K => by
           rw [udShape]
@@ -203,9 +214,17 @@ theorem weightsEv_le (mode : Mode) {wD : ℕ} (hwD : wD ≤ 2) (x : Security.Com
         simp only [hH, hS, Bool.false_eq_true, ↓reduceIte, zero_add]
         split_ifs <;> omega
       · by_cases hf : y.f = true
-        · simp only [gShape, hf, hg, decide_false, Bool.not_true, Bool.false_and, Bool.true_and,
+        · have hsib : sibShape mode (.blake2s y) = false ∨ 1 ≤ extra := by
+            rcases hm with rfl | h
+            · left
+              simp [sibShape, sibAddrs]
+            · exact .inr h
+          simp only [gShape, hf, hg, decide_false, Bool.not_true, Bool.false_and, Bool.true_and,
             Bool.or_self, Bool.false_eq_true, ↓reduceIte, add_zero]
-          split_ifs <;> omega
+          rcases hsib with hs | hs
+          · simp only [hs, Bool.false_eq_true, ↓reduceIte, add_zero]
+            split_ifs <;> omega
+          · split_ifs <;> omega
         · have hH : hShape (.blake2s y) = false := by simp [hShape, hf]
           have hS : sibShape mode (.blake2s y) = false := by simp [sibShape, hf]
           simp only [hH, hS, Bool.false_eq_true, ↓reduceIte, zero_add]
@@ -243,7 +262,7 @@ noncomputable def iErr (q qs : ℕ) : ℝ≥0∞ :=
 /-- The term of the 512-bit chaining values of T, for T over 18 and over 53 nodes each. -/
 noncomputable def tErr (q qs : ℕ) : ℝ≥0∞ :=
   (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512) +
-    ((1 : ℕ) * (1 / 2 ^ 512) * nT q qs + (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))
+    ((3 : ℕ) * (1 / 2 ^ 512) * nT q qs + (nT q qs * nT q qs : ℕ) * (1 / 2 ^ 512))
 
 /-- The part of the bound of the hop for `K` that does not grow with `q` alone. -/
 noncomputable def kErr (q qs : ℕ) : ℝ≥0∞ :=
@@ -365,9 +384,9 @@ theorem eta_le {q qs : ℕ} (hqs : qs ≤ 2 ^ 28) {E : ℝ≥0∞} (hE : E ≤ 1
     have h3 := hk.trans (Nat.le_mul_self N)
     rw [sq]
     omega
-  have n5 : nT q qs * nT q qs + nT q qs + nT q qs * nT q qs ≤ 3 * N ^ 2 := by
+  have n5 : nT q qs * nT q qs + 3 * nT q qs + nT q qs * nT q qs ≤ 3 * N ^ 2 := by
     have h2 := Nat.mul_le_mul hn hn
-    have h3 := hn.trans (Nat.le_mul_self N)
+    have h3 := Nat.mul_le_mul (show 3 ≤ N by omega) hn
     rw [sq]
     omega
   have hp : pErr q qs ≤ ((2 * N ^ 2 + 4 * N ^ 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512) := by
@@ -389,7 +408,7 @@ theorem eta_le {q qs : ℕ} (hqs : qs ≤ 2 ^ 28) {E : ℝ≥0∞} (hE : E ≤ 1
     rw [iErr, ← mul_one_div]
     exact mul_le_mul_left (Nat.cast_le.2 n4) _
   have hT : tErr q qs ≤ ((3 * N ^ 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512) := by
-    have e : tErr q qs = ((nT q qs * nT q qs + nT q qs + nT q qs * nT q qs : ℕ) : ℝ≥0∞) *
+    have e : tErr q qs = ((nT q qs * nT q qs + 3 * nT q qs + nT q qs * nT q qs : ℕ) : ℝ≥0∞) *
         (1 / 2 ^ 512) := by
       rw [tErr]
       push_cast
@@ -427,7 +446,7 @@ variable (mode : Mode) {A : Security.Compression.Adversary} {q qs : ℕ}
 
 /-- **The bounds of the fields of `Events`**, for an adversary of cost `q` with `qs` signing
 queries, with the bound `Cov` of the covered digest. -/
-noncomputable def eventBounds (A : Security.Compression.Adversary) (q qs : ℕ) (Cov : ℝ≥0∞) :
+noncomputable def eventBounds (A : Security.Compression.Adversary) (q qs : ℕ) (Cov Y : ℝ≥0∞) :
     EventBounds where
   key := keyErr (33 + kN q qs) (33 + kN q qs)
   seedPrf := 1 / 2 ^ 160 * classCount secShape (game2P mode A) + prfErr mode A (kN q qs) (kN q qs)
@@ -439,14 +458,14 @@ noncomputable def eventBounds (A : Security.Compression.Adversary) (q qs : ℕ) 
   leaf := 1 / 2 ^ 160 * g3CountW mode A 𝟙fShape
   chain := 1 / 2 ^ 160 * g3CountW mode A 𝟙(udShape chainK)
   digit := 1 / 2 ^ 160 * g3CountW mode A 𝟙gShape
-  hiddenChain := walkErr mode A
-  unrevealed := openErr mode A
+  hidden := Y
   exhausted := 1 / 2 ^ 173
 
 /-- **Every field of `Events`** with the bounds `eventBounds`, from a bound of the covered
 digest. -/
-theorem events_of (hq : q ≤ 2 ^ 160) (hA : A.QueryBound q qs) {Cov : ℝ≥0∞} (hcov : avgEv mode A CoveredEv ≤ Cov) :
-    Events mode A (eventBounds mode A q qs Cov) where
+theorem events_of (hq : q ≤ 2 ^ 160) (hA : A.QueryBound q qs)
+    {Cov Y : ℝ≥0∞} (hcov : avgEv mode A CoveredEv ≤ Cov) (hY : avgEv mode A HiddenEv ≤ Y) :
+    Events mode A (eventBounds mode A q qs Cov Y) where
   key := hop_key_closed hA
   seedPrf := hop_seed_prf hA mode
   covered := hcov
@@ -457,8 +476,7 @@ theorem events_of (hq : q ≤ 2 ^ 160) (hA : A.QueryBound q qs) {Cov : ℝ≥0�
   leaf := avg_leafColl_le mode A hA
   chain := avg_chainColl_le mode A hA
   digit := avg_digitColl_le mode A hA hq
-  hiddenChain := avg_hiddenChain_le mode A
-  unrevealed := avg_unrevealed_le mode A
+  hidden := hY
   exhausted := avg_anyExhausted_le mode A
 
 /-- `1/512 = 1/2^10 + 1/2^10`. -/
@@ -473,19 +491,23 @@ theorem coe_inv_8192 : ((1 / 8192 : ℝ≥0) : ℝ≥0∞) = 1 / 2 ^ 13 := by
   rw [ENNReal.coe_div (by norm_num)]
   norm_num
 
-/-- Sum the event bounds, charging the two prefix sums once. -/
+/-- Sum the common terms. The last inequality combines the target count,
+the hidden-input bound and the remaining terms for the chosen profile. -/
 theorem advantage_le_eventSum (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28) (hq1 : 1 ≤ q)
-    {c sc : ℝ≥0} (hc : 5 / 2 ≤ c)
-    (hcs : 2 + 2 / 5 + 1 / 8192 + (sc + 1 / 512) ≤ c)
-    (ht : (c : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) ≤ 1) {wD : ℕ} (hwD : wD ≤ 2)
+    (hq : q ≤ 2 ^ 160) {c sc : ℝ≥0} {wD extra : ℕ}
+    (hwD : wD ≤ 1 + extra) (hm : mode = .custody ∨ 1 ≤ extra)
+    {Y : ℝ≥0∞} (hY : avgEv mode A HiddenEv ≤ Y)
     {Rc : ℝ≥0∞} (hRc : Rc ≤ sc * ((q : ℝ≥0∞) * (1 / 2 ^ 160)))
     (hcov : avgEv mode A CoveredEv ≤
-      wD * (1 / 2 ^ 160 * g3CountW mode A 𝟙dFinal) + Rc + iErr q qs) :
+      wD * (1 / 2 ^ 160 * g3CountW mode A 𝟙dFinal) + Rc + iErr q qs)
+    (finish : let t : ℝ≥0∞ := q * (1 / 2 ^ 160)
+              let a := 1 / 2 ^ 160 * g3CountW mode A 𝟙(udShape chainK) +
+                1 / 2 ^ 160 * g3CountW mode A 𝟙fShape
+              ∀ T R : ℝ≥0∞, T + extra * a ≤ (1 + extra : ℝ≥0∞) * t →
+                R ≤ ((sc + 1 / 512 : ℝ≥0) : ℝ≥0∞) * t → T + Y + R ≤ c * t) :
     Security.Compression.advantage mode A ≤ c * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) := by
-  have ht' := cost_range hc ht
-  have hq : q ≤ 2 ^ 160 := by have := cost_range_nat ht'; omega
   set t : ℝ≥0∞ := (q : ℝ≥0∞) * (1 / 2 ^ 160) with ht_def
-  refine (advantage_le_of_events (events_of mode hq hA hcov)).trans ?_
+  refine (advantage_le_of_events (events_of mode hq hA hcov hY)).trans ?_
   -- The counts of the classes in `game3`, times `2^-160`.
   set Gs := 1 / 2 ^ 160 * g3CountW mode A 𝟙secShape
   set Gk := 1 / 2 ^ 160 * g3CountW mode A 𝟙keyShape
@@ -504,60 +526,78 @@ theorem advantage_le_eventSum (hA : A.QueryBound q qs) (hqs : qs ≤ 2 ^ 28) (hq
       (add_le_add (mul_le_mul_right (classCount_game2P_le mode A keyShape) _) le_rfl)
   -- The sum as targets, hidden inputs and rest.
   have hsplit : (eventBounds mode A q qs
-        (wD * Gd + Rc + iErr q qs)).total ≤
-      (Gs + Gk + wD * Gd + Gf + Gh + Gb + Gr + Go + Gc + Gg) + (walkErr mode A + openErr mode A) +
+        (wD * Gd + Rc + iErr q qs) Y).total ≤
+      (Gs + Gk + wD * Gd + Gf + Gh + Gb + Gr + Go + Gc + Gg) + Y +
         (Rc + t * (1 / 2 ^ 160) +
           (kErr q qs + pErr q qs + iErr q qs + (tErr q qs + tErr q qs) +
             (0 + 0 + 1 / 2 ^ 173))) := by
-    calc (eventBounds mode A q qs (wD * Gd + Rc + iErr q qs)).total
+    calc (eventBounds mode A q qs (wD * Gd + Rc + iErr q qs) Y).total
         = (t * (1 / 2 ^ 160) + kErr q qs) +
             (1 / 2 ^ 160 * classCount secShape (game2P mode A) +
               prfErr mode A (kN q qs) (kN q qs)) +
             ((wD * Gd + Rc + iErr q qs) + Gh + Gb + (Gr + tErr q qs) + (Go + tErr q qs) + Gf +
-              Gc + Gg + walkErr mode A + openErr mode A + 1 / 2 ^ 173) := by
+              Gc + Gg + Y + 1 / 2 ^ 173) := by
           rw [EventBounds.total, ht_def, ← keyErr_eq]
           rfl
       _ ≤ (t * (1 / 2 ^ 160) + kErr q qs) + (Gs + (Gk + pErr q qs)) +
             ((wD * Gd + Rc + iErr q qs) + Gh + Gb + (Gr + tErr q qs) + (Go + tErr q qs) + Gf +
-              Gc + Gg + walkErr mode A + openErr mode A + 1 / 2 ^ 173) := by gcongr
+              Gc + Gg + Y + 1 / 2 ^ 173) := by gcongr
       _ = _ := by ring
-  refine hsplit.trans (Numerics.IcmEvents.total_le hcs ht' (a := Gc + Gf) ?_ ?_ ?_)
-  · -- `T + a ≤ 2 t`: the weight 2 at one query.
-    have hw := g3CountW_le_mul mode A hA (W := 2) fun x => (weightsEv_le mode hwD x).1
-    have e : g3CountW mode A (wEv mode wD) =
+  refine hsplit.trans (finish _ _ ?_ ?_)
+  · have hw := g3CountW_le_mul mode A hA (weightsEv_le mode hwD hm)
+    have e : g3CountW mode A (wEv mode wD extra) =
         g3CountW mode A 𝟙secShape + g3CountW mode A 𝟙keyShape + wD * g3CountW mode A 𝟙dFinal +
-          2 * g3CountW mode A 𝟙fShape + g3CountW mode A 𝟙hShape +
+          ((1 + extra : ℕ) : ℝ≥0∞) * g3CountW mode A 𝟙fShape + g3CountW mode A 𝟙hShape +
           g3CountW mode A 𝟙(sibShape mode) + g3CountW mode A 𝟙(tShape 18) +
-          g3CountW mode A 𝟙(tShape 53) + 2 * g3CountW mode A 𝟙(udShape chainK) +
+          g3CountW mode A 𝟙(tShape 53) + ((1 + extra : ℕ) : ℝ≥0∞) * g3CountW mode A 𝟙(udShape chainK) +
           g3CountW mode A 𝟙gShape := by
       unfold wEv
-      simp only [g3CountW_add, g3CountW_mul, Nat.cast_ofNat]
+      simp only [g3CountW_add, g3CountW_mul]
     rw [e] at hw
-    calc Gs + Gk + wD * Gd + Gf + Gh + Gb + Gr + Go + Gc + Gg + (Gc + Gf)
+    calc Gs + Gk + wD * Gd + Gf + Gh + Gb + Gr + Go + Gc + Gg + extra * (Gc + Gf)
         = 1 / 2 ^ 160 * (g3CountW mode A 𝟙secShape + g3CountW mode A 𝟙keyShape +
-            wD * g3CountW mode A 𝟙dFinal + 2 * g3CountW mode A 𝟙fShape +
+            wD * g3CountW mode A 𝟙dFinal + ((1 + extra : ℕ) : ℝ≥0∞) * g3CountW mode A 𝟙fShape +
             g3CountW mode A 𝟙hShape + g3CountW mode A 𝟙(sibShape mode) +
             g3CountW mode A 𝟙(tShape 18) + g3CountW mode A 𝟙(tShape 53) +
-            2 * g3CountW mode A 𝟙(udShape chainK) + g3CountW mode A 𝟙gShape) := by ring
-      _ ≤ 1 / 2 ^ 160 * (((2 : ℕ) : ℝ≥0∞) * q) := mul_le_mul_right hw _
-      _ = 2 * t := by
+            ((1 + extra : ℕ) : ℝ≥0∞) * g3CountW mode A 𝟙(udShape chainK) + g3CountW mode A 𝟙gShape) := by push_cast; ring
+      _ ≤ 1 / 2 ^ 160 * (((1 + extra : ℕ) : ℝ≥0∞) * q) := mul_le_mul_right hw _
+      _ = (1 + extra : ℝ≥0∞) * t := by
           rw [ht_def]
           push_cast
           ring
-  · -- Both reverse hops stop just before the next query of their class.
-    let d : ℝ≥0∞ := 1 / 2 ^ 160 * (1 / 2 ^ 160 * ((∑ j ∈ Finset.range q, j : ℕ) : ℝ≥0∞))
-    have he : exhAvg mode ≤ ((1 / 8192 : ℝ≥0) : ℝ≥0∞) :=
-      (exhAvg_le mode).trans ((inv_two_pow_le (by decide : 13 ≤ 173)).trans_eq coe_inv_8192.symm)
-    refine (add_le_add (walkErr_le mode A hA) (openErr_le mode A hA)).trans ?_
-    calc
-      Gc + d + 1 / 2 ^ 160 * (q * exhAvg mode) + (Gf + d) =
-          Gc + Gf + (d + d) + exhAvg mode * t := by rw [ht_def]; ring
-      _ ≤ _ := add_le_add (add_le_add le_rfl (prefix_pair_le q _)) (mul_le_mul_left he _)
   · -- `R ≤ (sc + 1/512) t`: the covered digests and the two small terms.
     rw [ENNReal.coe_add, coe_inv_512, add_mul, add_mul, add_assoc]
     rw [mul_comm t (1 / 2 ^ 160)]
     refine add_le_add hRc (add_le_add (mul_le_mul_left (inv_two_pow_le (by decide : 10 ≤ 160)) _) ?_)
     exact (eta_le hqs (E := 0) zero_le).trans (etaIcm_le hq1 hq hqs)
+
+/-- Separate hidden experiments for the regular proof. -/
+theorem hidden_separate :
+    avgEv mode A HiddenEv ≤ walkErr mode A + openErr mode A := by
+  refine le_trans ?_ (add_le_add (avg_hiddenChain_le mode A) (avg_unrevealed_le mode A))
+  unfold avgEv HiddenEv
+  rw [← avg_add]
+  refine avg_mono fun g => ?_
+  exact (prEvent_mono _ _ _ (fun _ h => or_and_right.mp h)).trans
+    (prEvent_or_le _ _ _)
+
+theorem transfer (hA : A.QueryBound q qs) :
+    walkErr mode A + openErr mode A ≤
+      1 / 2 ^ 160 * g3CountW mode A 𝟙(udShape chainK) + 1 / 2 ^ 160 * g3CountW mode A 𝟙fShape +
+        (q * (1 / 2 ^ 160)) * (q * (1 / 2 ^ 160)) +
+        ((1 / 8192 : ℝ≥0) : ℝ≥0∞) * (q * (1 / 2 ^ 160)) := by
+  set t : ℝ≥0∞ := (q : ℝ≥0∞) * (1 / 2 ^ 160) with ht_def
+  set Gc := 1 / 2 ^ 160 * g3CountW mode A 𝟙(udShape chainK)
+  set Gf := 1 / 2 ^ 160 * g3CountW mode A 𝟙fShape
+
+  let d : ℝ≥0∞ := 1 / 2 ^ 160 * (1 / 2 ^ 160 * ((∑ j ∈ Finset.range q, j : ℕ) : ℝ≥0∞))
+  have he : exhAvg mode ≤ ((1 / 8192 : ℝ≥0) : ℝ≥0∞) :=
+    (exhAvg_le mode).trans ((inv_two_pow_le (by decide : 13 ≤ 173)).trans_eq coe_inv_8192.symm)
+  refine (add_le_add (walkErr_le mode A hA) (openErr_le mode A hA)).trans ?_
+  calc
+    Gc + d + 1 / 2 ^ 160 * (q * exhAvg mode) + (Gf + d) =
+        Gc + Gf + (d + d) + exhAvg mode * t := by rw [ht_def]; ring
+    _ ≤ _ := add_le_add (add_le_add le_rfl (prefix_pair_le q _)) (mul_le_mul_left he _)
 
 /-- Convert a coverage rate of `n / 2^165` into `n/32` units of the target rate. -/
 theorem coverage_rate (n : ℕ) :
@@ -572,19 +612,38 @@ theorem coverage_rate (n : ℕ) :
 theorem advantage_le_custody {mode : Mode} (hm : mode = .custody) (hA : A.QueryBound q qs)
     (hqs : qs ≤ 2 ^ 28) :
     Security.Compression.advantage mode A ≤
-      ((5 / 2 : ℝ≥0) : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) := by
+      ((17 / 8 : ℝ≥0) : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) := by
   rcases Nat.eq_zero_or_pos q with rfl | hq1
   · rw [advantage_eq_zero mode A hA]
     exact zero_le
-  by_cases ht : ((5 / 2 : ℝ≥0) : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) ≤ 1
-  · refine advantage_le_eventSum mode hA hqs hq1 (sc := 3 / 32) (by norm_num)
-      (by rw [← NNReal.coe_le_coe]; push_cast; norm_num) ht (wD := 1) (by norm_num)
+  by_cases ht : ((17 / 8 : ℝ≥0) : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) ≤ 1
+  · have hq : q ≤ 2 ^ 160 := by
+      have hc : (1 : ℝ≥0∞) ≤ ((17 / 8 : ℝ≥0) : ℝ≥0∞) := by
+        rw [← ENNReal.coe_one, ENNReal.coe_le_coe, ← NNReal.coe_le_coe]
+        push_cast
+        norm_num
+      have h : (q : ℝ≥0∞) * (1 / 2 ^ 160) ≤ 1 :=
+        (le_mul_of_one_le_left zero_le hc).trans ht
+      rw [mul_one_div, ENNReal.div_le_iff (by positivity) (by simp), one_mul] at h
+      exact_mod_cast h
+    refine advantage_le_eventSum mode hA hqs hq1 hq (sc := 3 / 32) (wD := 1) (extra := 0)
+      (by decide) (.inl hm) (Joint.avg_hidden_le mode A hA)
       (Rc := q * (3 / 2 ^ 165)) ?_
-      ((hop_covered_custody hm hA hqs).trans_eq ?_)
+      ((hop_covered_custody hm hA hqs).trans_eq ?_) ?_
     · simpa using (coverage_rate (q := q) 3).le
     · unfold iErr
       push_cast
       ring
+    · intro t _ T R hT hR
+      simp only [Nat.cast_zero, zero_mul, add_zero, one_mul] at hT
+      rw [mul_comm (1 / 2 ^ 160 : ℝ≥0∞) q]
+      refine (add_le_add (add_le_add hT le_rfl) hR).trans ?_
+      have hc : (2 : ℝ≥0∞) + ((3 / 32 + 1 / 512 : ℝ≥0) : ℝ≥0∞) ≤ ((17 / 8 : ℝ≥0) : ℝ≥0∞) := by
+        rw [← ENNReal.coe_ofNat, ← ENNReal.coe_add, ENNReal.coe_le_coe, ← NNReal.coe_le_coe]
+        push_cast
+        norm_num
+      rw [← two_mul, ← add_mul]
+      exact mul_le_mul_left hc _
   · exact (prEvent_le_one _).trans (not_le.1 ht).le
 
 /-- The event sum for regular keys. -/
@@ -597,14 +656,20 @@ theorem advantage_le_regular {mode : Mode} (hm : mode = .regular) (hA : A.QueryB
     exact zero_le
   by_cases ht : ((41 / 16 : ℝ≥0) : ℝ≥0∞) * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) ≤ 1
   · have hc : (5 / 2 : ℝ≥0) ≤ 41 / 16 := by rw [← NNReal.coe_le_coe]; push_cast; norm_num
-    refine advantage_le_eventSum mode hA (hqs.trans (by norm_num)) hq1 (sc := 5 / 32) hc
-      (by rw [← NNReal.coe_le_coe]; push_cast; norm_num) ht (wD := 2) (by norm_num)
+    have hr := cost_range hc ht
+    refine advantage_le_eventSum mode hA (hqs.trans (by norm_num)) hq1
+      (by have := cost_range_nat hr; omega) (sc := 5 / 32) (wD := 2) (extra := 1)
+      (by decide) (.inr le_rfl) (hidden_separate mode (A := A))
       (Rc := q * (5 / 2 ^ 165)) ?_
-      ((hop_covered_regular_of_le hm hA (cost_range_nat (cost_range hc ht)) hqs).trans_eq ?_)
+      ((hop_covered_regular_of_le hm hA (cost_range_nat (cost_range hc ht)) hqs).trans_eq ?_) ?_
     · simpa using (coverage_rate (q := q) 5).le
     · unfold iErr
       push_cast
       ring
+    · intro t a T R hT hR
+      simp only [Nat.cast_one, one_mul, one_add_one_eq_two] at hT
+      exact Numerics.IcmEvents.total_le
+        (by rw [← NNReal.coe_le_coe]; push_cast; norm_num) hr hT (transfer mode hA) hR
   · exact (prEvent_le_one _).trans (not_le.1 ht).le
 
 end Sum
@@ -616,24 +681,28 @@ theorem linear_eq (c : ℝ≥0) (q : ℕ) :
     (c : ℝ≥0∞) * q / 2 ^ 160 = c * ((q : ℝ≥0∞) * (1 / 2 ^ 160)) := by
   rw [mul_div_assoc, ← mul_one_div (q : ℝ≥0∞)]
 
-/-- **Custody keys in the compression model.** The statement `CustodyBoundC` holds with
-`c = 5/2`, `c₀ = 0` and no lower-order term: for every adversary of cost `q` with at most `2^28`
-signing queries, the advantage is at most `5/2 · q / 2^160`.
-
-The target and hidden-input weights add up to at most two per query. Transferring
-both counts one tail at a time costs at most `(q / 2^160)²`. -/
-theorem custodyBoundIcm : Security.Compression.CustodyBoundC (5 / 2) 0 fun _ _ => 0 := by
+/-- Both hidden events share a single pathwise budget. -/
+theorem custodyBoundJoint : Security.Compression.CustodyBoundC (17 / 8) 0 fun _ _ => 0 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs _ _ => zero_le⟩
   beta_reduce
   rw [show Statements.securityBits = 160 from rfl, ENNReal.coe_zero, add_zero, add_zero,
     linear_eq]
   exact advantage_le_custody rfl hA hs
 
+/-- The previously reviewed release follows by weakening the joint bound. -/
+theorem custodyBoundIcm : Security.Compression.CustodyBoundC (5 / 2) 0 fun _ _ => 0 := by
+  refine ⟨fun A q qs hs hA => ?_, fun q qs _ _ => zero_le⟩
+  beta_reduce
+  rw [show Statements.securityBits = 160 from rfl, ENNReal.coe_zero, add_zero, add_zero,
+    linear_eq]
+  exact (advantage_le_custody rfl hA hs).trans (mul_le_mul_left (by
+    rw [ENNReal.coe_le_coe, ← NNReal.coe_le_coe]; push_cast; norm_num) _)
+
 /-- **Regular keys in the compression model.** The statement `RegularBoundC` holds with
 `c = 41/16`, `c₀ = 0` and no lower-order term: for every adversary of cost `q` with at most
 `2^21` signing queries, the advantage is at most `41/16 · q / 2^160`.
 
-The proof is that of `custodyBoundIcm`. The finals of D have the weight 2, for the randomizers
+This bound uses the two separate transfers. The finals of D have the weight 2, for the randomizers
 that the signer prepares, and the coverage costs `5/32`. -/
 theorem regularBoundIcm : Security.Compression.RegularBoundC (41 / 16) 0 fun _ _ => 0 := by
   refine ⟨fun A q qs hs hA => ?_, fun q qs _ _ => zero_le⟩

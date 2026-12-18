@@ -360,6 +360,10 @@ bounded, including the two-block target bound and the hidden chain values; and t
 #print axioms BonsaiProof.Compression.events_of
 #print axioms BonsaiProof.Compression.avg_hiddenChain_le
 #print axioms BonsaiProof.Compression.walkErr_le
+#print axioms BonsaiProof.Compression.Joint.real_le_budget
+#print axioms BonsaiProof.Compression.Joint.phases_eq
+#print axioms BonsaiProof.Compression.Joint.avg_hidden_le
+#print axioms BonsaiProof.Compression.custodyBoundJoint
 #print axioms BonsaiProof.Compression.custodyBoundIcm
 #print axioms BonsaiProof.Compression.regularBoundIcm
 
